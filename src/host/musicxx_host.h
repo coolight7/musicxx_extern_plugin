@@ -1052,6 +1052,13 @@ private:
 
   pluginxx::host::UiRegistry uiRegistry_;
 
+  /// 主程序最近一次请求每份内容时给的变量 (内容全名 → context JSON)
+  ///
+  /// `slot.update` 让内容重生成时要用**同一份**变量: 用空 context 生成会让依赖变量的
+  /// 内容 (搜索页的搜索词、页面打开参数) 退回"没有变量"的样子, 界面看起来像被重置了。
+  /// 只在框架线程读写 (受理请求的投递函数与 `updateUiSlot` 都在框架线程)。
+  std::map<std::string, std::string, std::less<>> uiLastContext_;
+
   /// 槽位 / 变量目录（由生成的 `ui_slots.g.h` 建一次，见 musicxx_host_ui.cpp）
   const pluginxx::host::UiSlotCatalog &uiSlotCatalog() const;
 

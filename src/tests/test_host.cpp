@@ -3232,8 +3232,10 @@ int main(int argc, char **argv) {
             "六种背景样式都在 (backgrounds.js 执行过)");
       check(jsonIntField(bgProbe.payload, "uiEntries") == "1",
             "声明项只剩主页入口 (样式与歌曲图接管已是内容)");
-      check(jsonIntField(bgProbe.payload, "uiContents") == "10",
-            "内容 10 份 = 六种背景 + 歌曲图接管 + 三个页面");
+      check(jsonIntField(bgProbe.payload, "uiContents") == "14",
+            "内容 14 份 = 六种背景 + 歌曲图接管 + 四种歌曲图内容 + 三个页面");
+      check(jsonIntField(bgProbe.payload, "iconImageStyles") == "4",
+            "歌曲图内容四种效果都在 (icons.js 执行过)");
       check(jsonIntField(bgProbe.payload, "paletteHook") == "1",
             "取色钩子已注册 (palette.js 执行过)");
       check(jsonIntField(bgProbe.payload, "hasSettingsView") == "1" &&

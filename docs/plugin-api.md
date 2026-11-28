@@ -1762,8 +1762,9 @@ musicxx.capability.register("drive.list", async function (args) {
             path: it.path,          // 插件自己的标识，应用只原样回传
             isDir: it.isDir,
             size: it.size || 0,
-            // 文件要带 song（类型 + 资源 id），应用才按歌曲行画、才能加进歌单
-            song: it.isDir ? undefined : {
+            // 文件要带 song（类型 + 资源 id），应用才按歌曲行画、才能加进歌单；
+            // 只有能播的音视频文件才给（后缀表自己维护，或问 musicxx.media.kernel 拿应用的）
+            song: (it.isDir || !isMediaName(it.name)) ? undefined : {
                 type: TYPE_ID,
                 src: it.resId,
                 fileName: it.name,
@@ -1837,6 +1838,9 @@ musicxx.capability.register("drive.list", async function (args) {
   播放时由 `musicxx.player.source.resolve` 换地址）；`cover` 可以是 `http` 链接或**相对插件
   目录**的路径；只给 `fileName` 时应用按文件名拆歌名与歌手（与本地扫描同一套规则）。
   **同一首歌从两个分类加进歌单，音源身份是同一个**（缓存、播放记录、封面都不分叉）。
+- **只有能播的文件才写成 `song`**：给了 `song` 应用就当这一条能播（歌曲行、加歌单、点行就解析
+  并播放），所以 `.lrc` / `.txt` / 封面 / `.nfo` 这类文件不要给 `song` —— 当作普通文件条目交上来
+  就行（应用会画成文件行，没有加歌按钮），否则用户把它们加进歌单后播放必然失败。
 - **失败**：返回 `{ok:false, error:"人能看懂的一句话", retryable?}`。`drive.list` 失败时
   列表显示“加载失败，点此重试”。
 - **写操作**：只有声明了 `write: true` 才出「新建文件夹 / 重命名 / 删除」；`drive.info` 单独

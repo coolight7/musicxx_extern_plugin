@@ -55,6 +55,46 @@ class UiContentProbe {
   /// 事件列表（调用方持有：`runtime.events.listen(events.add)`）
   final List<MusicxxPluginEvent> events;
 
+  /// 等一条内容事件（从 [from] 这个下标开始找），返回它的事件下标与结果
+  ///
+  /// 一次内容事件可能是本次请求的响应，也可能是插件自己推的（`musicxx.ui.slot.update`）；
+  /// 调用方拿返回的下标当下一次的 [from]，就能按顺序看"响应 → 推送"。
+  /// 这里不发起请求，只看已经到达 / 随后到达的事件。
+  Future<({int index, UiContentResult result})> next(
+    String contentId, {
+    int from = 0,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final DateTime deadline = DateTime.now().add(timeout);
+    while (true) {
+      for (
+        int i = from < events.length ? from : events.length;
+        i < events.length;
+        ++i
+      ) {
+        final MusicxxPluginEvent event = events[i];
+        if (event.type != MusicxxPluginEventType.uiContent ||
+            event.stringOf('id') != contentId) {
+          continue;
+        }
+        final Map<String, Object?> payload = event.payload;
+        if (!payload.containsKey('json') &&
+            !payload.containsKey('data') &&
+            !payload.containsKey('error')) {
+          continue;
+        }
+        final UiContentResult result = UiContentResult(payload);
+        expect(result.error, isEmpty, reason: '内容 $contentId 生成失败');
+        return (index: i, result: result);
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        fail('等待内容 $contentId 的事件超时（已泵 $timeout）');
+      }
+      runtime.pumpEvents();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
   /// 要一份内容。[contentId] 是全名 `plugin.<插件id>.<短 id>`
   ///
   /// 生成是同步受理的（原生插件当场生成，JS 插件随后生成），结果经事件泵送到，

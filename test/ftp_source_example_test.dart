@@ -3,8 +3,10 @@
 /// 覆盖：
 /// - 账号：表单字段 → 保存到插件 KV → 摘要视图不回显密码；
 /// - 浏览：列目录（MLSD）、目录优先排序、按名称筛选、进入子目录、下拉刷新与滚到底加载更多；
+///   只有音视频文件当歌曲（lrc / txt / 封面只给普通文件行，视频算歌）；
 /// - 播放：`musicxx.player.source.resolve` 返回本机 http 地址 + `kind: url`，同一文件复用同一个地址；
 /// - 转流：GET / HEAD / 单区间 Range（206 / 416）/ 服务器不支持 REST、SIZE 时的退化行为；
+/// - 搜索类型：关键词变了才重搜；搜完由插件推送结果（刷新时带上次的搜索词，不是空变量）；
 /// - 换账号后旧地址失效、插件卸载后端口释放。
 ///
 /// 假 FTP 服务器只实现这个示例用到的命令（`USER` / `PASS` / `OPTS` / `FEAT` / `TYPE` / `EPSV` /
@@ -165,152 +167,178 @@ void main() {
     expect(_controlValue(cancelled, 'port'), 21);
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test(
-    '网盘：声明可浏览 + drive.list 分页 + drive.search',
-    () async {
-      if (unsupported()) {
-        return;
-      }
-      final _Harness harness = (await start())!;
+  test('网盘：声明可浏览 + drive.list 分页 + drive.search', () async {
+    if (unsupported()) {
+      return;
+    }
+    final _Harness harness = (await start())!;
 
-      // 0) 还没配置账号：能力回 ok:false（主程序提示，而不是一直转圈）
-      final Map<String, Object?> noAccount = await harness.call(
-        'drive.list',
-        <String, Object?>{'path': '/', 'offset': '', 'limit': 10},
-      );
-      expect(noAccount['ok'], false);
-      expect('${noAccount['error']}', contains('账号'));
+    // 0) 还没配置账号：能力回 ok:false（主程序提示，而不是一直转圈）
+    final Map<String, Object?> noAccount = await harness.call(
+      'drive.list',
+      <String, Object?>{'path': '/', 'offset': '', 'limit': 10},
+    );
+    expect(noAccount['ok'], false);
+    expect('${noAccount['error']}', contains('账号'));
 
-      await harness.configureAccount();
+    await harness.configureAccount();
 
-      // 1) 声明：同一个类型两个分类（「文件夹」完整能力 + 「按名称」换能力名）
-      final List<Map<String, Object?>> declarations =
-          harness.browseDeclarations;
-      expect(declarations.length, 2, reason: '示例声明了两个分类');
-      // 分类 id 的写法由主程序校验（只允许小写字母 / 数字 / _ / -）：示例要照着写，
-      // 否则插件装上去只会在日志里留一行"声明可浏览来源失败"，界面里少一个分类
-      for (final Map<String, Object?> item in declarations) {
-        expect(
-          RegExp(r'^[a-z0-9_-]{1,32}$').hasMatch('${item['view']}'),
-          true,
-          reason: 'view 只能小写字母 / 数字 / _ / -：${item['view']}',
-        );
-      }
-      final Map<String, Object?> declared = declarations.firstWhere(
-        (Map<String, Object?> item) => item['view'] == 'dir',
-      );
-      expect(declared['id'], ftpType);
-      expect(declared['root'], '/');
-      expect(declared['search'], true);
-      final Map<String, Object?> caps = (declared['capabilities']! as Map)
-          .cast<String, Object?>();
-      expect(caps['list'], 'drive.list');
-      expect(caps['search'], 'drive.search');
-      // 整目录读歌不再有单独的能力（应用逐层用 drive.list 翻到底）
-      expect(caps.containsKey('resolveSongs'), false);
-      // 另一个分类：换了自己的能力名，不让下载
-      final Map<String, Object?> byName = declarations.firstWhere(
-        (Map<String, Object?> item) => item['view'] == 'byname',
-      );
-      expect(byName['order'], 20);
-      expect(byName['download'], false);
+    // 1) 声明：同一个类型两个分类（「文件夹」完整能力 + 「按名称」换能力名）
+    final List<Map<String, Object?>> declarations = harness.browseDeclarations;
+    expect(declarations.length, 2, reason: '示例声明了两个分类');
+    // 分类 id 的写法由主程序校验（只允许小写字母 / 数字 / _ / -）：示例要照着写，
+    // 否则插件装上去只会在日志里留一行"声明可浏览来源失败"，界面里少一个分类
+    for (final Map<String, Object?> item in declarations) {
       expect(
-        (byName['capabilities']! as Map)['list'],
-        'drive.list.byName',
-        reason: '每个分类可以换自己的能力名',
-      );
-
-      // 2) drive.list：目录优先，按 offset / limit 切片
-      final Map<String, Object?> first = await harness.call(
-        'drive.list',
-        <String, Object?>{'path': '/Music', 'offset': '', 'limit': 2},
-      );
-      expect(first['ok'], true);
-      final List<Map<String, Object?>> page1 = _driveEntriesOf(
-        first['entries'],
-      );
-      expect(page1.length, 2);
-      expect(page1.first['name'], 'sub');
-      expect(page1.first['isDir'], true);
-      expect(first['next'], '2');
-      final Map<String, Object?> file = page1.last;
-      expect(file['isDir'], false);
-      final Map<String, Object?> song = (file['song']! as Map)
-          .cast<String, Object?>();
-      expect(song['type'], ftpType, reason: '歌曲要带自己声明的音源类型');
-      expect(
-        '${song['src']}',
-        contains('/Music/'),
-        reason: 'src 是插件自己的资源 id（账号指纹 + 路径）',
-      );
-      expect(song['fileName'], file['name']);
-
-      final Map<String, Object?> second = await harness.call(
-        'drive.list',
-        <String, Object?>{'path': '/Music', 'offset': '2', 'limit': 2},
-      );
-      expect(_driveEntriesOf(second['entries']).length, 2);
-      expect(second['next'], '', reason: '最后一页的 next 是空串');
-
-      // 2.5) 另一个分类：`drive.list.byName` 把子目录里的歌摊平成一屏（不带文件夹行）
-      final Map<String, Object?> flat = await harness.call(
-        'drive.list.byName',
-        <String, Object?>{
-          'view': 'byname',
-          'path': '/Music',
-          'offset': '',
-          'limit': 10,
-        },
-      );
-      expect(flat['ok'], true);
-      final List<Map<String, Object?>> flatEntries = _driveEntriesOf(
-        flat['entries'],
-      );
-      expect(flatEntries.isNotEmpty, true);
-      expect(
-        flatEntries.every(
-          (Map<String, Object?> item) => item['isDir'] == false,
-        ),
+        RegExp(r'^[a-z0-9_-]{1,32}$').hasMatch('${item['view']}'),
         true,
-        reason: '「按名称」只给歌曲行，不给文件夹',
+        reason: 'view 只能小写字母 / 数字 / _ / -：${item['view']}',
       );
-      expect(flat['next'], '');
+    }
+    final Map<String, Object?> declared = declarations.firstWhere(
+      (Map<String, Object?> item) => item['view'] == 'dir',
+    );
+    expect(declared['id'], ftpType);
+    expect(declared['root'], '/');
+    expect(declared['search'], true);
+    final Map<String, Object?> caps = (declared['capabilities']! as Map)
+        .cast<String, Object?>();
+    expect(caps['list'], 'drive.list');
+    expect(caps['search'], 'drive.search');
+    // 整目录读歌不再有单独的能力（应用逐层用 drive.list 翻到底）
+    expect(caps.containsKey('resolveSongs'), false);
+    // 另一个分类：换了自己的能力名，不让下载
+    final Map<String, Object?> byName = declarations.firstWhere(
+      (Map<String, Object?> item) => item['view'] == 'byname',
+    );
+    expect(byName['order'], 20);
+    expect(byName['download'], false);
+    expect(
+      (byName['capabilities']! as Map)['list'],
+      'drive.list.byName',
+      reason: '每个分类可以换自己的能力名',
+    );
 
-      // 3) drive.search：只在当前目录里按名字找
-      final Map<String, Object?> found = await harness.call(
-        'drive.search',
-        <String, Object?>{'path': '/Music', 'keyword': 'FLAC'},
-      );
-      expect(
-        _driveEntriesOf(found['entries']).map((item) => item['name']).toList(),
-        <String>['b.flac'],
-      );
+    // 2) drive.list：目录优先，按 offset / limit 切片
+    final Map<String, Object?> first = await harness.call(
+      'drive.list',
+      <String, Object?>{'path': '/Music', 'offset': '', 'limit': 2},
+    );
+    expect(first['ok'], true);
+    final List<Map<String, Object?>> page1 = _driveEntriesOf(first['entries']);
+    expect(page1.length, 2);
+    expect(page1.first['name'], 'sub');
+    expect(page1.first['isDir'], true);
+    expect(first['next'], '2');
+    final Map<String, Object?> file = page1.last;
+    expect(file['isDir'], false);
+    final Map<String, Object?> song = (file['song']! as Map)
+        .cast<String, Object?>();
+    expect(song['type'], ftpType, reason: '歌曲要带自己声明的音源类型');
+    expect(
+      '${song['src']}',
+      contains('/Music/'),
+      reason: 'src 是插件自己的资源 id（账号指纹 + 路径）',
+    );
+    expect(song['fileName'], file['name']);
 
-      // 4) 整目录读歌：应用逐层用 drive.list 翻到底（示例只要分页写对就行）
-      final Map<String, Object?> firstPage = await harness.call(
-        'drive.list',
-        <String, Object?>{'path': '/Music', 'offset': '', 'limit': 2},
-      );
-      expect(firstPage['ok'], true);
-      expect(_driveEntriesOf(firstPage['entries']).length, 2);
-      expect('${firstPage['next']}'.isNotEmpty, true, reason: '还有下一页');
-      final Map<String, Object?> nextPage = await harness.call(
-        'drive.list',
-        <String, Object?>{
-          'path': '/Music',
-          'offset': firstPage['next'],
-          'limit': 2,
-        },
-      );
-      expect(nextPage['ok'], true);
-      expect(
-        _driveEntriesOf(nextPage['entries']).isNotEmpty,
-        true,
-        reason: '按 next 能继续读',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 60)),
-  );
+    final Map<String, Object?> second = await harness.call(
+      'drive.list',
+      <String, Object?>{'path': '/Music', 'offset': '2', 'limit': 2},
+    );
+    expect(_driveEntriesOf(second['entries']).length, 2);
+    expect(second['next'], '', reason: '最后一页的 next 是空串');
+
+    // 2.2) 不是音视频的文件（readme.txt / lrc / 封面）不能当歌：
+    // 给了 song 主程序就当这一条能播，点行去解析播放必然失败。它们只显示成普通文件行。
+    final List<Map<String, Object?>> page2 = _driveEntriesOf(second['entries']);
+    final Map<String, Object?> textFile = page2.firstWhere(
+      (Map<String, Object?> item) => item['name'] == 'readme.txt',
+    );
+    expect(textFile['isDir'], false, reason: '普通文件还是一个文件行');
+    expect(
+      textFile.containsKey('song'),
+      false,
+      reason: '不是音视频的文件不能带 song（否则加进歌单后播放必然失败）',
+    );
+
+    // 2.5) 另一个分类：`drive.list.byName` 把子目录里的歌摊平成一屏（不带文件夹行）
+    final Map<String, Object?> flat = await harness.call(
+      'drive.list.byName',
+      <String, Object?>{
+        'view': 'byname',
+        'path': '/Music',
+        'offset': '',
+        'limit': 10,
+      },
+    );
+    expect(flat['ok'], true);
+    final List<Map<String, Object?>> flatEntries = _driveEntriesOf(
+      flat['entries'],
+    );
+    expect(flatEntries.isNotEmpty, true);
+    expect(
+      flatEntries.every((Map<String, Object?> item) => item['isDir'] == false),
+      true,
+      reason: '「按名称」只给歌曲行，不给文件夹',
+    );
+    expect(
+      flatEntries.map((Map<String, Object?> item) => item['name']).toList(),
+      <String>['a.mp3', 'b.flac', 'c.ogg', 'd.mkv'],
+      reason: '只摊平音视频文件：readme.txt / c.lrc 不进这个分类，视频算歌',
+    );
+    expect(flat['total'], 4);
+    expect(flat['next'], '');
+
+    // 3) drive.search：只在当前目录里按名字找
+    final Map<String, Object?> found = await harness.call(
+      'drive.search',
+      <String, Object?>{'path': '/Music', 'keyword': 'FLAC'},
+    );
+    expect(
+      _driveEntriesOf(found['entries']).map((item) => item['name']).toList(),
+      <String>['b.flac'],
+    );
+
+    // 名字匹配上的普通文件照样列出来（与目录列表一致），但只是文件行，不是歌
+    final Map<String, Object?> textFound = await harness.call(
+      'drive.search',
+      <String, Object?>{'path': '/Music', 'keyword': 'readme'},
+    );
+    final List<Map<String, Object?>> textEntries = _driveEntriesOf(
+      textFound['entries'],
+    );
+    expect(textEntries.length, 1);
+    expect(textEntries.single['name'], 'readme.txt');
+    expect(
+      textEntries.single.containsKey('song'),
+      false,
+      reason: '不是音视频的文件不能带 song',
+    );
+
+    // 4) 整目录读歌：应用逐层用 drive.list 翻到底（示例只要分页写对就行）
+    final Map<String, Object?> firstPage = await harness.call(
+      'drive.list',
+      <String, Object?>{'path': '/Music', 'offset': '', 'limit': 2},
+    );
+    expect(firstPage['ok'], true);
+    expect(_driveEntriesOf(firstPage['entries']).length, 2);
+    expect('${firstPage['next']}'.isNotEmpty, true, reason: '还有下一页');
+    final Map<String, Object?> nextPage = await harness.call(
+      'drive.list',
+      <String, Object?>{
+        'path': '/Music',
+        'offset': firstPage['next'],
+        'limit': 2,
+      },
+    );
+    expect(nextPage['ok'], true);
+    expect(
+      _driveEntriesOf(nextPage['entries']).isNotEmpty,
+      true,
+      reason: '按 next 能继续读',
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('网盘：写能力（新建 / 重命名 / 删除 / 条目信息）', () async {
     if (unsupported()) {
@@ -777,36 +805,96 @@ void main() {
     // 配上假 FTP 账号（根 /Music，里面有 sub/c.ogg）
     await harness.configureAccount();
 
-    // 第一次要：还没搜过 → 正在搜索（生成函数不等网络）
-    final Map<String, Object?> first = await probe.jsonOf(
-      searchId,
-      context: context('ogg', 2),
-    );
-    expect(_textOf(first), contains('正在 FTP 上搜索'));
+    // 要一个关键词的结果：第一次是"正在搜"（列表加载占位），再等插件自己推上来的那一份
+    Future<Map<String, Object?>> searchOf(String keyword, int request) async {
+      final int from = harness.events.length;
+      await harness.runtime.plugins.requestUiContent(
+        searchId,
+        context(keyword, request),
+      );
+      final ({int index, UiContentResult result}) running = await probe.next(
+        searchId,
+        from: from,
+      );
+      // 正在搜：同一个歌曲列表块加 `loading`，主程序据此画加载占位（闪光骨架）
+      final Map<String, Object?>? loading = _blockOf(
+        running.result.json,
+        'musicxx.SongListView',
+      );
+      expect(
+        loading,
+        isNotNull,
+        reason: '正在搜也要给歌曲列表块（加载占位）：${running.result.json}',
+      );
+      expect(loading!['loading'], true, reason: '正在搜：列表要进入加载占位：$loading');
+      expect(_listItemsOf(loading), isEmpty, reason: '加载占位不画条目：$loading');
 
-    // 后台搜完（本地假服务器很快）：再要一次应当是歌曲结果模板块
-    Map<String, Object?> second = first;
-    for (int i = 0; i < 25; i++) {
-      await harness.pumpFor(const Duration(milliseconds: 200));
-      second = await probe.jsonOf(searchId, context: context('ogg', 2));
-      if (_blockOf(second, 'musicxx.SongListView') != null) {
-        break;
-      }
+      // 后台搜完（本地假服务器很快）：插件自己调 `musicxx.ui.slot.update` 推一份新内容。
+      // 这一份要用主程序上次给的变量重生成 —— 用空变量会变回"输入关键词"的提示，
+      // 而界面看的正是这份推送（缓存里被它替换掉），用户就会看不到结果。
+      final ({int index, UiContentResult result}) pushed = await probe.next(
+        searchId,
+        from: running.index + 1,
+        timeout: const Duration(seconds: 20),
+      );
+      expect(
+        _textOf(pushed.result.json),
+        isNot(contains('输入歌名里的一个词')),
+        reason: '刷新时要带上次的搜索词，不能回到空关键词的样子：${pushed.result.json}',
+      );
+      return pushed.result.json;
     }
-    final Map<String, Object?>? block = _blockOf(
-      second,
-      'musicxx.SongListView',
-    );
-    expect(block, isNotNull, reason: '应当给出歌曲结果模板块：$second');
-    final List<Object?> items = block!['items']! as List<Object?>;
+
+    // 搜完：结果区只有歌曲列表本身，列表开头不写"找到 N 首"这类提示
+    final Map<String, Object?> found = await searchOf('ogg', 2);
+    final List<Object?> blocks = found['blocks']! as List<Object?>;
+    expect(blocks.length, 1, reason: '结果区只有列表，不写提示：$found');
+    final Map<String, Object?> block = blocks.single! as Map<String, Object?>;
+    expect(block['kind'], 'musicxx.SongListView', reason: '换回歌曲列表：$block');
+    expect(block['loading'], isNot(true), reason: '搜完要去掉加载占位：$block');
+    final List<Map<String, Object?>> items = _listItemsOf(block);
     expect(items.length, 1, reason: '只有 sub/c.ogg 带关键词 ogg：$items');
-    final Map<Object?, Object?> item = items.single! as Map<Object?, Object?>;
-    expect('${item['title']}', 'c.ogg');
-    final Map<Object?, Object?> song =
-        (item['data']! as Map<Object?, Object?>)['song']!
+    final Map<String, Object?> songRow = items.single;
+    expect('${songRow['title']}', 'c.ogg');
+    expect(
+      songRow.containsKey('trailing'),
+      false,
+      reason: '搜索列表不显示文件大小：$songRow',
+    );
+    expect(
+      '${songRow['subtitle']}',
+      '/Music/sub/c.ogg',
+      reason: '第二行是它在 FTP 上的路径',
+    );
+    final Map<Object?, Object?> audio =
+        (songRow['data']! as Map<Object?, Object?>)['song']!
             as Map<Object?, Object?>;
-    expect(song['type'], ftpType);
-    expect('${song['src']}', endsWith('/Music/sub/c.ogg'));
+    expect(audio['type'], ftpType);
+    expect('${audio['src']}', endsWith('/Music/sub/c.ogg'));
+
+    // 文件夹不进结果（歌曲列表只列能播的歌）：关键词 sub 一个都搜不到
+    final Map<String, Object?> folders = await searchOf('sub', 3);
+    expect(
+      _listItemsOf(_blockOf(folders, 'musicxx.SongListView')),
+      isEmpty,
+      reason: '文件夹不进歌曲结果：$folders',
+    );
+    expect(
+      _textOf(folders),
+      contains('没有找到文件名带这个词的歌曲'),
+      reason: '空结果用列表自己的空提示：$folders',
+    );
+
+    // 重新进搜索页（主程序给空关键词）：回到"没搜过"的样子，上一次的结果也清掉
+    final Map<String, Object?> blank = await probe.jsonOf(
+      searchId,
+      context: context('', 4),
+    );
+    expect(_textOf(blank), contains('输入歌名里的一个词'));
+    final Map<Object?, Object?> searchState =
+        (await harness.probe())['search']! as Map<Object?, Object?>;
+    expect(searchState['state'], 'idle', reason: '空关键词要清掉上一次的搜索：$searchState');
+    expect((searchState['count']! as num).toInt(), 0, reason: '$searchState');
   }, timeout: const Timeout(Duration(seconds: 180)));
 
   test('页面内容：账号页直接给文档（{title, blocks}），不是能力的 {view} 包装', () async {
@@ -897,7 +985,6 @@ class _Harness {
   int overlayCloseCalls = 0;
   int toastCount = 0;
   String lastToast = '';
-  Map<String, Object?>? lastPlaySrc;
 
   Future<void> start() async {
     work = Directory.systemTemp.createTempSync('musicxx_ftp_source_test');
@@ -908,9 +995,15 @@ class _Harness {
         '/Music/a.mp3': fileA,
         '/Music/b.flac': fileB,
         '/Music/sub/c.ogg': fileC,
+        // 视频也是歌（主程序支持音视频）：列目录时它要带 song
+        '/Music/sub/d.mkv': _bytesOf(1024),
       },
       textFiles: <String, Uint8List>{
+        // 不是音视频的文件（lrc / txt / …）不能当歌：列目录时只给普通文件行
         '/Music/readme.txt': Uint8List.fromList(convert.utf8.encode('hello')),
+        '/Music/sub/c.lrc': Uint8List.fromList(
+          convert.utf8.encode('[00:01.00]歌词'),
+        ),
       },
     );
     addTearDown(ftp.close);
@@ -1019,7 +1112,7 @@ class _Harness {
     runtime.appCapabilities.register(MusicxxCapabilityId.playerPlaySrc, (
       invocation,
     ) {
-      lastPlaySrc = invocation.args.cast<String, Object?>();
+      // 浏览页的「播放」会走到这里：只要不报错就行（真正的队列由主程序组）
       return <String, Object?>{'ok': true};
     });
     runtime.appCapabilities.register(MusicxxCapabilityId.sourceDefine, (
@@ -1377,6 +1470,18 @@ Map<String, Object?>? _blockOf(Map<String, Object?> view, String kind) {
 
   visit(view);
   return found;
+}
+
+/// 列表块里的条目（`items`）：形状不对当空表
+List<Map<String, Object?>> _listItemsOf(Map<String, Object?>? block) {
+  final Object? raw = block?['items'];
+  if (raw is! List) {
+    return <Map<String, Object?>>[];
+  }
+  return <Map<String, Object?>>[
+    for (final Object? item in raw)
+      if (item is Map) item.cast<String, Object?>(),
+  ];
 }
 
 /// 网盘能力返回的条目列表（`drive.list` / `drive.search` 的 `entries`）：

@@ -115,6 +115,8 @@ musicxx.ui.content.push("wholeBar", { json: { blocks: [] } });           // 直�
 ```
 
 - `deps` 里的变量变了 → 主程序先重新绑定（界面立刻看到新值），再让生成函数重出一份；
+- `slot.update` 用的是**主程序最近一次给的变量**：插件传不了 context，但也不会拿到空变量；
+  依赖变量的内容（搜索词、页面参数）就是靠它刷新的；
 - 动作改完状态自己说一声（`slot.update`），**动作不返回视图**；
   **动作里的能力调用是异步的**：处理器里立刻 `slot.update` 画到的是动作还没落地时的状态
   （槽位镜像 `musicxx.state.uiSlots` 里的 `selectedId` / `itemId` 要等这次往返走完才更新），
@@ -544,7 +546,8 @@ uiContentRegister("cloudSearch", MUSICXX_PLUGIN_UI_SLOT_SEARCH_TYPE,
 - 用户切到这个标签时生成一次（这时关键词还是空串，正好用来画"请输入关键词"）；
 - 之后只在上面这些变量变化、或插件自己调 `musicxx.ui.slot.update("musicxx.ui.search.type")` 时重生成；
 - **输入框打字不触发**（给的是"点了搜索"的那个词）：插件不用自己做防抖，也不要在生成函数里等网络。
-  数据要慢慢取，就先返回一份"正在搜索"，取到之后再调一次 `slot.update` 重画。
+  数据要慢慢取，就先返回一份带 `loading: true` 的 `musicxx.SongListView`（见下面），取到之后再调一次
+  `slot.update` 重画。
 
 **结果直接写 `musicxx.SongListView`**
 
@@ -565,9 +568,32 @@ uiContentRegister("cloudSearch", MUSICXX_PLUGIN_UI_SLOT_SEARCH_TYPE,
 
 行样式（封面、歌名歌手、时长、当前播放的选中态）、点行播放（整份结果当作播放队列）、长按 / 右键的内置歌曲菜单、
 空列表提示都由主程序画；`itemMenu` 的项排在内置菜单之后，点了派发给插件（参数带 `listId` / `index` / `itemId`）。
-列表上面 / 下面要加"共 N 首""换个关键词"这类内容，用 `Column` 把 `Text` / `Button` 与它包在一起。
+
 行高与排版用 `layout`（`auto` / `list` / `grid` / `multiList`）、`variant`（`card` / `plain`）、`height`、`padding` 调，
 与内置歌曲列表同一套。
+
+**还在取结果：给同一个块加 `loading: true`**
+
+```json
+{ "kind": "musicxx.SongListView", "loading": true, "items": [] }
+```
+
+主程序在这一块的位置画**列表的加载占位（闪光骨架）**，不看 `items` 也不看 `emptyText`（取到结果后去掉这个标记、
+把结果放进 `items` 就行）。它与内置列表加载时的样子是同一套（`XXShimmerList`）：比在列表上方写一行“正在搜索”
+更清楚，也不会让提示和结果混在一起。
+
+**结果列表本身就是结果：开头不要写提示**
+
+“找到 N 首”“关键词是 xx”“最多看 3 层目录”这类文字不要放在列表上方：搜索框里已经有词，条数意义不大，
+还白占一行高度。确实要交代（例如“只搜了前 3 层目录”）就写进 `emptyText`，或放在列表下面。
+
+**结果里有文件夹、想当目录列表用：写 `musicxx.DirListView`**
+
+条目照目录列表写（文件夹给 `path` + `isDir`，歌曲给 `data.song`）。搜索没有"当前目录"，所以 `showPath: false`
+去掉顶部路径行；行尾不给 `trailing` 就不显示文件大小；没开 `multi` 时行高亮表示"正在播放的那一首"。
+点一行派发给 `itemAction`，参数里带 `path` / `isDir` / `index` / `itemId`，进目录还是播放由插件自己决定
+（示例插件 `example_ftp_source` 的"挑歌浮层"就用它画文件夹与文件）。**结果只是歌就用上面的
+`musicxx.SongListView`**：点击播放、歌曲菜单、加载占位都不用自己接。
 
 规则与注意：
 
@@ -673,8 +699,8 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 | `ListViewBase` | `items`（必填）、`layout`、`variant`、`height`、`padding`、`header`、`footer`、`emptyText`、`itemAction` | 真正的列表：列表项 `[{id?, title, subtitle?, trailing?, image?, icon?, color?, selected?, path?, isDir?, data?, custom?, action?}]`；`layout` 是 `auto`（跟应用设置）/`list`/`grid`/`multiList`；不给 `height` 就跟页面一起滚（条目多时给高度让它自己滚）。**只显示，没有工具条**；`custom` 是“整项内容用任意块画”，见 §2.5.1 |
 | `ListView` | 同上 + `toolbar`、`menu`、`itemMenu`、`editAction`、`saveAction`、`addAction`、`removeAction`、`removeCheckedAction`、`removeTipTitle`、`positionAction`、`refreshAction`、`loadMoreAction`、`enableCheck`、`enableDrop`、`showCount` | 带工具条的列表（编辑 / 多选 / 加删 / 定位 / 菜单 / 下拉刷新 / 加载更多）：**只有写了对应字段才出现那一个按钮**，没写的自动不出；详见 §2.3.3 |
 | `Icon` / `Image` / `Stack` / `Markdown` | 见库文档 | 可选组件：客户端不支持时由适配步骤降级（`Icon.glyph`、`Image.alt`）；`Icon.name` 是插件自带的 svg 路径（相对插件目录，见 §1.5） |
-| `musicxx.DirListView` | `path`、`items`（必填，用法同列表，可带 `path`/`isDir`）、`multi`（默认关）、`showPath`、`pathAction`、`itemAction`、`selectAction`、`refreshAction`、`loadMoreAction`、`height`、`padding`、`variant`、`emptyText` | musicxx 专属：目录列表（**直接用应用内置的 `DirList` 画**）—— 一层目录的条目（文件夹/文件图标、标题 + 第二行、行尾文字）+ 左上角条目数 + 顶部路径栏（显示 `path`）+ 路径栏里的「上一级」按钮（给了 `pathAction` 才出现）+ 可选的多选勾选框（`multi` 打开才出现，勾选态取条目的 `selected`，点一下派发取反后的 `selected`）。给了 `refreshAction` / `loadMoreAction` 还能**在列表内下拉刷新 / 滚到底加载更多**（不加任何按钮）。**当前目录与选中态由插件保存**（客户端只派发动作，插件返回新视图）；返回键是“退出页面 / 浮层”（本块不自己进目录，要逐层往上退就给 `pathAction`）。行样式由应用定：`icon` / `subtitle` / `trailing` / `selected` / `data` 生效（条目带 `data.song` 就按内置的**歌曲行**画：封面 + 歌手），`color` / `image` / `custom` 在目录列表里不生效。不认识的客户端退成普通列表文本 |
-| `musicxx.SongListView` | `items`（必填，用法同列表，每项带 `data.song`）、`layout`、`variant`、`height`、`padding`、`emptyText`、`itemMenu` | musicxx 专属：**歌曲结果模板**（搜索 / 浏览结果都行）—— 行样式、点击播放、内置歌曲菜单都由应用画，插件只给数据。条目带 `data.song`（与 `musicxx.DirListView` 的歌曲项同一套写法：`type` / `src` / `artist` / `name` / `fileName` / `size` / `durationMs` / `cover`）就能播；**点一行会把整份结果当作播放队列**并从这一首开始（是否进播放页跟随客户端设置）。没有 `data.song`（或没有 `src`）的条目照样画（标题 / 副标题 / `trailing`），只是点了不播。长按 / 右键出内置歌曲菜单（播放、加入歌单、加入播放列表、下载），`itemMenu` 的项排在后面、点了派发给插件（参数带 `listId` / `index` / `itemId` / `song`）。`emptyText` 画空列表；不给 `height` 就跟页面一起滚。不认识的客户端退成普通列表文本 |
+| `musicxx.DirListView` | `path`、`items`（必填，用法同列表，可带 `path`/`isDir`）、`multi`（默认关）、`showPath`、`pathAction`、`itemAction`、`selectAction`、`refreshAction`、`loadMoreAction`、`height`、`padding`、`variant`、`emptyText` | musicxx 专属：目录列表（**直接用应用内置的 `DirList` 画**）—— 一层目录的条目（文件夹/文件图标、标题 + 第二行、行尾文字）+ 左上角条目数 + 顶部路径栏（显示 `path`）+ 路径栏里的「上一级」按钮（给了 `pathAction` 才出现）+ 可选的多选勾选框（`multi` 打开才出现，勾选态取条目的 `selected`，点一下派发取反后的 `selected`）。给了 `refreshAction` / `loadMoreAction` 还能**在列表内下拉刷新 / 滚到底加载更多**（不加任何按钮）。**当前目录与选中态由插件保存**（客户端只派发动作，插件返回新视图）；返回键是“退出页面 / 浮层”（本块不自己进目录，要逐层往上退就给 `pathAction`）。行样式由应用定：`icon` / `subtitle` / `trailing` / `selected` / `data` 生效（条目带 `data.song` 就按内置的**歌曲行**画：封面 + 歌手），`color` / `image` / `custom` 在目录列表里不生效。**没开 `multi` 时行高亮表示“正在播放的那一首”**（按音源身份比，与内置网盘列表一致；插件给的 `selected` 仍然优先）。不认识的客户端退成普通列表文本 |
+| `musicxx.SongListView` | `items`（必填，用法同列表，每项带 `data.song`）、`layout`、`variant`、`height`、`padding`、`emptyText`、`loading`、`itemMenu` | musicxx 专属：**歌曲结果模板**（搜索 / 浏览结果都行）—— 行样式、点击播放、内置歌曲菜单都由应用画，插件只给数据。条目带 `data.song`（与 `musicxx.DirListView` 的歌曲项同一套写法：`type` / `src` / `artist` / `name` / `fileName` / `size` / `durationMs` / `cover`）就能播；**点一行会把整份结果当作播放队列**并从这一首开始（是否进播放页跟随客户端设置）。没有 `data.song`（或没有 `src`）的条目照样画（标题 / 副标题 / `trailing`），只是点了不播。长按 / 右键出内置歌曲菜单（播放、加入歌单、加入播放列表、下载），`itemMenu` 的项排在后面、点了派发给插件（参数带 `listId` / `index` / `itemId` / `song`）。`emptyText` 画空列表；不给 `height` 就跟页面一起滚。`loading: true` 表示结果还在取：只画列表的加载占位（闪光骨架），不看 `items` 与 `emptyText`。不认识的客户端退成普通列表文本 |
 | `musicxx.AdaptLayout` | `columnBody`（必填）、`rowBody`（必填）、`columnSecondBody`、`rowSecondBody`、`rowBodyRatio`（0.5）、`columnBodyRatio`（0.5）、`enableAnimations` | musicxx 专属：按窗口宽高比切换两套内容（宽高比 < 1 用 `columnBody`，否则 `rowBody`），给了第二套就按比例分两栏；对应应用内置的 `XXAdaptiveLayout`。**只用于页面 / 浮层的最外层**：它按父块给出的宽高分两栏，所以要放在给得出尺寸的地方（页面内容区、浮层内容区）；塞进 `Block` / 行内这类尺寸由内容决定的位置会得到布局断言。不认识的客户端用 `rowBody` |
 | `musicxx.Shader` | `bundle`、`args`、`speed`、`maxFps`、`animate`、`resolutionScale` | musicxx 专属：页面里画一块插件着色器，尺寸由父块决定；见 [plugin-shader-bundle.md](plugin-shader-bundle.md) §9 |
 
@@ -1162,7 +1188,7 @@ musicxx.capability.register("pickQuality", async function () {
 |---|---|
 | `plugins/example_js/plugin.js` | 主页入口 + 歌曲菜单项；`card` 功能页与 `settings` 设置页；配置读写与页面刷新；页面内容用随插件分发的 kit 拼装 |
 | `plugins/example_js_font/plugin.js` | 全局字体切换（微软雅黑 / 字体文件示例 / 拟声默认）+ 文字与输入框字体预览；**按钮动作"立刻返回 + 后台执行"的样板**（见 §4.1） |
-| `plugins/example_js_playing_bg/plugin.js` | 播放页背景六种样式（封面三种 + 图案三种）+ 歌曲图接管 + 歌曲图内容三种效果（热浪 / 油画 / 像素，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
+| `plugins/example_js_playing_bg/plugin.js` | 播放页背景六种样式（封面三种 + 图案三种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
 | `plugins/example_js_playing_slots/` | 播放页位置：插入块（歌词页顶部 / 播放列表页头部 / 更多信息页底部）、控制栏按钮级与整栏替换、音频动效（§1.6 / §1.7 与 [plugin-shader-bundle.md](plugin-shader-bundle.md) §5.4） |
 | `plugins/example_js_slot_provider` / `plugins/example_js_slot_consumer` | 嵌套槽位：前者用 `musicxx.ui.slot.define` 声明自己的槽位并往里注册内容，后者用 `UISlot` 嵌进去（§1.10） |
 | `plugins/example_native/example_native.cpp` | 同样的 UI 能力（C++）：主页入口、歌曲菜单、`card` 页、用 `musicxx::ui::kit` 拼装内容 |
@@ -1185,7 +1211,7 @@ musicxx.capability.register("pickQuality", async function () {
 可照抄的例子（`plugins/` 下）：
 
 - `example_js_playing_slots`：插入位置 + 控制栏替换 + 音频动效 + 页面背景 + 两个页面；
-- `example_js_playing_bg`：六种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素）+ 三个页面（一个插件多个脚本）；
+- `example_js_playing_bg`：六种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 三个页面（一个插件多个脚本）；
 - `example_js_slot_provider` / `example_js_slot_consumer`：插件声明自己的槽位、另一个插件用 `UISlot` 嵌进去；
 - `example_native`：C++ 侧的内容注册 / 槽位声明 / `slot.update` 与 `content.push`；
 - `example_js` / `example_js_font` / `example_override_media_source` / `example_ftp_source`：入口与页面、能力与配置。

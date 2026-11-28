@@ -559,6 +559,7 @@ int32_t MusicxxHostManager::unregisterUiContent(MusicxxHostInstance *inst,
   }
   const std::string owner = it->second.pluginId;
   uiRegistry_.contents().erase(it);
+  uiLastContext_.erase(fullId);
 
   Json changed;
   changed["action"] = "unregister";
@@ -630,9 +631,7 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
     }
   }
   int32_t count = 0;
-  Json emptyContext = Json::object();
   for (auto &[fullId, content] : uiRegistry_.contents()) {
-    (void)fullId;
     if (content.pluginId != pluginId || content.slot != slotId) {
       continue;
     }
@@ -640,8 +639,14 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
         std::find(wanted.begin(), wanted.end(), content.id) == wanted.end()) {
       continue;
     }
-    // 空 context: 主程序会用自己的变量再问一次 (生成函数只看给它的键)
-    runUiContent(content, emptyContext.dump());
+    // 用主程序最近一次请求这份内容时给的变量重生成: 依赖变量的内容 (搜索词 / 页面参数)
+    // 靠这一条刷新, 用空 context 会把界面重置成"还没有变量"的样子。
+    // 没被请求过的内容 (没显示在界面上) 才用空 context。
+    const auto lastContext = uiLastContext_.find(fullId);
+    const std::string context = (lastContext == uiLastContext_.end())
+                                    ? std::string{"{}"}
+                                    : lastContext->second;
+    runUiContent(content, context);
     ++count;
   }
   return count > 0 ? PLUGINXX_RESULT_OK : PLUGINXX_RESULT_ERR_NOT_FOUND;
@@ -718,6 +723,7 @@ int32_t MusicxxHostManager::undefineUiSlot(MusicxxHostInstance *inst,
   // 挂在这个槽位上的内容一起失效
   for (auto contentIt = uiRegistry_.contents().begin(); contentIt != uiRegistry_.contents().end();) {
     if (contentIt->second.slot == id) {
+      uiLastContext_.erase(contentIt->first);
       contentIt = uiRegistry_.contents().erase(contentIt);
     } else {
       ++contentIt;
@@ -771,6 +777,9 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
                                "no such content (" + fullId + ")", "not_found"));
       return;
     }
+    // 记住主程序这次给的变量: `slot.update` 让这份内容重生成时用同一份
+    // (用空 context 生成会让依赖变量的内容退回"没有变量"的样子)
+    self->uiLastContext_[fullId] = ctx;
     self->runUiContent(*content, ctx, requestId);
   });
   if (outRequestId) {
@@ -1005,6 +1014,15 @@ void MusicxxHostManager::detachUiEntries(const std::string &instanceName) {
     pushEvent("musicxx.ui.changed", pluginId, changed.dump());
   }
   if (removed.contents) {
+    // 这些内容已经没了: 记住的变量一起清掉
+    const std::string prefix = "plugin." + pluginId + ".";
+    for (auto it = uiLastContext_.begin(); it != uiLastContext_.end();) {
+      if (it->first.rfind(prefix, 0) == 0) {
+        it = uiLastContext_.erase(it);
+      } else {
+        ++it;
+      }
+    }
     Json changed;
     changed["action"] = "detach";
     changed["id"] = pluginId;

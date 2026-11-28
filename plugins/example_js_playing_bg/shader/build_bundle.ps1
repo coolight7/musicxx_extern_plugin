@@ -1,7 +1,7 @@
-# 打包本插件（example_js_playing_bg）的八份 shader bundle（Windows 用 pwsh）
+# 打包本插件（example_js_playing_bg）的九份 shader bundle（Windows 用 pwsh）
 #
 # 六个背景样式共用五份片段着色器（『晶格』与『插件纹理铺底』是同一个 bundle，
-# 区别在底层纹理的来源）；歌曲图内容的三种效果各一份：
+# 区别在底层纹理的来源）；歌曲图内容的四种效果各一份：
 #   bundle_heat.json       + shaders/full.vert + shaders/heat.frag       → heat.shaderbundle        （『模糊』）
 #   bundle_card.json       + shaders/full.vert + shaders/card.frag       → card.shaderbundle        （『沉浸』）
 #   bundle_vinyl.json      + shaders/full.vert + shaders/vinyl.frag      → vinyl.shaderbundle       （『黑胶』）
@@ -10,6 +10,7 @@
 #   bundle_icon_heat.json  + shaders/full.vert + shaders/icon_heat.frag  → icon_heat.shaderbundle   （歌曲图内容『热浪』）
 #   bundle_icon_oil.json   + shaders/full.vert + shaders/icon_oil.frag   → icon_oil.shaderbundle    （歌曲图内容『油画』）
 #   bundle_icon_pixel.json + shaders/full.vert + shaders/icon_pixel.frag → icon_pixel.shaderbundle  （歌曲图内容『像素』）
+#   bundle_icon_rain.json  + shaders/full.vert + shaders/icon_rain.frag  → icon_rain.shaderbundle   （歌曲图内容『雨幕』）
 #
 # 用法：
 #   pwsh -NoProfile -File .\build_bundle.ps1 [-FlutterRoot <Flutter SDK 根目录>]
@@ -54,7 +55,8 @@ $targets = @(
     @{ Spec = 'bundle_ring.json'; Out = 'ring.shaderbundle' },
     @{ Spec = 'bundle_icon_heat.json'; Out = 'icon_heat.shaderbundle' },
     @{ Spec = 'bundle_icon_oil.json'; Out = 'icon_oil.shaderbundle' },
-    @{ Spec = 'bundle_icon_pixel.json'; Out = 'icon_pixel.shaderbundle' }
+    @{ Spec = 'bundle_icon_pixel.json'; Out = 'icon_pixel.shaderbundle' },
+    @{ Spec = 'bundle_icon_rain.json'; Out = 'icon_rain.shaderbundle' }
 )
 
 foreach ($target in $targets) {

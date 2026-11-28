@@ -2,7 +2,7 @@
 ///
 /// 这个插件演示"播放页背景"这一整条路：
 /// - 六种播放页背景样式（封面三种 + 图案三种），见 `backgrounds.js`；
-/// - 歌曲图内容的三种效果（只换图片，手势与形状裁剪仍由主程序画），见 `icons.js`；
+/// - 歌曲图内容的四种效果（只换图片，手势与形状裁剪仍由主程序画），见 `icons.js`；
 /// - 封面取色钩子与自动调整播放页前景色，见 `palette.js`；
 /// - 说明页 / 设置页 / 频谱页，见 `views.js`；
 /// - 本文件：读写 config.json、跟随背景接管歌曲图、能力入口，以及**全部顶层注册**。
@@ -643,10 +643,10 @@ function installPluginCapabilities() {
 
 /* ==================== 顶层注册（必须是最后一步，且同步完成） ==================== */
 
-/// 六种背景样式 + 三种歌曲图内容 + 歌曲图接管 + 主页入口
+/// 六种背景样式 + 四种歌曲图内容 + 歌曲图接管 + 主页入口
 registerPluginEntries();
 
-/// 三种歌曲图内容（渲染槽位 player.icon.image）
+/// 四种歌曲图内容（渲染槽位 player.icon.image）
 registerIconImageEntries();
 
 /// 三个插件页面（`musicxx.ui.page` 上的内容）
@@ -682,4 +682,4 @@ musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + "）已加载：六种播
     STYLE_TITLES[STYLE_BLUR] + " / " + STYLE_TITLES[STYLE_CARD] + " / " +
     STYLE_TITLES[STYLE_VINYL] + " / " + STYLE_TITLES[STYLE_LATTICE] + " / " +
     STYLE_TITLES[STYLE_RING] + " / " + STYLE_TITLES[STYLE_BOUND] +
-    "）+ 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素）+ 封面取色钩子 + 自动调整前景色");
+    "）+ 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 封面取色钩子 + 自动调整前景色");

@@ -737,7 +737,7 @@ void main() {
       );
       expect(icon.json['blocks'], isEmpty, reason: '不画内容：块树是空的');
 
-      // 歌曲图**内容**槽位（只换图片）: 三种效果各注册一份内容，都用当前歌曲图当纹理
+      // 歌曲图**内容**槽位（只换图片）: 四种效果各注册一份内容，都用当前歌曲图当纹理
       final List<MusicxxPluginUIContent> iconImages = await contentProbe
           .registrationsOf(
             'example_js_playing_bg',
@@ -745,8 +745,8 @@ void main() {
           );
       expect(
         iconImages.map((MusicxxPluginUIContent item) => item.shortId).toList(),
-        <String>['iconHeat', 'iconOil', 'iconPixel'],
-        reason: '歌曲图内容三种效果（旧插件框架库会以未知槽位拒绝注册，这里就是空列表）',
+        <String>['iconHeat', 'iconOil', 'iconPixel', 'iconRain'],
+        reason: '歌曲图内容四种效果（旧插件框架库会以未知槽位拒绝注册，这里就是空列表）',
       );
       expect(
         (await shaderOf('iconHeat'))?['bundle'],
@@ -766,6 +766,10 @@ void main() {
         false,
         reason: '像素风要最近邻取样（线性过滤会把方块糊成过渡）',
       );
+      expect(
+        (await shaderOf('iconRain'))?['bundle'],
+        'shader/icon_rain.shaderbundle',
+      );
       final Map<String, Object?> imageProbe =
           (await runtime.plugins.call(
                 'example_js_playing_bg',
@@ -774,8 +778,8 @@ void main() {
               as Map<String, Object?>;
       expect(
         _intOf(imageProbe['iconImageStyles']),
-        3,
-        reason: '三种歌曲图内容都注册上了（icons.js 执行过）',
+        4,
+        reason: '四种歌曲图内容都注册上了（icons.js 执行过）',
       );
 
       // 取色钩子的处理器必须**同步**返回（不能在里面 await 主程序动作）：主程序是在需要颜色的
