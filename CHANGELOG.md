@@ -6,6 +6,22 @@
 版本按插件框架版本号（格式 `<年>.<月日>.<小版本号>`，见 `lib/src/version.dart`、
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
+### 新增（未发布）：插件调试模式（默认关，每次启动后手动打开）
+
+一句话：**细节日志平时不记，要查的时候打开，查完关掉**。
+
+- 框架只受理 `trace` / `debug` 两级插件日志；关着时这两级直接丢弃（不推 `musicxx.plugin.log` 事件、
+  不写日志文件），`info` 及以上始终上报；打开时框架自己的日志门槛也降到 `debug`（注册、派发、
+  界面生成这些过程记录重新出现）；
+- 打开方式（四处等价，都落到同一份状态）：启动参数 `--plugin-debug[=on|off]`、命令
+  `musicxx.plugins.setDebug`（读状态 `musicxx.plugins.debug`）、MCP 工具 `SetPluginDebug` / `GetPluginDebug`、
+  本机 CLI `musicxx-cli plugin debug [on|off]`；
+- **不持久化**，也不进 `plugin.yaml` / `config.json`：插件读不到它，重启应用就回到关闭；
+- 不涉及 C ABI 新符号：`musicxx_extern_plugin_set_config` 新增可选字段 `debug`(bool) 与 `logLevel`(int 0~4)，
+  `debug_info` 的结果里多 `debug` / `logLevel` 两项；插件 ABI 不变；
+- 同一批改动把框架与插件的纯过程日志从 `info` 降到 `debug`（插件注册 / 卸载受理、JS 槽位注册、
+  runtime 订阅、表格写入等），日志总量变小。
+
 ### 新增（未发布）：`musicxx.SongListView` 的 `loading`
 
 一句话：**结果还在取的时候，让客户端画列表的加载占位**，不要自己拼一行“正在搜索”。

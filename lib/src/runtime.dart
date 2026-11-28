@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -60,7 +61,12 @@ class MusicxxPluginRuntimeConfig {
   /// 里读到它，据此决定该给什么界面内容。空串 = 不发布这个字段。
   final String uiCapabilities;
 
-  /// 0 trace .. 4 error
+  /// 日志门槛：0 trace .. 4 error
+  ///
+  /// `<= 1`（trace / debug）等于**打开调试模式**：插件框架会把框架与插件的日志门槛
+  /// 降到 debug，插件写 `trace` / `debug` 才会产生日志；`>= 2` 时这些日志在源头丢弃。
+  /// 主程序的调试开关就是不持久化的，每次启动按它给这个值（运行中改走
+  /// `MusicxxPluginRuntime.setConfig({"debug": …})`）。
   final int logLevel;
 
   /// 安全模式：本次运行不加载任何外部插件（崩溃后自检用）
@@ -670,6 +676,57 @@ class MusicxxPluginRuntime {
       ) => bindings.musicxx_extern_plugin_debug_info(_host, outId, log),
     );
     return result.dataObject;
+  }
+
+  /// 写一份配置（`op = host.config`）：只给要改的字段，其余保持不变
+  ///
+  /// 主程序用它热更新插件框架的开关，不需要重启框架：
+  /// - `debug`：调试模式（true / false）；打开后框架与插件的 `debug` 日志才会产生；
+  /// - `logLevel`：具体日志门槛（0 trace .. 4 error），与 `debug` 同时给时以它为准；
+  /// - `language` / `uiCapabilities` / `flags` 等其余字段与 [MusicxxPluginRuntimeConfig] 同名。
+  ///
+  /// 返回一条确认；框架没启动时抛异常（调用方按“下次启动再生效”处理）。
+  Future<void> setConfig(Map<String, Object?> config) async {
+    if (_host == nullptr) {
+      throw StateError('the plugin host is not created');
+    }
+    final String json = jsonEncode(config);
+    final MusicxxPluginRequestResult result = await requests.submit(
+      'host.config',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => bindings.musicxx_extern_plugin_set_config(
+        _host,
+        arena.view(json),
+        outId,
+        log,
+      ),
+    );
+    if (!result.ok) {
+      throw MusicxxPluginApiException(
+        result.error?.code ?? MusicxxPluginResultCode_c.internal,
+        result.error?.message ?? 'host_config failed',
+        operation: 'host_config',
+      );
+    }
+  }
+
+  /// 插件框架当前的调试模式与日志门槛（从 `debug.info` 读；框架没跑时为空）
+  ///
+  /// 主程序把开关状态读回去展示，不自己记一份“发出去的值”：框架重启后会回到默认。
+  Future<Map<String, Object?>> loggingInfo() async {
+    final Map<String, Object?> info = await debugInfo();
+    if (info.isEmpty) {
+      return const <String, Object?>{};
+    }
+    return <String, Object?>{
+      'debug': info['debug'] == true,
+      'logLevel': info['logLevel'] is num
+          ? (info['logLevel'] as num).toInt()
+          : null,
+    };
   }
 
   /// 解析平台标识（与插件框架 `platform` 字段取值一致）

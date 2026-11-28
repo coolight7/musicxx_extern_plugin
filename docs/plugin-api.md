@@ -2558,6 +2558,19 @@ log.trace("…"); log.debug("…"); log.info("…"); log.warn("…"); log.error(
 插件框架自己的日志设环境变量 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可以打印到 stderr。
 **日志不要当数据通道用**（高频写日志会拖慢应用）。
 
+**调试模式（默认关）**：框架只在调试模式下受理 `0 trace` / `1 debug` 两条日志，关着时直接丢掉，
+既不推 `musicxx.plugin.log` 事件、也不写文件；`2 info` 及以上始终上报。开发期想看细节：
+
+```bash
+musicxx-cli plugin debug on        # 或 MCP 工具 SetPluginDebug / 命令 musicxx.plugins.setDebug
+musicxx-cli plugin logs my_plugin --level 800    # 800 = info 及以上，包含 debug / trace
+musicxx-cli plugin debug off
+```
+
+调试模式**不持久化**（每次启动都是关的），打开时框架自己的日志门槛也降到 `debug`，
+宿主侧的过程记录（插件能力调用、界面内容生成等）会一同变多。详情见
+[plugin-agent-cli.md](plugin-agent-cli.md) §4。
+
 ### 10.2 自省三件套
 
 | 想知道 | 用 |
@@ -2566,6 +2579,7 @@ log.trace("…"); log.debug("…"); log.info("…"); log.warn("…"); log.error(
 | 应用留出了哪些功能埋点、谁在实现、谁关掉了 | 能力 `musicxx.feature.point.list`（§3.2.11） |
 | 应用能做什么、谁在实现 | 命令面 `musicxx.capability.list` / `.call`（§3.2.10；插件在代码里用 §3.2.11 那组） |
 | 本插件跑了多少、错了几次 | JS：`musicxx.stats.getSelf()`；两边都看得到：管理页「插件详情 → 运行统计」 |
+| 调试模式开着没有、框架日志门槛多少 | 命令 `musicxx.plugins.debug`（MCP `GetPluginDebug`） |
 
 ### 10.3 应用卡住时怎么查
 

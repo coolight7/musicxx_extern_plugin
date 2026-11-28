@@ -646,6 +646,8 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
     const std::string context = (lastContext == uiLastContext_.end())
                                     ? std::string{"{}"}
                                     : lastContext->second;
+    XX_LOGD("[musicxx_ext] slot `{}` update: regenerate `{}`", slotId,
+            fullId);
     runUiContent(content, context);
     ++count;
   }
@@ -822,6 +824,9 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
                                          std::string_view contextJson,
                                          int64_t requestId) {
   const std::string ctx{contextJson.empty() ? "{}" : contextJson};
+  // 详细日志（只有调试模式才记）：哪份内容被请求、带了多大的上下文
+  XX_LOGD("[musicxx_ext] ui content `{}` requested (fromJs={}, context={}B)",
+          content.fullId, content.fromJs, ctx.size());
   /// JS 插件的生成函数在 JS 线程执行: 框架线程只投递、不等结果
   ///
   /// 为什么不能同步等: JS 线程此刻可能在等一个应用能力的结果 (框架线程又在等它
@@ -964,6 +969,10 @@ void MusicxxHostManager::finishUiGeneration(int64_t requestId,
   std::string payloadText;
   if (auto *item = findUiContent(fullId)) {
     payloadText = pushUiContentResult(*item, jsonText, error);
+    // 详细日志（只有调试模式才记）：生成结果的版本、大小与错误
+    XX_LOGD("[musicxx_ext] ui content `{}` generated (rev={}, json={}B, "
+            "error={})",
+            fullId, item->rev, jsonText.size(), error);
   }
   if (requestId <= 0) {
     return;

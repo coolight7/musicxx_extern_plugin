@@ -327,6 +327,8 @@ musicxx.host.info();
 musicxx.host.configPath();   // 本插件 config.json 的绝对路径
 musicxx.host.log(2, "文字"); // 0 trace / 1 debug / 2 info / 3 warn / 4 error
 console.log / info / warn / error   // 同上（映射到 info / warn / error）
+// 0 trace / 1 debug 只在调试模式下上报（默认关，关着时直接丢掉，不写文件也不推事件）：
+// musicxx-cli plugin debug on
 ```
 
 `host.info().ui` 是**主程序如实上报的界面能力**，由界面描述层库生成（插件框架只做转发）：
@@ -1273,6 +1275,8 @@ musicxx.util.base64Decode({ base64: "YWJj" });                 // {ok, text:"abc
 
 **日志**：`console.*` 与 `musicxx.host.log(...)` 都进插件日志；插件框架自己的日志设环境变量
 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可以打印到 stderr（排查加载失败时很有用）。
+`0 trace` / `1 debug` 两条只在调试模式下受理（`musicxx-cli plugin debug on`，或 MCP 工具
+`SetPluginDebug`），调试模式默认关、每次启动后要重新打开 —— 平时写日志用 `2 info` 及以上就行。
 
 **统计**：管理页「外部插件 → 调试」分页与「插件详情 → 运行统计」能给到能力调用次数 / 耗时 / 失败（只观测不限制：没有超时与暂停派发）、
 插件声明的注册项与计数，以及每个 JS 实例的 `capabilities` / `subscriptions` /

@@ -248,12 +248,53 @@ void MusicxxHostManager::applyConfig(const MusicxxExternPluginHostConfig &cfg) {
 
   logLevel_ = cfg.log_level;
   flags_ = cfg.flags;
+  // 调试模式在启动时就由 log_level 决定（1 = debug 及以下即打开）：
+  // 主程序用同一个字段表达“这次要不要记详细日志”，运行中改走 set_config。
+  debugMode_.store(logLevel_ <= 1, std::memory_order_relaxed);
+  // 必须在任何插件加载之前设好：模块日志门槛决定插件 trace/debug 会不会产生日志
+  applyLogLevels();
   if (cfg.event_queue_capacity > 0) {
     events_.setCapacity(cfg.event_queue_capacity);
   }
   XX_LOGI(
-      "[musicxx_ext] host config: app={} platform={} arch={} lang={} flags={}",
-      appVersion_, platform_, hostArch(), language_, flags_);
+      "[musicxx_ext] host config: app={} platform={} arch={} lang={} flags={} "
+      "debug={} logLevel={}",
+      appVersion_, platform_, hostArch(), language_, flags_, debugMode(),
+      logLevel_);
+}
+
+void MusicxxHostManager::applyLogLevels() {
+  // 模块名 = 源文件名（`XX_LOG*` 宏按 `__FILE__` 取），插件日志的模块名是
+  // `plugin.<实例名>`（原生插件经 log 接口表，见 cxx_pluginxx 的 tables_impl.h）。
+  // 未命中任何条目的模块不设门槛，所以这里把框架自己的模块逐个列出来。
+  utilxx_base::LogLevel level = utilxx_base::LogLevel::Info;
+  switch (logLevel_) {
+  case 0:
+    level = utilxx_base::LogLevel::Trace;
+    break;
+  case 1:
+    level = utilxx_base::LogLevel::Debug;
+    break;
+  case 2:
+    level = utilxx_base::LogLevel::Info;
+    break;
+  case 3:
+    level = utilxx_base::LogLevel::Warn;
+    break;
+  default:
+    level = utilxx_base::LogLevel::Error;
+    break;
+  }
+  auto &dispatcher = utilxx_base::LogDispatcher::instance();
+  static const char *kModules[] = {
+      "musicxx_host", "musicxx_host_ui",     "musicxx_host_tables",
+      "musicxx_extern_plugin_api", "js_engine", "host_manifest",
+      // 插件日志（原生 / JS 都落在 plugin.<实例名> 下）
+      "plugin.",
+  };
+  for (const char *module : kModules) {
+    dispatcher.setModuleLevel(module, level);
+  }
 }
 
 void MusicxxHostManager::setUiCapabilities(
@@ -1883,6 +1924,8 @@ int32_t MusicxxHostManager::enablePlugin(const std::string &id,
   }
   markRequestPlugin(requestId, id);
   auto self = shared_from_this();
+  XX_LOGD("[musicxx_ext] plugin_enable `{}` accepted (request={})", id,
+          requestId);
   asio::co_spawn(
       ctx_->io,
       [self, requestId, id]() -> asio::awaitable<void> {
@@ -1970,6 +2013,8 @@ int32_t MusicxxHostManager::disablePlugin(const std::string &id,
   }
   markRequestPlugin(requestId, id);
   auto self = shared_from_this();
+  XX_LOGD("[musicxx_ext] plugin_disable `{}` accepted (request={})", id,
+          requestId);
   asio::co_spawn(
       ctx_->io,
       [self, requestId, id]() -> asio::awaitable<void> {
@@ -2046,6 +2091,8 @@ int32_t MusicxxHostManager::unloadPlugin(const std::string &id,
   }
   markRequestPlugin(requestId, id);
   auto self = shared_from_this();
+  XX_LOGD("[musicxx_ext] plugin_unload `{}` accepted (request={})", id,
+          requestId);
   asio::co_spawn(
       ctx_->io,
       [self, requestId, id]() -> asio::awaitable<void> {
@@ -2076,7 +2123,7 @@ MusicxxHostManager::unloadPluginWork(const std::string &id, int64_t requestId) {
   }
   auto inst = resolveInstance(id);
   if (!inst) {
-    XX_LOGI("[musicxx_ext] plugin_unload: `{}` is not loaded, treated as unloaded", id);
+    XX_LOGD("[musicxx_ext] plugin_unload: `{}` is not loaded, treated as unloaded", id);
     co_return RequestOutcome::ok();
   }
   /// 卸载前先把目标插件身上还没回来的请求按 `plugin_unloaded` 收尾
@@ -2275,7 +2322,7 @@ int32_t MusicxxHostManager::registerPluginKind(const std::string &instanceName,
     err = "register plugin kind: " + problem;
     return PLUGINXX_RESULT_ERR_ARG;
   }
-  XX_LOGI("[musicxx_ext] plugin `{}` registered plugin kind `{}` (requiresPluginAbi={}, "
+  XX_LOGD("[musicxx_ext] plugin `{}` registered plugin kind `{}` (requiresPluginAbi={}, "
           "interface versions {}/{})",
           pluginIdOf(instanceName), entry.kind, entry.requiresPluginAbi,
           entry.minInterfaceVersion, entry.interfaceVersion);
@@ -2712,11 +2759,19 @@ int32_t MusicxxHostManager::pluginCall(const std::string &id,
   }
   markRequestPlugin(requestId, id);
 
+  // 详细日志（只有调试模式才记）：谁调了谁、参数多大、结果码
+  XX_LOGD("[musicxx_ext] capability call `{}` of plugin `{}` accepted "
+          "(request={}, args={}B)",
+          accepted->cap, id, requestId, argsJson.size());
+
   /// 受理已定: 发起之后立刻返回, 结果经请求表回给调用方
   asio::post(ctx_->io, [self, accepted, requestId, argsJson]() {
     self->startCapabilityCall(
         accepted->inst.get(), accepted->cap, argsJson,
         [self, requestId](int32_t callRc, const std::string &text) {
+          XX_LOGD("[musicxx_ext] capability call request={} finished "
+                  "(code={}, result={}B)",
+                  requestId, callRc, text.size());
           if (callRc == PLUGINXX_RESULT_OK) {
             self->completeRequest(requestId, RequestOutcome::ok(text));
             return;
@@ -2916,6 +2971,9 @@ int32_t MusicxxHostManager::debugInfo(std::string &outJson) {
   j["appVersion"] = appVersion_;
   j["language"] = language_;
   j["flags"] = flags_;
+  // 调试模式与日志门槛：主程序读回去显示开关状态（运行时由 set_config 改）
+  j["debug"] = debugMode();
+  j["logLevel"] = logLevel_;
   j["userPluginDir"] = userPluginDir_;
   j["builtinPluginDir"] = builtinPluginDir_;
   j["dataDir"] = dataDir_;
@@ -3100,6 +3158,31 @@ int32_t MusicxxHostManager::setConfig(const std::string &cfgJson,
   }
   if (cfg.contains("flags") && cfg["flags"].is_number_integer()) {
     flags_ = cfg["flags"].get<int32_t>();
+  }
+  // 调试模式：`debug` 是开关，`logLevel` 是具体门槛（0 trace .. 4 error）。
+  // 只给 `debug` 时按 debug / info 两档换算；两个都给时以 `logLevel` 为准。
+  bool logChanged = false;
+  if (cfg.contains("debug") && cfg["debug"].is_boolean()) {
+    const bool on = cfg["debug"].get<bool>();
+    if (on != debugMode()) {
+      debugMode_.store(on, std::memory_order_relaxed);
+      logLevel_ = on ? 1 : 2;
+      logChanged = true;
+    }
+  }
+  if (cfg.contains("logLevel") && cfg["logLevel"].is_number_integer()) {
+    const int32_t level = cfg["logLevel"].get<int32_t>();
+    const int32_t clamped = level < 0 ? 0 : (level > 4 ? 4 : level);
+    if (clamped != logLevel_) {
+      logLevel_ = clamped;
+      debugMode_.store(clamped <= 1, std::memory_order_relaxed);
+      logChanged = true;
+    }
+  }
+  if (logChanged) {
+    applyLogLevels();
+    XX_LOGI("[musicxx_ext] logging config changed: debug={} logLevel={}",
+            debugMode(), logLevel_);
   }
   // JS 侧同步读框架信息: 配置变化后刷新缓存 (避免跨线程读管理器字段)
   refreshJsHostInfo();

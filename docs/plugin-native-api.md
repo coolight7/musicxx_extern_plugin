@@ -347,7 +347,7 @@ MUSICXX_PLUGIN_EXPORT(
 | 一条 id 留多行 | `co_await implementWithTag(能力 id, ownerTag, priority, fn)` / `unimplementWithTag` | 主要用于功能埋点通道 `musicxx.feature.point.call`（`ownerTag` = 点 id）；同一个 `ownerTag` 再登记即覆盖 |
 | 跨插件调用 | `co_await capabilityCall("plugin.<别的插件 id>.<短名>", argsJson)` | 同一个方法，只是 id 指到别人；直连插件框架、不经应用；**没有同步版**（插件框架会拒绝在 IO 线程阻塞等待） |
 | 功能埋点（声明 / 实现 / 调用） | `co_await featurePointDefine` / `featurePointProvide` / `featurePointUnprovide` / `featurePointCall` / `featurePointList` | 见 §6.5：声明自己的功能埋点、给出实现、或调应用留出的功能埋点（频谱 / 副歌 / 封面取色）。`featurePointCall` 直接给被回答的值（没人回答给 `null`） |
-| 日志 | `log.trace/debug/info/warn/error` | 同步的（写日志不进接口表），进插件日志流 → 管理页「日志」；也随 `musicxx.plugin.log` 事件回传 |
+| 日志 | `log.trace/debug/info/warn/error` | 同步的（写日志不进接口表），进插件日志流 → 管理页「日志」；也随 `musicxx.plugin.log` 事件回传。`trace` / `debug` 只在调试模式下受理（默认关，`musicxx-cli plugin debug on` 打开），关着时直接丢掉 |
 | 后台任务 / 取消 | 协程用 `spawn(...)`（随实例停用自动取消）；调度表 `iface.scheduler`（`sleep` / `offload`）；取消走 `cancel.op_cancel` | 计时一律 `co_await pluginxx::sleepAsync(*this, ms)`：插件自己没有会自走的 reactor，自建 `steady_timer` 不会自然到期 |
 
 跨边界内存规则：`PluginBase` 的业务方法已经把字符串拷回 `std::string`，不用你管。只有自己**直接写接口表**时才需要：出参 `PluginxxString` 用 `pluginxx::PluginString`（RAII）接管，入参视图只在本次调用期间有效（要留就拷走），**绝不要用 CRT 的 `malloc/free` 把指针交给插件框架长期持有**。
@@ -1025,6 +1025,9 @@ Android 见 §11。
   行为与 `plugins/example_js` 等价，两边可以对照着读；
 - **框架日志默认没有输出目标**：设环境变量 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 让框架打印到 stderr，
   再启动应用就能看到加载过程与你的 `log.info(...)`；
+- **想看 `<插件> log.debug(...)` 得先开调试模式**：`musicxx-cli plugin debug on`（或 MCP 工具
+  `SetPluginDebug`）把框架门槛降到 `debug`，关着时 `trace` / `debug` 一律丢弃；调试模式不持久化，
+  每次启动后要重新打开；
 - 管理页（设置 → 插件 → 外部插件）分「插件 / 设置 / 调试」三个分页：
   插件分页做启用 / 禁用 / 重载 / 卸载 / 详情，设置分页管框架开关与安全模式，
   调试分页给能力与插件统计、最近事件；

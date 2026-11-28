@@ -466,6 +466,18 @@ public:
   void applyLanguage(const std::string &lang);
   void logMessage(int32_t level, const std::string &message);
 
+  /* ---------- 调试模式 ---------- */
+
+  /// 调试模式现在是不是开着（任意线程可读；插件日志过滤靠它）
+  ///
+  /// 默认关，不持久化：主程序每次启动都要重新打开。打开后用
+  /// [utilxx_base::LogDispatcher::setModuleLevel] 把框架与插件的日志门槛降到 debug，
+  /// 插件写 trace / debug 才会真的产生日志。
+  bool debugMode() const { return debugMode_.load(std::memory_order_relaxed); }
+
+  /// 按当前 [debugMode] / [logLevel] 设置日志门槛（框架线程调）
+  void applyLogLevels();
+
   /// 插件框架 → 广播发布 (主题按命名空间校验; 投递到框架线程执行)
   ///
   /// Dart 侧 (C ABI) 入口: 插件框架自身只能发布官方 `musicxx.*` 主题。
@@ -1122,6 +1134,9 @@ private:
   int32_t logLevel_ = 2;
   int32_t flags_ = 0;
   bool statsEnabled_ = true;
+
+  /// 调试模式（默认关；不持久化）。任意线程可读，由 [applyLogLevels] 用它设日志门槛。
+  std::atomic<bool> debugMode_{false};
 
   // 已知插件 (框架线程 + Dart 线程都读; 由 registryMutex_ 保护)
   std::map<std::string, InstancePtr, std::less<>> loaded_;

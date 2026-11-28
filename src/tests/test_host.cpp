@@ -3814,6 +3814,64 @@ int main(int argc, char **argv) {
             "stats 含 JS 最近一次排队等待时长");
     }
 
+    // ============ 调试模式 (默认关, 运行中可改) ============
+    //
+    // 语义:
+    // - 默认关: debug_info 给 debug=false、logLevel=2;
+    // - 打开后框架与插件的日志门槛降到 debug, 插件写 trace/debug 才产生日志;
+    // - 关闭后插件的 debug 日志在源头丢掉(不推 musicxx.plugin.log 事件)。
+    {
+      MusicxxExternPluginString debug{};
+      t_debug_info(host, &debug, &log);
+      std::string debugJson = take(debug);
+      check(debugJson.find("\"debug\":false") != std::string::npos,
+            "调试模式默认关");
+      check(debugJson.find("\"logLevel\":2") != std::string::npos,
+            "默认日志门槛是 info");
+
+      // 先排空积压事件, 后面只看这一轮产生的
+      pollEvents(host, 500);
+      const CapabilityCallOutcome quietProbe =
+          callCapability(host, "example_js", "probe", "{}", 8000);
+      check(quietProbe.acceptRc == PLUGINXX_RESULT_OK && quietProbe.ok,
+            "调试模式关时 probe 照常可用");
+      std::this_thread::sleep_for(std::chrono::milliseconds{200});
+      const std::string quietEvents = pollEvents(host, 500).json;
+      check(quietEvents.find("调试探针") == std::string::npos,
+            "调试模式关: 插件的 debug 日志不产生事件");
+
+      check(t_set_config(host, viewP(R"({"debug":true})"), &log) ==
+                PLUGINXX_RESULT_OK,
+            "打开调试模式");
+      debug = MusicxxExternPluginString{};
+      t_debug_info(host, &debug, &log);
+      debugJson = take(debug);
+      check(debugJson.find("\"debug\":true") != std::string::npos,
+            "debug_info 反映调试模式已打开");
+      check(debugJson.find("\"logLevel\":1") != std::string::npos,
+            "打开调试模式后日志门槛是 debug");
+
+      const CapabilityCallOutcome loudProbe =
+          callCapability(host, "example_js", "probe", "{}", 8000);
+      check(loudProbe.acceptRc == PLUGINXX_RESULT_OK && loudProbe.ok,
+            "调试模式开时 probe 照常可用");
+      std::this_thread::sleep_for(std::chrono::milliseconds{200});
+      const std::string loudEvents = pollEvents(host, 500).json;
+      check(loudEvents.find("调试探针") != std::string::npos,
+            "调试模式开: 插件的 debug 日志经事件回传");
+
+      check(t_set_config(host, viewP(R"({"debug":false})"), &log) ==
+                PLUGINXX_RESULT_OK,
+            "关闭调试模式");
+      debug = MusicxxExternPluginString{};
+      t_debug_info(host, &debug, &log);
+      debugJson = take(debug);
+      check(debugJson.find("\"debug\":false") != std::string::npos,
+            "关闭后 debug_info 回到关");
+      check(debugJson.find("\"logLevel\":2") != std::string::npos,
+            "关闭后日志门槛回到 info");
+    }
+
     // 卸载 → 注册全部摘除
     {
       check(t_plugin_unload(

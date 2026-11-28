@@ -426,6 +426,8 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | `musicxx.plugins.setEnabled` | `id`(必填)、`enabled`(必填) | `{id, enabled, loaded, …}` + 插件清单 |
 | `musicxx.plugins.reload` | `id?`（不给 = 重扫目录并重载全部启用中的） | `{reloaded:[id…], failed:{id:原因}, …}` + 插件清单 |
 | `musicxx.plugins.restart` | 无 | 重启后的状态（`hostStarted` / `pluginCount` / `loadedCount` / `restarted`） |
+| `musicxx.plugins.debug` | 无 | `{enabled, hostStarted, host:{debug, logLevel}, hostError?}`：调试模式现在是不是开着（开关只在内存里，每次启动都是关的），`host` 是插件框架自己报的日志门槛 |
+| `musicxx.plugins.setDebug` | `enabled`(bool，必填) | `{enabled, changed, applied, hostStarted, host:{debug, logLevel}}`：打开 / 关闭调试模式。`applied:false` 表示开关已记下但没成功下发给正在跑的框架（`error` 给原因，下次启动生效）；打开后框架与插件的 `debug` / `trace` 日志才会记录 |
 | `musicxx.log.plugin` | `id?`、`offset?`(≥0)、`level?`(数值 800/900/1000)、`keyword?`、`limit?`(1~500，默认 50) | `{ok:true, buffer, id, level, keyword, logs:[{ts, time, type, plugin, detail}…], total, offset, count, hasMore}`，**新的在前**；`total` 是过滤后的条数 |
 | `musicxx.log.plugin.clear` | 无 | `{cleared}` |
 | `musicxx.log.app` | `file?`(error/info/both)、`offset?`、`level?`(名字或数值)、`keyword?`、`exclude?`、`limit?`(1~500) | `{logs:[{timeText, level, file, source, text}…], total, hasMore, fileSize, parseErrors, flushedHint}`，**新的在前** |
@@ -532,7 +534,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | `broadcast list [--prefix]` / `broadcast read <id>` | `musicxx.broadcast.list` / `.read` |
 | `kernel [--refresh]` | `musicxx.media.kernel` |
 | `ui-slot list` / `current` / `set <id>` | `musicxx.ui.slot.list` / `current` / `set` |
-| `plugin list` / `install` / `enable` / `disable` / `uninstall` / `reload` / `restart` / `logs` | `musicxx.plugins.list` / `install` / `setEnabled` / `uninstall` / `reload` / `restart` / `musicxx.log.plugin`（`--clear` 用 `musicxx.log.plugin.clear`） |
+| `plugin list` / `install` / `enable` / `disable` / `uninstall` / `reload` / `restart` / `debug [on\|off]` / `logs` | `musicxx.plugins.list` / `install` / `setEnabled` / `uninstall` / `reload` / `restart` / `musicxx.plugins.debug`（不给 on/off）与 `musicxx.plugins.setDebug`（给了 on/off）/ `musicxx.log.plugin`（`--clear` 用 `musicxx.log.plugin.clear`） |
 | `logs [error\|info]` | `musicxx.log.app` |
 | `commands [status\|install\|uninstall]` | `musicxx.app.commands` |
 | `call <命令 id> [--args JSON]` | 任意命令（含全部能力名） |
@@ -726,6 +728,8 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 | `ListPlugins` | 无 | `musicxx.plugins.list` |
 | `UninstallPlugin` | `id`(必填)、`keepData?` | `musicxx.plugins.uninstall` |
 | `SetPluginEnabled` | `id`(必填)、`enabled`(必填) | `musicxx.plugins.setEnabled` |
+| `GetPluginDebug` | 无 | `musicxx.plugins.debug` |
+| `SetPluginDebug` | `enabled`(必填) | `musicxx.plugins.setDebug` |
 | `GetPluginLogs` | `id?`、`offset?`、`level?`(数值)、`keyword?`、`limit?`(1~500) | `musicxx.log.plugin` |
 | `ClearPluginLogs` | 无 | `musicxx.log.plugin.clear` |
 

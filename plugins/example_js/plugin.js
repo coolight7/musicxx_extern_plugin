@@ -541,6 +541,9 @@ function runStreamEndCheck() {
 
 /// 能力: 供 Dart 侧 `plugin_call` 探针调用
 musicxx.capability.register("probe", function (args) {
+    // 调试级日志（1 = debug）：只有打开了插件框架的调试模式才会记录与回传。
+    // 这里是插件的“每次调用都打一行”的日志，正好拿来对照调试开关。
+    musicxx.host.log(1, "调试探针: 有人在问自检信息");
     if (args && args.streamEndCheck) { runStreamEndCheck(); }
     const info = musicxx.host.info();
     const ui = (info && typeof info.ui === "object" && info.ui !== null) ? info.ui : null;

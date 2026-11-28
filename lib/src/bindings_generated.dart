@@ -319,9 +319,10 @@ class MusicxxExternPluginBindings {
             )
           >();
 
-  /// 热更新插件框架配置 (`op = "host.config"`; 插件目录/开关/统计采集等)
+  /// 热更新插件框架配置 (`op = "host.config"`; 插件目录/开关/日志/统计采集等)
   /// - 支持字段: pluginDirs[], enableNative, enableJs, safeMode, observeEvents,
-  /// statsEnabled, statsPeriodMs
+  /// statsEnabled, statsPeriodMs, debug(bool, 调试模式), logLevel(0 trace..4 error)
+  /// - `debug` / `logLevel` 会在运行中改日志门槛（不重启框架；默认关，不持久化）
   int musicxx_extern_plugin_set_config(
     ffi.Pointer<MusicxxExternPluginHost> h,
     ffi.Pointer<MusicxxExternPluginStringView> json,

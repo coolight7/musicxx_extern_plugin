@@ -232,7 +232,7 @@ int32_t MusicxxHostManager::registerHandler(
   h.seq = ++handlerSeq_;
   handlers.push_back(h);
 
-  XX_LOGI("[musicxx_ext] plugin `{}` registered `{}` (phase={}, priority={}, "
+  XX_LOGD("[musicxx_ext] plugin `{}` registered `{}` (phase={}, priority={}, "
           "handlers={})",
           inst->name, capabilityId, phaseNameOf(phase), spec.priority,
           handlers.size());
@@ -282,7 +282,7 @@ int32_t MusicxxHostManager::registerCapabilityHandler(
   h.spec.priority = priority;
   handlers.push_back(h);
 
-  XX_LOGI("[musicxx_ext] plugin `{}` registered `{}` via the capability table "
+  XX_LOGD("[musicxx_ext] plugin `{}` registered `{}` via the capability table "
           "(phase={}, priority={}, handlers={})",
           inst->name, capabilityId, phaseNameOf(phase), priority, handlers.size());
   pushEvent("musicxx.capability.changed", h.pluginId,
@@ -476,7 +476,7 @@ int32_t MusicxxHostManager::setAppCapabilityDecls(const std::string &json,
     decls.emplace(id, std::move(decl));
   }
   appDecls_ = std::move(decls);
-  XX_LOGI("[musicxx_ext] app capability declarations pushed: {}", appDecls_.size());
+  XX_LOGD("[musicxx_ext] app capability declarations pushed: {}", appDecls_.size());
   // 已启动时立刻生效; start() 之前推的由 start 里那次声明带上
   declareAppCapabilities();
   return PLUGINXX_RESULT_OK;

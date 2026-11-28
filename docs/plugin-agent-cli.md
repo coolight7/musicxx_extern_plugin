@@ -20,7 +20,7 @@
 |---|---|
 | AI agent 写完一个插件 | 打包 → 安装 → 启用 → 看日志 → 改完重载，全程不用人工点界面 |
 | 反复调效果（尤其是插件页面与播放页背景） | 改完文件一条 `plugin reload` 就重新执行脚本；背景还能直接切到插件样式看效果 |
-| 排障 | `plugin list` 看框架与每个插件的状态，`plugin logs` 看最近的事件与错误 |
+| 排障 | `plugin list` 看框架与每个插件的状态，`plugin logs` 看最近的事件与错误；日志不够细时先 `plugin debug on` 再复现 |
 | 收尾清理 | 跑完试验 `plugin uninstall` 卸掉，或 `--keep-data` 只删代码、留下配置数据 |
 | 用户那边开不了命令行（远程协助、iOS / Android） | 让用户把链接粘进 设置 → 界面 →「调用快捷链接」，用链接替他执行操作（§5.8） |
 
@@ -49,6 +49,7 @@ musicxx-cli plugin install --url https://example.com/my_plugin.zip      # 没有
 musicxx-cli plugin logs my_plugin --limit 50                 # 最近的插件日志（新的在前）
 musicxx-cli plugin reload my_plugin                          # 改完文件重新加载（JS脚本会重新执行）
 musicxx-cli plugin uninstall my_plugin                       # 卸载（--keep-data 保留插件私有数据）
+musicxx-cli plugin debug on                                  # 打开插件调试模式（多记细节日志，重启后恢复关闭）
 ```
 
 给脚本 / agent 加 `--json`：stdout 只有那份 JSON（`{ok, cmd, data|error}`，缩进多行），文本提示与
@@ -69,8 +70,15 @@ musicxx-cli plugin uninstall my_plugin                       # 卸载（--keep-d
 | `plugin uninstall <插件id> [--keep-data]` | 卸载：停实例 → 删插件目录 → 清记录；`--keep-data` 保留插件私有数据 | 否 |
 | `plugin logs [插件id] [--limit N] [--offset N] [--level N] [--keyword 子串]` | 最近日志（新的在前，1~500 条，默认 50；`--offset` 翻页，`--level` 最低级别：800 info / 900 warning / 1000 severe） | 否 |
 | `plugin clear-logs` | 清空日志缓冲（不影响插件行为） | 否 |
+| `plugin debug` | 读取调试模式开关（是否打开、框架在不在跑、框架当前日志级别） | 否 |
+| `plugin debug on` / `plugin debug off` | 打开 / 关闭调试模式：框架与插件的 `debug` 级日志开始（或停止）上报，宿主日志门槛跟着变；框架没在跑时只记开关，回 `applied:false`，下次启动生效 | **是**（要立刻生效） |
 
 几个别名：`plugin remove` = `uninstall`，`plugin log` = `logs`，`plugin clearlogs` = `clear-logs`。
+
+调试模式默认关闭，**每次启动都要重新打开**（不写进配置，也不会被插件读到）。打开后：
+`plugin logs --level 800` 能看到插件自己 `host.log(1, …)` 的细节日志（关着时这些日志被直接丢掉，
+不写文件、不推事件）；主程序的 `info.log` 多出插件能力调用、内容生成一类的过程记录。
+查完记得 `plugin debug off`，否则日志会一直变多。
 
 「需要框架在跑 = 否」的命令在插件框架没起来时也能用；但**未开启『拟声++』时主程序不会加载插件记录**
 （`plugin list` 显示 0 个，按 id 启停/卸载会报「插件未安装」），先开启『拟声++』再操作。
@@ -88,6 +96,8 @@ musicxx-cli plugin uninstall my_plugin                       # 卸载（--keep-d
 | `plugin uninstall` | `musicxx.plugins.uninstall` |
 | `plugin logs` | `musicxx.log.plugin` |
 | `plugin clear-logs` | `musicxx.log.plugin.clear` |
+| `plugin debug` | `musicxx.plugins.debug` |
+| `plugin debug on` / `off` | `musicxx.plugins.setDebug` |
 
 > 另有一条 `musicxx-cli open "<musicxx://…>"`：按**链接形态**请求主程序（与手机点开链接、
 > 启动参数 `--uri` 是同一条解析路径）。它不转发命令，用来验证链接写法（例如
@@ -331,7 +341,7 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 }
 ```
 
-插件与排障相关的 11 个工具（名字、参数、说明对外就是契约）：
+插件与排障相关的 13 个工具（名字、参数、说明对外就是契约）：
 
 | MCP 工具 | 参数 | 等价命令 |
 |---|---|---|
@@ -343,6 +353,8 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 | `UninstallPlugin` | `id`、`keepData?` | `plugin uninstall` / `musicxx.plugins.uninstall` |
 | `GetPluginLogs` | `id?`、`limit?`（1~500，默认 50）、`offset?`、`level?`、`keyword?` | `plugin logs` / `musicxx.log.plugin` |
 | `ClearPluginLogs` | 无 | `plugin clear-logs` / `musicxx.log.plugin.clear` |
+| `GetPluginDebug` | 无 | `plugin debug` / `musicxx.plugins.debug` |
+| `SetPluginDebug` | `enabled` | `plugin debug on` / `off` / `musicxx.plugins.setDebug` |
 | `GetAppLogs` | `file?`（error / info / both）、`limit?`（1~500，默认 50）、`offset?`、`level?`、`keyword?`、`exclude?` | `logs` / `musicxx.log.app` |
 | `ListCapabilities` | `id?`、`provided?` | `capability list` / `musicxx.capability.list` |
 | `CallCapability` | `id`、`args?`、`refresh?` | `capability call` / `musicxx.capability.call` |
@@ -372,6 +384,7 @@ musicxx-cli plugin install "D:/work/my_plugin-2026_1010_1.zip"
 # 3) 确认真的跑起来了，有问题就看日志
 musicxx-cli plugin list
 musicxx-cli plugin logs my_plugin --limit 50
+musicxx-cli plugin debug on                  # 日志不够细时打开调试模式，再复现一次
 
 # 4) 改完代码刷新（JS：直接改插件目录里的文件；动态库：重新构建后覆盖进插件目录）
 musicxx-cli plugin reload my_plugin

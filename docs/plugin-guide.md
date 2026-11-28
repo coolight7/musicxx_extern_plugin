@@ -308,6 +308,8 @@ musicxx.ui.content.register({ id: "card", slot: "musicxx.ui.page", title: "我�
 - **着色器 uniform 成员越多越慢**：实测 16 个频带成员约 5 ms 量级，64 个成员（256 个频点）会到
   90 ms 以上 —— 需要更细的频带就用 `bands64`，不要逐像素在 64 个成员里挑；
 - 定时器精度是 ≤ 50 ms 轮询，不要用它做高精度计时；日志不要当数据通道用（高频写日志会拖慢应用）。
+- 写日志时 `2 info` 及以上始终上报，`0 trace` / `1 debug` 只在打开插件调试模式后上报
+  （`musicxx-cli plugin debug on`）：平时想让人看到的信息用 `info`。
 
 ---
 
@@ -319,7 +321,8 @@ musicxx.ui.content.register({ id: "card", slot: "musicxx.ui.page", title: "我�
 | 命令行 / MCP | 同一批操作不用点界面：`musicxx-cli plugin list / install / enable / disable / reload / uninstall / restart / logs`，MCP 工具同名对应（见 [plugin-agent-cli.md](plugin-agent-cli.md)） |
 | 管理页「调试」分页 | 能力统计（调用次数 / 平均 / 最大 / 超时 / 失败）、每个插件的阶段耗时与计数、JS 实例统计与内存采样、最近事件、广播频道（订阅数与当前值）、界面描述层版本 |
 | 管理页「设置」分页 | 框架开关（总开关、动态库 / JS 开关、安全模式、事件日志开关） |
-| 插件日志 | `console.*` / `musicxx.host.log(...)` 与框架日志；设 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可让框架日志打到 stderr |
+| 插件日志 | `console.*` / `musicxx.host.log(...)` 与框架日志；设 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可让框架日志打进 stderr |
+| 插件调试模式 | `musicxx-cli plugin debug on`（默认关，每启动后需重开）：`trace` / `debug` 级日志开始上报、框架日志门槛降到 `debug`；查完 `plugin debug off` |
 | `host_call.log` | 应用日志目录下的同步调用轨迹：应用卡住时最后一行就是没返回的那次调用 |
 | 原生测试 | `pwsh -NoProfile -File tools/build_examples.ps1 -RunTests`（用安装前缀的 `plugins/` 当插件目录；Linux/macOS 用 `./tools/build_examples.sh --run-tests`；iOS 模拟器目标用 `./tools/build_native.sh --ios-simulator --run-tests`，设备目标跳过） |
 | 包内 Dart 测试 | `flutter test`（对真实插件框架库做整套流程验证；先跑一次 `tools/build_examples.ps1`（Windows）或 `./tools/build_examples.sh`（Linux/macOS）产出原生库与示例插件） |

@@ -2742,7 +2742,7 @@ bool JsEngine::registerBuiltin(const std::string &pluginId,
   slot->scripts = scriptPaths;
   slot->version = version.empty() ? std::string{"1.0.0"} : version;
   slot->used = true;
-  XX_LOGI("[musicxx_ext] JS plugin slot registered: {} (script {})", name,
+  XX_LOGD("[musicxx_ext] JS plugin slot registered: {} (script {})", name,
           joinPaths(scriptPaths));
   return true;
 }
@@ -2757,7 +2757,7 @@ void JsEngine::unregisterBuiltin(const std::string &pluginId) {
       slot.name.clear();
       slot.scripts.clear();
       slot.version.clear();
-      XX_LOGI("[musicxx_ext] JS plugin slot unregistered: {}", name);
+      XX_LOGD("[musicxx_ext] JS plugin slot unregistered: {}", name);
       return;
     }
   }
@@ -3680,7 +3680,7 @@ void JsEngine::ensureSubscriptionOnHost(const std::shared_ptr<Instance> &inst,
     return;
   }
   inst->subscriptions.push_back(holder);
-  XX_LOGI("[musicxx_ext] runtime subscription of JS plugin `{}` to `{}` is active (intervalMs={})",
+  XX_LOGD("[musicxx_ext] runtime subscription of JS plugin `{}` to `{}` is active (intervalMs={})",
           inst->id, topic, holder->options);
 }
 
@@ -3882,7 +3882,7 @@ void JsEngine::applyImplementationOpOnHost(
     return;
   }
   inst->implementations.push_back(handler);
-  XX_LOGI("[musicxx_ext] runtime capability registration by JS plugin `{}` for `{}` is active (phase={}, "
+  XX_LOGD("[musicxx_ext] runtime capability registration by JS plugin `{}` for `{}` is active (phase={}, "
           "priority={})",
           inst->id, capabilityId, phase, priority);
 }
@@ -4113,6 +4113,12 @@ void JsEngine::logPlugin(const std::string &pluginId, int32_t level,
   if (message.empty()) {
     return;
   }
+  // 插件日志等级: 0 trace / 1 debug / 2 info / 3 warn / 4 error。
+  // 调试模式关着时，trace / debug 在源头丢掉：既不推事件（不占主程序的内存缓冲），
+  // 也不写框架日志（插件在定时器里打日志不能把磁盘写满）。
+  if (level < 2 && !(mgr_ && mgr_->debugMode())) {
+    return;
+  }
   Json payload;
   payload["id"] = pluginId;
   payload["level"] = level;
@@ -4120,7 +4126,24 @@ void JsEngine::logPlugin(const std::string &pluginId, int32_t level,
   if (mgr_) {
     mgr_->pushEvent("musicxx.plugin.log", pluginId, payload.dump());
   }
-  XX_LOGW("[musicxx_ext][js:{}] {}", pluginId, message);
+  // 框架日志按同一条级别写（以前不分级，全部写成 warn）
+  switch (level) {
+  case 0:
+    XX_LOGT("[musicxx_ext][js:{}] {}", pluginId, message);
+    break;
+  case 1:
+    XX_LOGD("[musicxx_ext][js:{}] {}", pluginId, message);
+    break;
+  case 3:
+    XX_LOGW("[musicxx_ext][js:{}] {}", pluginId, message);
+    break;
+  case 4:
+    XX_LOGE("[musicxx_ext][js:{}] {}", pluginId, message);
+    break;
+  default:
+    XX_LOGI("[musicxx_ext][js:{}] {}", pluginId, message);
+    break;
+  }
 }
 
 /* ==================== 实例生命周期 ==================== */
@@ -4614,7 +4637,7 @@ void JsEngine::applyRegistrations(const std::shared_ptr<Instance> &inst) {
   inst->registrationsApplied = true;
   /// 运行期的 UI/订阅/变量操作改为"投递不等待" (顶层登记阶段已结束)
   inst->liveRegistrations.store(true, std::memory_order_release);
-  XX_LOGI("[musicxx_ext] registration replay for JS plugin `{}` finished "
+  XX_LOGD("[musicxx_ext] registration replay for JS plugin `{}` finished "
           "(handlers {} / capabilities {} / subscriptions {} / UI {} / broadcasts {})",
           inst->id, inst->implementations.size(), inst->capabilities.size(),
           inst->subscriptions.size(), uiApplied, broadcastsApplied);
