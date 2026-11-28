@@ -68,7 +68,7 @@ musicxx-cli plugin debug on                                  # 打开插件调�
 | `plugin reload [插件id]` | 给 id 只重载这一个；不给 id = 重扫插件目录 + 重载全部启用中的 | **是** |
 | `plugin restart` | 重启插件框架（插件文件与安装记录都保留） | **是**（重启后仍未运行会失败，原因在错误里） |
 | `plugin uninstall <插件id> [--keep-data]` | 卸载：停实例 → 删插件目录 → 清记录；`--keep-data` 保留插件私有数据 | 否 |
-| `plugin logs [插件id] [--limit N] [--offset N] [--level N] [--keyword 子串]` | 最近日志（新的在前，1~500 条，默认 50；`--offset` 翻页，`--level` 最低级别：800 info / 900 warning / 1000 severe） | 否 |
+| `plugin logs [插件id] [--limit N] [--offset N] [--level N] [--keyword 子串]` | 最近日志（新的在前，1~500 条，默认 50；`--offset` 翻页，`--level` 最低级别：500 debug / 800 info / 900 warning / 1000 severe） | 否 |
 | `plugin clear-logs` | 清空日志缓冲（不影响插件行为） | 否 |
 | `plugin debug` | 读取调试模式开关（是否打开、框架在不在跑、框架当前日志级别） | 否 |
 | `plugin debug on` / `plugin debug off` | 打开 / 关闭调试模式：框架与插件的 `debug` 级日志开始（或停止）上报，宿主日志门槛跟着变；框架没在跑时只记开关，回 `applied:false`，下次启动生效 | **是**（要立刻生效） |
@@ -76,7 +76,8 @@ musicxx-cli plugin debug on                                  # 打开插件调�
 几个别名：`plugin remove` = `uninstall`，`plugin log` = `logs`，`plugin clearlogs` = `clear-logs`。
 
 调试模式默认关闭，**每次启动都要重新打开**（不写进配置，也不会被插件读到）。打开后：
-`plugin logs --level 800` 能看到插件自己 `host.log(1, …)` 的细节日志（关着时这些日志被直接丢掉，
+`plugin logs --level 500` 能看到插件自己 `host.log(1, …)` 的细节日志（`--level 800` 从 info 起；
+关着时这些日志被直接丢掉，
 不写文件、不推事件）；主程序的 `info.log` 多出插件能力调用、内容生成一类的过程记录。
 查完记得 `plugin debug off`，否则日志会一直变多。
 

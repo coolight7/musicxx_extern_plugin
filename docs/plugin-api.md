@@ -2563,7 +2563,7 @@ log.trace("…"); log.debug("…"); log.info("…"); log.warn("…"); log.error(
 
 ```bash
 musicxx-cli plugin debug on        # 或 MCP 工具 SetPluginDebug / 命令 musicxx.plugins.setDebug
-musicxx-cli plugin logs my_plugin --level 800    # 800 = info 及以上，包含 debug / trace
+musicxx-cli plugin logs my_plugin --level 500    # 500 = debug 及以上（800 从 info 起）
 musicxx-cli plugin debug off
 ```
 

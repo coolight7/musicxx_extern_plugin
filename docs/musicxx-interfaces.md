@@ -428,7 +428,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | `musicxx.plugins.restart` | 无 | 重启后的状态（`hostStarted` / `pluginCount` / `loadedCount` / `restarted`） |
 | `musicxx.plugins.debug` | 无 | `{enabled, hostStarted, host:{debug, logLevel}, hostError?}`：调试模式现在是不是开着（开关只在内存里，每次启动都是关的），`host` 是插件框架自己报的日志门槛 |
 | `musicxx.plugins.setDebug` | `enabled`(bool，必填) | `{enabled, changed, applied, hostStarted, host:{debug, logLevel}}`：打开 / 关闭调试模式。`applied:false` 表示开关已记下但没成功下发给正在跑的框架（`error` 给原因，下次启动生效）；打开后框架与插件的 `debug` / `trace` 日志才会记录 |
-| `musicxx.log.plugin` | `id?`、`offset?`(≥0)、`level?`(数值 800/900/1000)、`keyword?`、`limit?`(1~500，默认 50) | `{ok:true, buffer, id, level, keyword, logs:[{ts, time, type, plugin, detail}…], total, offset, count, hasMore}`，**新的在前**；`total` 是过滤后的条数 |
+| `musicxx.log.plugin` | `id?`、`offset?`(≥0)、`level?`(数值 500 debug / 800 info / 900 warning / 1000 severe)、`keyword?`、`limit?`(1~500，默认 50) | `{ok:true, buffer, id, level, keyword, logs:[{ts, time, type, plugin, detail}…], total, offset, count, hasMore}`，**新的在前**；`total` 是过滤后的条数 |
 | `musicxx.log.plugin.clear` | 无 | `{cleared}` |
 | `musicxx.log.app` | `file?`(error/info/both)、`offset?`、`level?`(名字或数值)、`keyword?`、`exclude?`、`limit?`(1~500) | `{logs:[{timeText, level, file, source, text}…], total, hasMore, fileSize, parseErrors, flushedHint}`，**新的在前** |
 | `musicxx.capability.list` | `id?`、`provided?`(bool) | `{ok:true, points:[…], broadcasts:[…]}`；每个能力一行：`id` / `title` / `type` / `available` / **`callable`（能不能被外置调）** / **`pluginCallable`（能不能被插件调）** / `callDoc` / `callStat` / `rows`（实现行）/ `stages`（前链与后链）/ `broadcasts`（应用内的频道订阅行） |
