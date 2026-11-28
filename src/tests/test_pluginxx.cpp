@@ -17,7 +17,10 @@
 
 #include "pluginxx/api/abi.h"
 #include "pluginxx/api/iface_meta.h"
+#include "pluginxx/api/kinds.h"
+#include "pluginxx/api/net.h"
 #include "pluginxx/api/result.h"
+#include "pluginxx/api/ui.h"
 #include "pluginxx/host/broadcast_registry.h"
 #include "pluginxx/host/capability_chain.h"
 #include "pluginxx/host/capability_registry.h"
@@ -154,6 +157,18 @@ void testIfaceMeta() {
   checkIfaceMeta<PluginxxTasksIface>("tasks", PLUGINXX_IFACE_TASKS_VERSION,
                                      PLUGINXX_IFACE_TASKS_MIN_VERSION,
                                      PLUGINXX_IFACE_TASKS_BASELINE_SIZE);
+  checkIfaceMeta<PluginxxKindIface>("kind", PLUGINXX_IFACE_KIND_VERSION,
+                                    PLUGINXX_IFACE_KIND_MIN_VERSION,
+                                    PLUGINXX_IFACE_KIND_BASELINE_SIZE);
+  checkIfaceMeta<PluginxxNetIface>("net", PLUGINXX_IFACE_NET_VERSION,
+                                   PLUGINXX_IFACE_NET_MIN_VERSION,
+                                   PLUGINXX_IFACE_NET_BASELINE_SIZE);
+  checkIfaceMeta<PluginxxUiIface>("ui", PLUGINXX_IFACE_UI_VERSION,
+                                  PLUGINXX_IFACE_UI_MIN_VERSION,
+                                  PLUGINXX_IFACE_UI_BASELINE_SIZE);
+  checkIfaceMeta<PluginxxHostVtable>("host_vtable", PLUGINXX_HOST_VTABLE_VERSION,
+                                     PLUGINXX_HOST_VTABLE_MIN_VERSION,
+                                     PLUGINXX_HOST_VTABLE_BASELINE_SIZE);
 
   // 成员结束偏移: 偏移 + 成员大小
   const uint32_t logEnd =
@@ -181,6 +196,86 @@ void testIfaceMeta() {
         "ifaceHasVersion: 达到档位");
   check(!pluginxx::ifaceHasVersion<PluginxxLogIface>(&fullTable, 99),
         "ifaceHasVersion: 未达到档位");
+}
+
+/* ==================== 核心表表头 ==================== */
+
+void *PLUGINXX_CALL fakeVtableAlloc(uint64_t n) {
+  return std::malloc(static_cast<size_t>(n));
+}
+
+void PLUGINXX_CALL fakeVtableFree(void *p) { std::free(p); }
+
+const void *PLUGINXX_CALL fakeVtableQuery(const PluginxxHost *,
+                                          const PluginxxStringView *) {
+  return nullptr;
+}
+
+void testHostVtableHeader() {
+  std::printf("\n-- 核心表表头\n");
+
+  // 偏移固定: 表头在最前。老插件在 offset 0 读到的就是 struct_size, 加载期不会自动发现,
+  // 只能靠测试拦住。
+  check(offsetof(PluginxxHostVtable, struct_size) == 0,
+        "核心表: struct_size 在最前");
+  check(offsetof(PluginxxHostVtable, version) == 4, "核心表: version 紧随其后");
+  check(offsetof(PluginxxHostVtable, alloc) == 8,
+        "核心表: 成员从表头之后开始");
+  check(PLUGINXX_HOST_VTABLE_BASELINE_SIZE == sizeof(PluginxxHostVtable),
+        "核心表: 基线 = 整表长");
+  check(pluginxx::IfaceMeta<PluginxxHostVtable>::baseline_size ==
+            PLUGINXX_HOST_VTABLE_BASELINE_SIZE,
+        "核心表: IfaceMeta 与表头常量一致");
+
+  PluginxxHostVtable shortTable{};
+  shortTable.version = PLUGINXX_HOST_VTABLE_VERSION;
+  shortTable.struct_size = 8; // 只有表头
+  check(!pluginxx_host_vtable_usable(&shortTable),
+        "核心表: 表长不足基线判为不可用");
+  check(!pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(&shortTable),
+        "核心表: 短表不覆盖成员");
+
+  PluginxxHostVtable oldTable{};
+  oldTable.struct_size = sizeof(PluginxxHostVtable);
+  oldTable.version = PLUGINXX_HOST_VTABLE_MIN_VERSION - 1;
+  check(!pluginxx_host_vtable_usable(&oldTable),
+        "核心表: 版本低于最低要求判为不可用");
+
+  PluginxxHostVtable fullTable{};
+  fullTable.struct_size = sizeof(PluginxxHostVtable);
+  fullTable.version = PLUGINXX_HOST_VTABLE_VERSION;
+  fullTable.alloc = &fakeVtableAlloc;
+  fullTable.free = &fakeVtableFree;
+  fullTable.query_interface = &fakeVtableQuery;
+  check(pluginxx_host_vtable_usable(&fullTable), "核心表: 完整表头判为可用");
+  check(pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(&fullTable),
+        "核心表: 完整表覆盖成员");
+  check(!pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(
+            static_cast<const PluginxxHostVtable *>(nullptr)),
+        "核心表: 空表判为没有成员");
+
+  PluginxxStringView iid{};
+  iid.data = "x";
+  iid.size = 1;
+
+  PluginxxHost host{};
+  host.vtable = &shortTable;
+  check(pluginxx_host_alloc(&host, 16) == nullptr,
+        "表头不可用: alloc 返回空");
+  pluginxx_host_free(&host, nullptr);
+  check(true, "表头不可用: free 接受空指针");
+  check(pluginxx_host_query_interface(&host, &iid) == nullptr,
+        "表头不可用: 查表返回空");
+
+  host.vtable = &fullTable;
+  void *p = pluginxx_host_alloc(&host, 16);
+  check(p != nullptr, "表头可用: alloc 生效");
+  pluginxx_host_free(&host, p);
+  check(pluginxx_host_query_interface(&host, &iid) == nullptr,
+        "表头可用: 查询结果原样返回");
+
+  host.vtable = nullptr;
+  check(pluginxx_host_alloc(&host, 16) == nullptr, "没有表时不分配");
 }
 
 /* ==================== 能力登记表 ==================== */
@@ -1337,6 +1432,7 @@ int main() {
 
   testScopeRef();
   testIfaceMeta();
+  testHostVtableHeader();
   testCapabilityRegistry();
   testCapabilityChainHelpers();
   testBroadcastRegistry();

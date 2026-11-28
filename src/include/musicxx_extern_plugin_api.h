@@ -99,11 +99,12 @@
 /// 结果事件的类型名 (唯一完成通道)
 #define MUSICXX_EXTERN_PLUGIN_REQUEST_RESULT_EVENT "musicxx.request.result"
 
+/* 结构体 8 字节对齐: pack 放在 include 之后、extern "C" 之外 */
+#pragma pack(push, 8)
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#pragma pack(push, 8)
 
 /* ==================== 跨边界字符串 ==================== */
 
@@ -709,10 +710,10 @@ MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
         MusicxxExternPluginString*           log
     );
 
-#pragma pack(pop)
-
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
+
+#pragma pack(pop)
 
 #endif /* MUSICXX_EXTERN_PLUGIN_API_H */

@@ -374,9 +374,12 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
   以及界面描述层子模块生成的头文件 / Dart / JS。它们都能由工具重跑。
 - **接口表的"四件"只在一处**：每张表的 IID + `X_VERSION` + `X_MIN_VERSION` + `X_BASELINE_SIZE` 与表体写在同一处
   —— musicxx 专用表在 `src/sdk/include/musicxx/plugin/api/plugin_api.h`，通用表在子模块
-  `cxx_pluginxx` 的 `pluginxx/api/tables.h`；SDK 侧再补一处的 `pluginxx::IfaceMeta` 特化（`plugin_kit.h`
-  里逐表一条，漏了会退回"整表必须齐全"的默认判定）。往表尾追加成员时 `X_VERSION` +1、基线不动，
-  调用点改用 `pluginxx::ifaceHas`；重排成员 / 改签名 / 删成员一律换新 IID（大小不变，门槛挡不住）。
+  `cxx_pluginxx` 的 `pluginxx/api/{tables,kinds,net,ui}.h`；`pluginxx::IfaceMeta` 特化**跟着表走**
+  （通用表在 `pluginxx/api/iface_meta.h`，专用表在 `plugin_kit.h`；漏了会退回"整表必须齐全"的默认判定）。
+  往表尾追加成员时 `X_VERSION` +1、基线不动，调用点改用 `pluginxx::ifaceHas`；重排成员 / 改签名 / 删成员
+  一律换新 IID（大小不变，门槛挡不住）。核心 vtable（`PluginxxHostVtable`）同一套：表头
+  `struct_size` + `version` 在最前，插件侧只经 `pluginxx_host_alloc` / `pluginxx_host_free` /
+  `pluginxx_host_query_interface` 访问，不要直接解 `host->vtable->…`。
 - **分支选择只在一处**：多目标包选哪个分支由插件框架实现（`src/host/host_inspect.cpp` +
   子模块的 `pluginxx/host/manifest_targets.h` + `host_manifest.*`），
   Dart 侧只保留模型与环境取值（`lib/src/plugin_target.dart` / `plugin_inspect.dart`），安装预检也走插件框架的 `plugin_inspect`；

@@ -2051,6 +2051,8 @@ const void *PLUGINXX_CALL xx_query_interface(const PluginxxHost *,
                                              const PluginxxStringView *iid);
 
 const PluginxxHostVtable g_hostVtable = {
+    /* struct_size */ sizeof(PluginxxHostVtable),
+    /* version */ PLUGINXX_HOST_VTABLE_VERSION,
     /* alloc */ xx_alloc_fn,
     /* free */ xx_free_fn,
     /* query_interface */ xx_query_interface,

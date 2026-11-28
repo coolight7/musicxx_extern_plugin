@@ -29,6 +29,9 @@
 #include "pluginxx/api/tables.h"
 #include "pluginxx/api/ui.h"
 
+/* 结构体 8 字节对齐: pack 放在 include 之后、extern "C" 之外 */
+#pragma pack(push, 8)
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -57,8 +60,6 @@ extern "C" {
 /// 规则只有一条: **插件版本必须 >= 本值**。声明比当前框架更高的版本不再被拒绝
 /// (插件自己按 `host.info()` 里的 `apiVersion` 决定降级), 声明更低版本只要不低于
 /// 本值也照常加载。
-
-#pragma pack(push, 8)
 
 /* ==================== 能力: 裁决结果里的 action ==================== */
 
@@ -208,10 +209,10 @@ typedef PluginxxKindIface MusicxxPluginKindIface;
 /// `MUSICXX_BROADCAST_STATE_*`（`capability_ids.g.h`，声明源是 `tools/capabilities.def.json`）。
 /// 读当前值用广播频道（`musicxx.broadcast.read` / SDK 的 `readBroadcast`）。
 
-#pragma pack(pop)
-
 #ifdef __cplusplus
 }
 #endif
+
+#pragma pack(pop)
 
 #endif /* MUSICXX_PLUGIN_API_H */

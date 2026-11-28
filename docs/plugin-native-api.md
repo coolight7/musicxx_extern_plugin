@@ -354,6 +354,11 @@ MUSICXX_PLUGIN_EXPORT(
 
 ### 4.1 接口表怎么判（版本 / 基线 / 追加成员）
 
+核心表（`PluginxxHostVtable`，就是 `host->vtable`）与查询式接口表用的是同一套：表头
+`struct_size` + `version` 在最前，成员只能追加在表尾。插件侧**不要**直接写 `host->vtable->alloc`
+这类访问，统一走 `pluginxx_host_alloc` / `pluginxx_host_free` / `pluginxx_host_query_interface`
+（表头不可用时返回 NULL / 空操作）；判断某张表能不能用时用 `pluginxx_host_vtable_usable`。
+
 `iface.*` 的每一张表都是自述「版本 + 字节长度」的结构体，判定只有两条：
 `version >= 该表的最低版本`（`MUSICXX_PLUGIN_IFACE_*_MIN_VERSION`）且
 `struct_size >= 该表的基线字节数`（`..._BASELINE_SIZE`）。SDK 的 `pluginxx::queryInterface<表>(host, IID)`
@@ -365,8 +370,9 @@ MUSICXX_PLUGIN_EXPORT(
   只判空指针会读到紧邻的另一块内存（老主程序给的表比插件期望的短）。
 - 专用表（`musicxx.host` / `musicxx.ui` / `musicxx.kind`）的 `MUSICXX_PLUGIN_IFACE_*_VERSION` /
   `..._MIN_VERSION` / `..._BASELINE_SIZE` 与表体一起声明在 `plugin_api.h`；通用表（能力、广播、
-  网络）的在插件框架库的 `pluginxx/api/*.h` 里。SDK 在 `plugin_kit.h` 里逐表给出 `pluginxx::IfaceMeta`
-  特化（上面两条门槛读的就是它）。插件不要自己造表、也不要改主程序给的表。
+  网络、形态、界面）的在插件框架库的 `pluginxx/api/*.h` 里。`pluginxx::IfaceMeta` 特化跟着表走：
+  通用表的在 `pluginxx/api/iface_meta.h`，专用表的在 `plugin_kit.h`（上面两条门槛读的就是它）。
+  插件不要自己造表、也不要改主程序给的表。
 - 现在的 `musicxx.host` / `musicxx.ui` / `musicxx.kind` 三张专用表都是 v1，
   基线 = 整表大小，也就是"表可用即全部成员可用"；
 - **只有能力与广播两套表**：能力处理器往能力表登记（SDK 的 `implement` / `implementBefore` /

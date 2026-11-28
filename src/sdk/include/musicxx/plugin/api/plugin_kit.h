@@ -58,11 +58,8 @@ struct IfaceMeta<MusicxxPluginHostIface> {
 static_assert(MUSICXX_PLUGIN_IFACE_HOST_BASELINE_SIZE >= 8u);
 static_assert(MUSICXX_PLUGIN_IFACE_HOST_BASELINE_SIZE <= sizeof(MusicxxPluginHostIface));
 
-template<>
-struct IfaceMeta<MusicxxPluginUIIface> {
-    static constexpr int32_t  min_version   = MUSICXX_PLUGIN_IFACE_UI_MIN_VERSION;
-    static constexpr uint32_t baseline_size = MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE;
-};
+// 下面的 UI / KIND / NET 三张表是插件框架的通用表, `IfaceMeta` 特化跟表体一起放在
+// `pluginxx/api/iface_meta.h` (不经本头也会生效), 这里只做静态自检。
 static_assert(MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE >= 8u);
 static_assert(MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE <= sizeof(MusicxxPluginUIIface));
 
@@ -70,11 +67,6 @@ static_assert(MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE <= sizeof(MusicxxPluginUIIfa
 static_assert(PLUGINXX_IFACE_NET_BASELINE_SIZE >= 8u);
 static_assert(PLUGINXX_IFACE_NET_BASELINE_SIZE <= sizeof(PluginxxNetIface));
 
-template<>
-struct IfaceMeta<MusicxxPluginKindIface> {
-    static constexpr int32_t  min_version   = MUSICXX_PLUGIN_IFACE_KIND_MIN_VERSION;
-    static constexpr uint32_t baseline_size = MUSICXX_PLUGIN_IFACE_KIND_BASELINE_SIZE;
-};
 static_assert(MUSICXX_PLUGIN_IFACE_KIND_BASELINE_SIZE >= 8u);
 static_assert(MUSICXX_PLUGIN_IFACE_KIND_BASELINE_SIZE <= sizeof(MusicxxPluginKindIface));
 
@@ -1195,8 +1187,8 @@ private:
 
     /// 主程序堆字符串 → std::string (并把内存还回去)
     void hostStringFree(PluginxxString& s) const {
-        if (s.data && host && host->vtable && host->vtable->free) {
-            host->vtable->free(s.data);
+        if (s.data && host) {
+            pluginxx_host_free(host, s.data);
         }
         s.data = nullptr;
         s.size = 0;
