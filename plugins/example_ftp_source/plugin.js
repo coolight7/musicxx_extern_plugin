@@ -8,6 +8,7 @@
  * 2. **挑歌加进歌单**：`musicxx.source.browse` 声明 + `drive.list` 等能力 —— 「添加歌曲」菜单里
  *    每个分类一行（本示例是「文件夹」「按名称」），点开就是与内置网盘一样的弹窗
  *    （路径栏 / 搜索 / 勾选 / 整目录递归 / 加歌单）。插件自己不画界面。
+ *    **只有音视频文件才当歌曲**（见 media.js）：lrc / txt / 封面这些只显示成普通文件行。
  * 3. **播放**：歌曲的音源类型是 `plugin.example_ftp_source.audio`，`src` 是
  *    `<账号指纹>/<FTP 路径>`（见 ftp.js 的 `resourceIdOf`）。播放时主程序问
  *    `musicxx.player.source.resolve`，这里把路径换成 `http://127.0.0.1:<port>/s/<token>`
@@ -834,6 +835,9 @@ musicxx.capability.call("musicxx.source.browse", {
 ///
 /// 文件要带 `song`（类型 + 资源 id），主程序才按"歌曲行"画、才能加进歌单；
 /// `name` 当 `fileName` 用，歌名与歌手由主程序按文件名识别（与本地扫描同一套规则）。
+///
+/// **只有音视频文件才给 `song`**：给了就等于说"这一条能播"。FTP 目录里常见的 lrc / txt /
+/// 封面 / nfo 播不了，它们按普通文件行显示（主程序不给加歌按钮，整目录加歌也不会收进去）。
 function driveEntryOf(account, entry) {
     const item = {
         name: entry.name,
@@ -841,7 +845,7 @@ function driveEntryOf(account, entry) {
         isDir: !!entry.isDir,
         size: entry.size || 0
     };
-    if (!item.isDir) {
+    if (!item.isDir && FtpMedia.isMediaName(entry.name)) {
         item.song = {
             type: TYPE_ID,
             src: FtpSource.resourceIdOf(account, entry.path),
@@ -913,6 +917,10 @@ musicxx.capability.register("drive.list.byName", function (args) {
                     });
                     continue;
                 }
+                if (!FtpMedia.isMediaName(entry.name)) {
+                    // 「按名称」是一屏歌曲：lrc / 封面这些不摊进来（播放器打不开它们）
+                    continue;
+                }
                 const src = FtpSource.resourceIdOf(account, entry.path);
                 if (!src || seen[src]) {
                     continue;
@@ -946,6 +954,9 @@ musicxx.capability.register("drive.list.byName", function (args) {
 });
 
 /// `drive.search`：在当前目录里按名字找（FTP 没有搜索接口，这里只搜一层）
+///
+/// 与 `drive.list` 一样只有音视频文件带 `song`：名字匹配上的 lrc / 封面只是一行文件，
+/// 加不进歌单。搜索页那个独立类型（search.js）则只给歌曲。
 musicxx.capability.register("drive.search", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {

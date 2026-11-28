@@ -113,6 +113,11 @@ musicxx.capability.register("drive.list", function (args) {
 条目里的文件要带 `song: {type, src, fileName, size}`（`src` 是账号指纹 + 路径，与 §3 一致），
 主程序就按内置歌曲行画、选中后直接加进歌单。协议完整字段见包内 `docs/plugin-api.md` §3.3。
 
+**只有音视频文件才给 `song`**（后缀表在 `media.js`，与主程序扫描规则同一套）：带了 `song`
+主程序就当这一条能播，点行会去解析并播放。lrc / txt / 封面 / nfo 这类文件**不给** `song`，
+它们只显示成普通文件行（没有加歌按钮，整目录加歌也不会收进去）。「按名称」那个分类更是只摊平
+音视频文件，不把字幕、封面摊成一屏文件行。
+
 **分类不进音源身份**：两边的 `song.src` 一样，播的、缓存目录、播放记录都是同一份；歌曲里存的
 类型也仍是 `TYPE_ID`（不是 `TYPE_ID + view`）。每个分类自己记住用户选的排序方式。
 
@@ -206,14 +211,27 @@ musicxx.capability.register("drive.list", function (args) {
 ## 7. 搜索页的搜索类型
 
 搜索页顶部那排标签里会多一个「FTP 音乐」：输入关键词、点搜索，插件按**文件名**在 FTP 账号的
-目录里找音频（最多 3 层目录、最多 40 个目录 / 200 首），结果交给主程序的歌曲结果模板块
-`musicxx.SongListView` 画（行样式、点行播放、长按菜单都由主程序给）。
+目录里找音视频文件（最多 3 层目录、最多 40 个目录 / 200 首），结果交给主程序的歌曲结果模板块
+`musicxx.SongListView` 画（行样式、封面、点击播放、正在播放的选中态都由主程序给）。
 
+- **正在搜时给同一个块加 `loading: true`**：主程序画列表的加载占位（闪光骨架），不显示条目；
+  搜完去掉它再给结果，所以界面上不会出现"正在搜索…"这种文字；
+- **结果列表开头不写提示**：搜到的就是列表本身；搜不到时用列表自己的 `emptyText`
+  （“没有找到文件名带这个词的歌曲”）；
+- 点一行：把**这次搜索结果**当播放队列，从点的那一首开始播（主程序自己处理，插件不用接）；
+- 行尾不显示文件大小（搜索是挑歌，不是看目录属性）；**第一行是歌名**（`c.ogg` 显示成 `c`，
+  去后缀用 `media.js` 的 `FtpMedia.songNameOf`，只去音视频后缀，`07. 夜曲` 这种名字不动），
+  **第二行是它在 FTP 上的路径**（同名文件能分清）；
+- 行高、字重、封面与内置歌曲列表一致（都由主程序画）；完整文件名放在 `data.song.fileName`，
+  播放、缓存、下载按它走，**不要去掉后缀**；
 - 注册在槽位 `musicxx.ui.search.type` 上（`search.js`），`deps` 只用
   `scope:musicxx.search.keyword` / `scope:musicxx.search.request` / `.type`；
 - **打字不触发搜索**，点了搜索才搜；同一个词再点一次也会重搜；
-- 生成函数不等网络：没搜过 / 正在搜时返回一行提示，搜完调 `musicxx.ui.slot.update` 让主程序再问一次；
-- 只认音频后缀（`mp3` / `flac` / `wav` / `m4a` / `ogg` / `opus` …），不会把字幕、封面当歌；
+- 生成函数不等网络：搜完调 `musicxx.ui.slot.update` 让主程序再问一次
+  （重生成用的是主程序上次提交的关键词与序号，插件不用自己存）；
+- **主程序给空关键词**（刚进搜索页 / 重新进来）时把上一次的结果清掉，结果区回到“输入歌名里的一个词”；
+- 只认音视频后缀（`mp3` / `flac` / `wav` / `m4a` / `ogg` / `opus` / `mp4` / `mkv` …，表在 `media.js`），
+  不会把字幕、封面当歌；也不把文件夹当结果（要进目录就用「FTP 音乐」的挑歌浮层）；
 - 没配账号时标签仍然在，结果区提示先配置账号。
 
 从外部直接打开这个搜索类型：
@@ -268,12 +286,13 @@ musicxx-cli call musicxx.ui.openSearch --args '{"type":"plugin.example_ftp_sourc
 
 | 文件 | 内容 |
 |---|---|
-| `plugin.yaml` | 清单（`kind: js`，`scripts` 按顺序：两个 kit → `ftp.js` → `proxy.js` → `ui.js` → `plugin.js`） |
+| `plugin.yaml` | 清单（`kind: js`，`scripts` 按顺序：两个 kit → `media.js` → `ftp.js` → `testserver.js` → `proxy.js` → `ui.js` → `search.js` → `plugin.js`） |
 | `plugin.js` | 注册（UI 项 / 能力 / 音源类型）、账号状态、浏览状态、加歌与播放 |
+| `media.js` | 哪些后缀算音视频（后缀表与主程序 `FileFinder` 同一套；列目录与搜索页都用它） |
 | `ftp.js` | FTP 客户端：控制连接、登录、被动模式、`MLSD` / `LIST` / `SIZE` / `REST` / `RETR`、编码转换 |
 | `proxy.js` | 本机 HTTP 转流服务：请求解析、`Range`、token 表、数据转发与背压 |
 | `testserver.js` | 内置的只读 FTP 测试服务端（被动模式 / 列目录 / 下载，文件走 `musicxx.fs.*`） |
-| `search.js` | 搜索页的「FTP 音乐」搜索类型（按文件名递归搜、结果用 `musicxx.SongListView`） |
+| `search.js` | 搜索页的「FTP 音乐」搜索类型（按文件名递归搜音视频，结果用 `musicxx.SongListView`，正在搜时给它 `loading`） |
 | `ui.js` | 账号页、测试服务端设置与浏览页的视图拼装（kit） |
 | `resource/svg/ftp.svg` | 主页入口与「添加歌曲」项的图标 |
 | `pluginxx_ui_kit.js` / `musicxx_ui_kit.js` | 随插件分发的界面 kit（由 `tools/sync_ui_kit.ps1` 复制，不要手改） |

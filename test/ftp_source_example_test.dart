@@ -855,7 +855,7 @@ void main() {
     final List<Map<String, Object?>> items = _listItemsOf(block);
     expect(items.length, 1, reason: '只有 sub/c.ogg 带关键词 ogg：$items');
     final Map<String, Object?> songRow = items.single;
-    expect('${songRow['title']}', 'c.ogg');
+    expect('${songRow['title']}', 'c', reason: '标题是歌名（不带后缀）：$songRow');
     expect(
       songRow.containsKey('trailing'),
       false,
@@ -871,6 +871,8 @@ void main() {
             as Map<Object?, Object?>;
     expect(audio['type'], ftpType);
     expect('${audio['src']}', endsWith('/Music/sub/c.ogg'));
+    expect(audio['name'], 'c', reason: '歌名不带后缀（带进歌单就到处显示 c.ogg）');
+    expect(audio['fileName'], 'c.ogg', reason: '完整文件名要给（播放与缓存靠它）');
 
     // 文件夹不进结果（歌曲列表只列能播的歌）：关键词 sub 一个都搜不到
     final Map<String, Object?> folders = await searchOf('sub', 3);
