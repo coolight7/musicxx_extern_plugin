@@ -18,6 +18,7 @@
 #include "utilxx/net_error.h"
 #include "utilxx_base/json.h"
 
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -91,6 +92,25 @@ int32_t rejectWith(int32_t rc, MusicxxExternPluginString *log,
   return rc;
 }
 
+/// 进程级"框架实例已存在"标记 (框架运行时是进程单例)
+///
+/// 已存在的插件框架意味着**一条框架线程 + 一套插件实例 + 一条事件队列**;
+/// 若允许再次创建, 同一进程会出现两套插件加载 (重复生命周期,
+/// 插件目录/配置文件并发写), 因此第二次创建 直接拒绝并给出可读原因 (Dart
+/// 侧表现为 init 抛出带诊断的异常)。
+///
+/// 复位时机: 框架实例被销毁 (`host_destroy`)
+/// 或创建失败时。因此"先销毁再创建"是正常路径 (测试里的 init → dispose → init
+/// 不受影响), 只有"同时存在两个插件框架"才会被拒绝。
+///
+/// 只给本文件的导出函数用, 所以放在匿名命名空间里: 返回类型是 C++ 类型
+/// (`std::atomic<bool>&`), 放进下面的 `extern "C"` 块会带 C 链接, clang 报
+/// `-Wreturn-type-c-linkage` (Android / Linux / macOS 构建可见)。
+std::atomic<bool> &hostAliveFlag() {
+  static std::atomic<bool> flag{false};
+  return flag;
+}
+
 } // namespace
 
 extern "C" {
@@ -155,21 +175,6 @@ musicxx_extern_plugin_version(MusicxxExternPluginString *out) {
 }
 
 /* ==================== 框架生命周期 ==================== */
-
-/// 进程级"框架实例已存在"标记 (框架运行时是进程单例)
-///
-/// 已存在的插件框架意味着**一条框架线程 + 一套插件实例 + 一条事件队列**;
-/// 若允许再次创建, 同一进程会出现两套插件加载 (重复生命周期,
-/// 插件目录/配置文件并发写), 因此第二次创建 直接拒绝并给出可读原因 (Dart
-/// 侧表现为 init 抛出带诊断的异常)。
-///
-/// 复位时机: 框架实例被销毁 (`host_destroy`)
-/// 或创建失败时。因此"先销毁再创建"是正常路径 (测试里的 init → dispose → init
-/// 不受影响), 只有"同时存在两个插件框架"才会被拒绝。
-std::atomic<bool> &hostAliveFlag() {
-  static std::atomic<bool> flag{false};
-  return flag;
-}
 
 MUSICXX_EXTERN_PLUGIN_EXPORT MusicxxExternPluginHost *MUSICXX_EXTERN_PLUGIN_CALL
 musicxx_extern_plugin_host_create(const MusicxxExternPluginHostConfig *cfg,
