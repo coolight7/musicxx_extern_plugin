@@ -425,6 +425,11 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
 - **构建结构**：`src/CMakeLists.txt` 是 superbuild（`XX_IS_*` 宏 + `ExternalProject_Add` 构建 `src/third_party` 依赖），
   `src/host/CMakeLists.txt` 是嵌套插件框架工程（`find_package` 取依赖）；依赖全部从子模块源码构建（不用预编译库），
   升级子模块后核对选项名与目标名。
+- **对外标识由构建方声明**：`cxx_utilxx_base` / `cxx_utilxx` 的 `Server` 头与 `User-Agent` 用编译期常量，
+  configure 时要 `-DXX_PRODUCT_NAME` / `-DXX_VERSION_STRING`（没有默认值，缺了直接失败）。superbuild 统一传：
+  产品名是 `MUSICXX_EXTERN_PLUGIN_PRODUCT_NAME`（默认 `musicxx`），版本号默认取
+  `src/include/musicxx_extern_plugin_api.h` 里的插件框架版本，可用 `MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION`
+  覆盖（例如要报主程序自己的发布版本）；升级这两个库后确认这两个变量还在传。
 - **三个构建脚本的分工**（Windows 侧）：`tools/setup_native_env.ps1` 配环境并写缓存
   `.native/env/environment.json`；`tools/build_native.ps1` 构建插件框架库 + SDK（`-Auto` 供主程序构建自动调用、
   已是最新则秒退）；`tools/build_examples.ps1` 构建示例插件并可打包。公共实现在 `tools/native_common.ps1`。

@@ -120,6 +120,14 @@ tools/               setup_native_env.ps1（Windows：配置开发编译环境 �
    pwsh -NoProfile -File tools/check_submodules.ps1     # 检查是否都已初始化 (commit 由 git 锁定)
    ```
 
+   > `cxx_utilxx_base` 与 `cxx_utilxx` 的对外标识（HTTP 服务端的 `Server` 头、客户端 `User-Agent`）
+   > 在**编译期**定死：构建时要声明 `-DXX_PRODUCT_NAME` 与 `-DXX_VERSION_STRING`，两个库都没有默认值，
+   > 不声明时 configure 直接失败。superbuild 已经统一传好：产品名取
+   > `MUSICXX_EXTERN_PLUGIN_PRODUCT_NAME`（默认 `musicxx`），版本号默认取
+   > `src/include/musicxx_extern_plugin_api.h` 里的插件框架版本，想报成别的版本（例如主程序自己的
+   > 发布版本）就传 `-DMUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION=<版本号>`。直接 `cmake -S src` 不用自己加；
+   > 单独构建这两个子模块时要自己传。
+
 2. **Boost 头文件**（只用 Boost.Asio 头，不链接任何 Boost 编译库）
    - 本机已有 `src/third_party/boost/include`（含 `boost/`，约 151 MB，不入版本库）时脚本直接复用；
    - 缺失时按构建脚本顶部锁定的 **版本 + URL + SHA256** 下载官方发布包

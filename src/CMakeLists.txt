@@ -167,6 +167,34 @@ option(MUSICXX_EXTERN_PLUGIN_BUILD_TESTS "构建原生测试" ON)
 # Dart 侧 `kExternPluginMinApiVersion` / `ExternPluginStore.hostMinApiVersion` 与文档。
 set(MUSICXX_EXTERN_PLUGIN_MIN_API_VERSION "10" CACHE STRING "插件 ABI 代次 (同时下发给 PLUGINXX_API_VERSION 与 PLUGINXX_MIN_API_VERSION)")
 
+# ===== 对外标识: 产品名 + 发布版本号 =====
+# cxx_utilxx_base 与 cxx_utilxx 把这两个值写进插件网络请求的 User-Agent 与内置 HTTP 服务的
+# Server 头。它们是编译期常量, 使用方必须在 configure 时声明 (两个库都没有默认值, 不声明
+# 直接失败), 并由 cxx_utilxx_base 的导出目标以 PUBLIC 编译定义传给整条依赖链 —— 所以这里
+# 传一次, 依赖库 / 插件框架库 / 示例插件看到的是同一个值。
+# 产品名只允许 RFC 9110 token 字符 (字母数字与 !#$%&'*+.^_`|~-); 版本号只允许字母数字与 . + -。
+set(MUSICXX_EXTERN_PLUGIN_PRODUCT_NAME "musicxx" CACHE STRING
+    "对外标识的产品名 (HTTP Server / User-Agent), 只允许 RFC 9110 token 字符")
+# 版本号默认取插件框架版本 (从 C 头读, 不再第二处维护); 要让对外标识报成别的版本
+# (例如主程序自己的发布版本) 时用这个变量覆盖, 留空就用插件框架版本
+set(MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION "" CACHE STRING
+    "对外标识的发布版本号 (HTTP Server / User-Agent); 留空 = 插件框架版本")
+# 插件框架版本: 唯一来源是 C 头 (另两处是 lib/src/version.dart 与 pubspec.yaml,
+# 由包内 test/version_test.dart 校验一致)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/musicxx_extern_plugin_api.h"
+     _musicxx_ext_version_line REGEX "^#define MUSICXX_EXTERN_PLUGIN_VERSION ")
+string(REGEX REPLACE "^#define MUSICXX_EXTERN_PLUGIN_VERSION \"([^\"]+)\".*$" "\\1"
+       MUSICXX_EXTERN_PLUGIN_VERSION "${_musicxx_ext_version_line}")
+unset(_musicxx_ext_version_line)
+if (NOT MUSICXX_EXTERN_PLUGIN_VERSION)
+  message(FATAL_ERROR
+    "[musicxx_ext] 无法从 src/include/musicxx_extern_plugin_api.h 读出 MUSICXX_EXTERN_PLUGIN_VERSION")
+endif ()
+if (MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION STREQUAL "")
+  set(MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION "${MUSICXX_EXTERN_PLUGIN_VERSION}")
+endif ()
+message("[musicxx_ext] 对外标识: ${MUSICXX_EXTERN_PLUGIN_PRODUCT_NAME}/${MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION}")
+
 # ===== Boost (仅头文件) =====
 # 插件框架与 cxx_utilxx_base 用 find_package(Boost CONFIG) 且只取头文件根 (Boost_INCLUDE_DIRS):
 # 源码写 <asio/...> 时靠 <头文件根>/boost/ 命中 Boost.Asio; 不链接任何 Boost 编译库。
@@ -424,6 +452,10 @@ set(_COMMON_CMAKE_ARGS
     "-DXX_INSTALL_DIR=${XX_INSTALL_DIR}"
     "-DMUSICXX_EXTERN_PLUGIN_BOOST_INCLUDE=${MUSICXX_EXTERN_PLUGIN_BOOST_INCLUDE}"
     "-DMUSICXX_EXTERN_PLUGIN_BOOST_VERSION=${MUSICXX_EXTERN_PLUGIN_BOOST_VERSION}"
+
+    # 对外标识 (cxx_utilxx_base / cxx_utilxx 的必需项)
+    "-DXX_PRODUCT_NAME=${MUSICXX_EXTERN_PLUGIN_PRODUCT_NAME}"
+    "-DXX_VERSION_STRING=${MUSICXX_EXTERN_PLUGIN_PRODUCT_VERSION}"
 
     # 配置类型 (单值)
     "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
