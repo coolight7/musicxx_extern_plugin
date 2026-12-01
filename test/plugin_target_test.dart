@@ -100,6 +100,11 @@ void main() {
           ],
           'supported': true,
           'reason': '',
+          // 形态事实：native 由插件框架自己跑，按 C ABI 编，代次对 10/10
+          'kindKnown': true,
+          'kindRequiresPluginAbi': true,
+          'kindInterfaceVersion': 10,
+          'kindMinInterfaceVersion': 10,
         },
       );
       expect(inspect.valid, isTrue);
@@ -110,20 +115,29 @@ void main() {
       expect(inspect.describe(), contains('包内分支：linux-x64、windows-x64'));
       expect(inspect.targets.last.matchLevel, -1);
       expect(inspect.targets.last.depict, 'windows-x64（windows/x64）');
+      // 形态事实照实解析（安装预检靠它们决定拦不拦 api_version、要不要请提供者校验）
+      expect(inspect.kindKnown, isTrue);
+      expect(inspect.kindRequiresPluginAbi, isTrue);
+      expect(inspect.kindInterfaceVersion, 10);
+      expect(inspect.kindMinInterfaceVersion, 10);
+      expect(inspect.kindHosted, isFalse);
     });
 
     test('插件根目录的库文件（旧布局）展示为"插件根目录"', () {
-      final MusicxxPluginInspect_c inspect = MusicxxPluginInspect_c.fromJson(
-        <String, Object?>{
-          'valid': true,
-          'id': 'demo',
-          'kind': 'native',
-          'target': '',
-          'targetEntry': 'demo.so',
-          'targets': <Object?>[],
-          'supported': true,
-        },
-      );
+      final MusicxxPluginInspect_c inspect =
+          MusicxxPluginInspect_c.fromJson(<String, Object?>{
+            'valid': true,
+            'id': 'demo',
+            'kind': 'native',
+            'target': '',
+            'targetEntry': 'demo.so',
+            'targets': <Object?>[],
+            'supported': true,
+            'kindKnown': true,
+            'kindRequiresPluginAbi': true,
+            'kindInterfaceVersion': 10,
+            'kindMinInterfaceVersion': 10,
+          });
       expect(inspect.hasBranches, isFalse);
       expect(inspect.targetText, '插件根目录（demo.so）');
       expect(inspect.describe(), '库文件：插件根目录（demo.so）');
@@ -138,15 +152,26 @@ void main() {
             'targets': <Object?>[],
             'supported': false,
             'reason': '包内没有匹配当前系统/架构的分支 (当前 macos/arm64, 包内分支: windows-x64)',
+            'kindKnown': true,
+            'kindRequiresPluginAbi': true,
+            'kindInterfaceVersion': 10,
+            'kindMinInterfaceVersion': 10,
           });
       expect(unsupported.supported, isFalse);
       expect(unsupported.describe(), contains('没有匹配当前系统/架构的分支'));
 
-      final MusicxxPluginInspect_c invalid =
-          MusicxxPluginInspect_c.fromJson(<String, Object?>{
-            'valid': false,
-            'error': '插件目录不存在',
-          });
+      final MusicxxPluginInspect_c invalid = MusicxxPluginInspect_c.fromJson(
+        <String, Object?>{
+          'valid': false,
+          'error': '插件目录不存在',
+          // 清单读不出来时插件框架回的是结构体默认值（kindKnown / requiresCAbi 为 true，
+          // 代次用插件 ABI 下限），Dart 模型照实收下
+          'kindKnown': true,
+          'kindRequiresPluginAbi': true,
+          'kindInterfaceVersion': 10,
+          'kindMinInterfaceVersion': 10,
+        },
+      );
       expect(invalid.valid, isFalse);
       expect(invalid.error, '插件目录不存在');
       expect(invalid.hasBranches, isFalse);

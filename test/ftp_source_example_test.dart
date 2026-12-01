@@ -839,7 +839,7 @@ void main() {
       );
       expect(
         _textOf(pushed.result.json),
-        isNot(contains('输入歌名里的一个词')),
+        isNot(contains('请输入搜索内容')),
         reason: '刷新时要带上次的搜索词，不能回到空关键词的样子：${pushed.result.json}',
       );
       return pushed.result.json;
@@ -892,7 +892,7 @@ void main() {
       searchId,
       context: context('', 4),
     );
-    expect(_textOf(blank), contains('输入歌名里的一个词'));
+    expect(_textOf(blank), contains('请输入搜索内容'));
     final Map<Object?, Object?> searchState =
         (await harness.probe())['search']! as Map<Object?, Object?>;
     expect(searchState['state'], 'idle', reason: '空关键词要清掉上一次的搜索：$searchState');
