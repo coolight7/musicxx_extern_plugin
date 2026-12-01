@@ -337,6 +337,15 @@ dart run tools/self_check.dart             # 纯 Dart 自检（定位 FFI 卡住
 ./tools/build_native.sh --ios-simulator --run-tests   # iOS（模拟器目标）：构建 + 跑原生测试（自动补 DYLD_ROOT_PATH）
 ```
 
+`flutter analyze` 的范围由 `analysis_options.yaml` 限定：`src/third_party/**` 是独立仓库的子模块，
+其中 `cxx_pluginxx_ui` 自带 Dart 包 `pluginxx_ui`（有自己的 pubspec 与 `test` 依赖），由父包按自己的
+package_config 去分析会报一批"目标不存在"的假错误。改到界面描述层的 Dart 时在它自己的目录里检查：
+
+```powershell
+cd src/third_party/cxx_pluginxx_ui/dart
+dart pub get; dart analyze; dart test
+```
+
 ### 6.5 打包一个插件
 
 ```powershell

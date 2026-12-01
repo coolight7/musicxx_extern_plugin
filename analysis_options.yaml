@@ -1,0 +1,12 @@
+# 分析范围
+#
+# src/third_party/ 下是独立仓库的子模块，其中 cxx_pluginxx_ui 还自带一个 Dart 包
+# （`pluginxx_ui`，有自己的 pubspec 与依赖）。父包按自己的 package_config 去分析它，
+# 会把 `package:test` 这类子模块依赖解析成"目标不存在"，也会把父包的 lint 规则套到
+# 别人的代码上，产生一批假错误。子模块的 Dart 在自己的目录里检查：
+#
+#   cd src/third_party/cxx_pluginxx_ui/dart
+#   dart pub get && dart analyze && dart test
+analyzer:
+  exclude:
+    - src/third_party/**
