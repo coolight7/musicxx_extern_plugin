@@ -1193,6 +1193,41 @@ if [ "$deps_only" = 0 ]; then
     done
 fi
 
+# ==================== 剪裁产物 ====================
+#
+# release 动态库默认带着全部本地符号(静态链进来的 boost / fmt / spdlog 都在里面):
+# iOS 产物 25.8 MB, 其中约 10 MB 是符号表, 原样装进 App 也一起带上。
+# `strip -x` 只删本地符号, 导出符号一个不动(实测 `nm -gU` 前后都是 10654 个), dlopen 与插件 C 接口照常。
+#
+# - 只处理 Apple 目标: 开发机上的 strip 是 Mach-O 工具, 不认识 Android 的 ELF(那要用 NDK 的 llvm-strip),
+#   而且脚本在 Linux 上也可能跑, 那里没有能改 Mach-O 的 strip;
+# - 只处理稳定输出目录(应用构建从这里取库): 构建目录里的安装树保留原样, 用调试器时符号还在;
+# - 先复制后剪裁, 所以每次真构建都会得到剪裁过的产物; 已是最新(--auto)时直接退出, 不重复处理。
+if [ "$deps_only" = 0 ] && [ "$android" = 0 ]; then
+    case "$os" in
+    ios | ios-simulator | macos) strip_needed=1 ;;
+    *) strip_needed=0 ;;
+    esac
+else
+    strip_needed=0
+fi
+if [ "$strip_needed" = 1 ]; then
+    step '剪裁产物 (strip -x 去掉本地符号)'
+    strip_tool=strip
+    command -v xcrun >/dev/null 2>&1 && strip_tool='xcrun strip'
+    while IFS= read -r lib; do
+        [ -n "$lib" ] || continue
+        before_size="$(wc -c <"$lib" | tr -d ' ')"
+        # shellcheck disable=SC2086  # strip_tool 可能是 "xcrun strip" 两个词
+        if $strip_tool -x "$lib" 2>/dev/null; then
+            after_size="$(wc -c <"$lib" | tr -d ' ')"
+            printf '  %-36s %10s → %10s 字节\n' "$(basename "$lib")" "$before_size" "$after_size"
+        else
+            warn "剪裁失败(保留原样): ${lib}"
+        fi
+    done < <(find "${output_dir}/bin" "${output_dir}/plugins" -type f -name '*.dylib' 2>/dev/null | sort)
+fi
+
 # ==================== 原生测试 (可选) ====================
 
 if [ "$run_tests" = 1 ]; then
