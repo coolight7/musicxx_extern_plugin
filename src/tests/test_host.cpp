@@ -2019,6 +2019,32 @@ int main(int argc, char **argv) {
   }
   check(loadRc == PLUGINXX_RESULT_OK, "plugin_load_sync 成功");
 
+  // 已加载项要带上清单字段：管理页在插件加载完成后改用已加载快照，不能因此
+  // 丢失作者 / 权限 / 平台等（字段与扫描项同一份来源，见 `inspectPluginDir`）
+  {
+    MusicxxExternPluginString listOut{};
+    MusicxxExternPluginString listLog{};
+    const int32_t listRc = t_plugin_list(host, &listOut, &listLog);
+    freeStr(listLog);
+    const std::string item = scanItemOf(take(listOut), "example_native");
+    if (item.empty()) {
+      std::printf("  [info] loaded list item is empty\n");
+    }
+    check(listRc == PLUGINXX_RESULT_OK && !item.empty(),
+          "plugin_list 含已加载的 example_native");
+    check(jsonStringField(item, "author") == "coolight",
+          "已加载项给出清单里的作者");
+    check(jsonIntField(item, "apiVersion") == "10",
+          "已加载项给出清单里的 api_version");
+    check(item.find("\"permissions\":[\"musicxx.playlist.read\"") !=
+              std::string::npos,
+          "已加载项给出清单里的权限");
+    check(item.find("\"platforms\":[\"windows\"") != std::string::npos,
+          "已加载项给出清单里的平台");
+    check(!jsonStringField(item, "description").empty(),
+          "已加载项带描述（插件自报或清单）");
+  }
+
   // 能力处理器数量
   int32_t count = 0;
   check(t_capability_handler_count(
@@ -2906,6 +2932,34 @@ int main(int argc, char **argv) {
       freeStr(loadLog);
     }
     check(jsLoadRc == PLUGINXX_RESULT_OK, "JS 插件加载成功 (example_js)");
+
+    // 加载后的列表项照旧用插件清单里的描述：JS 插件的实例元信息来自内置运行器的
+    // get_info，描述那一项是给运行器自己用的固定说明，不能当成插件描述展示
+    {
+      MusicxxExternPluginString listOut{};
+      MusicxxExternPluginString listLog{};
+      const int32_t listRc = t_plugin_list(host, &listOut, &listLog);
+      freeStr(listLog);
+      const std::string item = scanItemOf(take(listOut), "example_js");
+      const std::string description = jsonStringField(item, "description");
+      if (description.empty() || description.find("runtime instance") != std::string::npos) {
+        std::printf("  [info] js description=%s\n", description.c_str());
+      }
+      check(listRc == PLUGINXX_RESULT_OK &&
+                description.find("JS 插件示例") != std::string::npos,
+            "JS 插件加载后的列表项用清单里的描述");
+      check(description.find("runtime instance") == std::string::npos,
+            "JS 插件列表项不出现 JS 运行器的固定说明");
+      check(jsonStringField(item, "author") == "coolight",
+            "JS 插件已加载项给出清单里的作者");
+      check(jsonStringField(item, "entry") == "plugin.js",
+            "JS 插件已加载项给出清单里的入口");
+      check(item.find("\"scripts\":[\"pluginxx_ui_kit.js\"") !=
+                std::string::npos,
+            "JS 插件已加载项给出脚本清单");
+      check(item.find("\"musicxx.player.control\"") != std::string::npos,
+            "JS 插件已加载项给出清单里的权限");
+    }
 
     int32_t jsImplementationCount = 0;
     check(t_capability_handler_count(

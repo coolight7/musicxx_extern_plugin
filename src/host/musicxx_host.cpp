@@ -74,6 +74,64 @@ Json capabilityIdsJson(const std::vector<std::string> &ids) {
   return arr;
 }
 
+/// 字符串列表 → JSON 数组（清单字段 permissions / platforms 等共用）
+Json stringArrayJson(const std::vector<std::string> &values) {
+  Json arr = Json::array();
+  for (const std::string &value : values) {
+    arr.push_back(value);
+  }
+  return arr;
+}
+
+/// 多目标包的分支选择结果 → JSON 数组（扫描项与已加载项共用同一套字段）
+Json pluginTargetsJson(const pluginxx::PluginxxTargets &targets) {
+  Json branches = Json::array();
+  for (const auto &branch : targets.all) {
+    Json node;
+    node["tag"] = branch.tag;
+    node["dir"] = branch.dir;
+    node["lib"] = branch.lib;
+    node["os"] = branch.os;
+    node["arch"] = branch.arch;
+    node["universal"] = branch.universal;
+    /// 与当前环境的匹配等级: 3 系统+架构 / 2 系统 / 1 架构 / 0 通用 / -1 不匹配
+    node["match"] = branch.matchLevel;
+    node["selected"] = branch.selected;
+    branches.push_back(std::move(node));
+  }
+  return branches;
+}
+
+/// 清单字段 → 列表项（扫描项与已加载项共用同一套字段名）
+///
+/// 管理页在插件加载完成后改用已加载快照，已加载项必须给出与扫描项相同的清单字段
+/// （作者 / 权限 / 脚本 / 平台 / 分支等），否则这些信息在启用后消失。
+/// `id` / `kind` / `version` / `description` 由调用方写：已加载项优先用实例自己的值。
+void applyManifestFields(Json &item, const MusicxxPluginInspect &info) {
+  item["dir"] = info.dirName;
+  item["entry"] = info.entry;
+  item["author"] = info.author;
+  item["homepage"] = info.homepage;
+  item["apiVersion"] = info.apiVersion;
+  item["depends"] = stringArrayJson(info.depends);
+  item["optionalDepends"] = stringArrayJson(info.optionalDepends);
+  item["permissions"] = stringArrayJson(info.permissions);
+  item["platforms"] = stringArrayJson(info.platforms);
+  item["arch"] = stringArrayJson(info.arch);
+  // JS插件的脚本清单（按顺序执行；空 = 用 entry / plugin.js）——管理页据此展示
+  if (info.kind == "js") {
+    item["scripts"] = stringArrayJson(info.scripts);
+  }
+  // 多目标布局信息（管理页展示"用了哪个分支 / 包里有哪些分支"）：
+  // target 为空串 = 用插件根目录的库文件；targets 含未匹配当前环境的分支
+  if (info.kind == "native") {
+    item["target"] = info.targets.selectedTag;
+    item["targetEntry"] = info.targets.selectedLib;
+    item["targetsDir"] = info.targets.dirName;
+    item["targets"] = pluginTargetsJson(info.targets);
+  }
+}
+
 /* ==================== 开发者日志 sink ==================== */
 
 /// 框架侧日志输出口 (stderr)
@@ -1074,7 +1132,10 @@ std::string MusicxxHostManager::pluginsJson() {
     j["instance"] = record.kind + ":" + record.id;
     j["kind"] = record.kind;
     j["version"] = record.version;
+    j["description"] = record.inspect.description;
     j["path"] = record.path;
+    // 清单字段：托管项与扫描项 / 已加载项共用一份写法
+    applyManifestFields(j, record.inspect);
     j["provider"] = record.provider;
     j["providerId"] = pluginIdOf(record.provider);
     j["hosted"] = true;
@@ -1105,8 +1166,19 @@ MusicxxHostManager::pluginInstanceJson(const MusicxxHostInstance &inst) const {
   j["instance"] = inst.name;
   j["kind"] = inst.kind;
   j["version"] = inst.version;
-  j["description"] = inst.description;
+  // 描述优先用实例自己的（动态库插件可自报，JS 实例在加载时已换成清单值），
+  // 插件没报时退回清单
+  std::string description = inst.description;
+  if (description.empty() && inst.inspect.valid) {
+    description = inst.inspect.description;
+  }
+  j["description"] = description;
   j["path"] = inst.path;
+  // 清单字段（作者 / 权限 / 脚本 / 平台 / 分支等）：与扫描项共用一份写法，
+  // 管理页在插件加载完成后改用已加载快照也不会丢字段
+  if (inst.inspect.valid) {
+    applyManifestFields(j, inst.inspect);
+  }
   // 选中的平台/架构分支（空 = 用插件根目录的库文件；见 `pluginxx/host/manifest_targets.h`）
   j["target"] = inst.targetTag;
   j["targetEntry"] = inst.targetEntry;
@@ -1417,30 +1489,11 @@ std::string MusicxxHostManager::scanDir(const std::string &dir,
 
   // 摊平成局部变量：下面的 JSON 组装与运行期开关判定沿用原有写法
   const std::string &name = info.id;
-  const std::string &entry = info.entry;
   const std::string &kind = info.kind;
   /// 形态声明（内置 native / js + 运行器插件登记的形态）
   const MusicxxPluginKindSpec *kindSpec = kindRegistry_.find(kind);
   const std::string &version = info.version;
   const std::string &description = info.description;
-  const std::string &author = info.author;
-  const std::string &homepage = info.homepage;
-  const int32_t apiVersion = info.apiVersion;
-  const std::vector<std::string> &depends = info.depends;
-  const std::vector<std::string> &optionalDepends = info.optionalDepends;
-  const pluginxx::PluginxxTargets &targets = info.targets;
-  Json permissions = Json::array();
-  for (const std::string &item : info.permissions) {
-    permissions.push_back(item);
-  }
-  Json platforms = Json::array();
-  for (const std::string &item : info.platforms) {
-    platforms.push_back(item);
-  }
-  Json arch = Json::array();
-  for (const std::string &item : info.arch) {
-    arch.push_back(item);
-  }
 
   // 静态判定（平台 / 架构 / API 版本 / 分支与库文件缺失）已由 inspectPluginDir
   // 给出； 这里只叠加**运行期开关**（与"这个包本身对不对"无关）
@@ -1479,45 +1532,11 @@ std::string MusicxxHostManager::scanDir(const std::string &dir,
   Json item;
   item["id"] = name;
   item["path"] = dir;
-  item["dir"] = dirPath.filename().string();
   item["kind"] = kind;
   item["version"] = version;
   item["description"] = description;
-  item["author"] = author;
-  item["homepage"] = homepage;
-  item["entry"] = entry;
-  // 多目标布局信息（管理页展示"用了哪个分支 / 包里有哪些分支"）：
-  // target 为空串 = 用插件根目录的库文件；targets 含未匹配当前环境的分支
-  if (kind == "native") {
-    item["target"] = targets.selectedTag;
-    item["targetEntry"] = targets.selectedLib;
-    item["targetsDir"] = targets.dirName;
-    Json branches = Json::array();
-    for (const auto &branch : targets.all) {
-      Json node;
-      node["tag"] = branch.tag;
-      node["dir"] = branch.dir;
-      node["lib"] = branch.lib;
-      node["os"] = branch.os;
-      node["arch"] = branch.arch;
-      node["universal"] = branch.universal;
-      /// 与当前环境的匹配等级: 3 系统+架构 / 2 系统 / 1 架构 / 0 通用 / -1
-      /// 不匹配
-      node["match"] = branch.matchLevel;
-      node["selected"] = branch.selected;
-      branches.push_back(std::move(node));
-    }
-    item["targets"] = std::move(branches);
-  }
-  // JS插件的脚本清单（按顺序执行；空 = 用 entry / plugin.js）——管理页据此展示
-  if (kind == "js") {
-    item["scripts"] = info.scripts;
-  }
-  item["depends"] = depends;
-  item["optionalDepends"] = optionalDepends;
-  item["permissions"] = permissions;
-  item["platforms"] = platforms;
-  item["arch"] = arch;
+  // 清单字段（作者 / 权限 / 脚本 / 平台 / 分支等）：与已加载项共用一份写法
+  applyManifestFields(item, info);
   const bool hostedLoaded = [&]() {
     std::lock_guard<std::mutex> lock{registryMutex_};
     return hostedKindPlugins_.count(name) > 0;
@@ -1530,7 +1549,6 @@ std::string MusicxxHostManager::scanDir(const std::string &dir,
                              ? kindSpec->provider
                              : std::string{};
   item["hosted"] = hostedLoaded;
-  item["apiVersion"] = apiVersion;
   item["valid"] = true;
   item["supported"] = supported;
   item["reason"] = reason;
@@ -1736,6 +1754,19 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
                                          : std::string{"native"});
         const std::string manifestVersion = manifestFields.version;
         const std::vector<std::string> manifestScripts = manifestFields.scripts;
+        // 清单事实（扫描项的字段来源）：已加载项在 `plugin_list` 里要给出一套与
+        // 扫描项相同的字段（作者 / 权限 / 脚本 / 平台 / 分支等），所以加载时
+        // 按同一份判定（`inspectPluginDir`）留一份；按库文件直传、目录里没有清单
+        // 时结果 `valid` 为 false，字段留空
+        MusicxxPluginInspect inspectInfo;
+        {
+          std::error_code inspectEc;
+          if (fs::is_directory(pluginPath, inspectEc)) {
+            inspectInfo = inspectPluginDir(pluginPath, self->platform_,
+                                           hostArch(),
+                                           &self->kindRegistry_);
+          }
+        }
 
         // 运行环境（kind）查注册表：内置 native / js
         // 由插件框架自己加载，其余交给登记它的 运行器插件（以后接 Python
@@ -1868,6 +1899,12 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
           if (!manifestVersion.empty()) {
             jsInst->version = manifestVersion;
           }
+          // 内置 JS 运行时的 get_info 只报运行器自己的元信息（名字 js、
+          // 一句固定说明），实例的元信息要换成清单里插件自己的：
+          // 否则插件一启用（加载完成后列表改用已加载快照），管理页显示的
+          // 就是运行器的说明而不是插件描述
+          jsInst->description = manifestFields.description;
+          jsInst->inspect = inspectInfo;
           jsInst->configPath = options->configPath;
           jsInst->phaseMs.load =
               std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1902,6 +1939,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
           inst->kind = options->args["kind"].get<std::string>();
         }
         inst->configPath = options->configPath;
+        inst->inspect = inspectInfo;
         inst->phaseMs.load =
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - created)
@@ -2522,6 +2560,16 @@ asio::awaitable<bool> MusicxxHostManager::loadHostedKind(
   record.path = path;
   record.version = fields.version;
   record.enabled = true;
+  // 清单事实：`plugin_list` 的托管项也要给出与扫描项相同的清单字段
+  // （作者 / 权限 / 脚本 / 平台 / 分支等）
+  {
+    std::error_code inspectEc;
+    const fs::path pluginDir{path};
+    if (fs::is_directory(pluginDir, inspectEc)) {
+      record.inspect =
+          inspectPluginDir(pluginDir, platform_, hostArch(), &kindRegistry_);
+    }
+  }
   // 加载前先让形态提供者看一遍目录（它比框架更清楚“这种插件长什么样”）：
   // 没声明校验能力就跳过，声明了就必须得到 {"ok":true} 才继续。
   if (!spec.validateCapability.empty()) {

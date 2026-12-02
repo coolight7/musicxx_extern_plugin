@@ -17,6 +17,7 @@
 
 #include "musicxx_extern_plugin_api.h"
 
+#include "host_inspect.h"
 #include "host_kind.h"
 #include "host_manifest.h"
 #include "musicxx_capability_spec.h"
@@ -180,6 +181,13 @@ public:
 
   /// 选中的库文件（相对插件目录的路径；供管理页展示）
   std::string targetEntry;
+
+  /// 加载时按清单读到的事实（`inspectPluginDir` 的结果，与 `plugin_scan` 同一份实现）
+  ///
+  /// `plugin_list` 的已加载项要给出与扫描项一致的清单字段（作者 / 权限 / 脚本 /
+  /// 平台 / 分支等），管理页在插件加载完成后改用已加载快照，不会因此丢字段。
+  /// 直接按库文件路径加载、目录里没有清单时 `valid` 为 false，字段都留空。
+  MusicxxPluginInspect inspect;
 
   /// 清单声明的接口段 (插件框架生命周期框架会写入; 本框架 v1 不做接口协商)
   pluginxx::PluginManifestInterfaces interfaces;
@@ -900,6 +908,9 @@ private:
     std::string path;     ///< 插件目录（重新加载用）
     std::string version;
     bool enabled = true;
+
+    /// 加载时按清单读到的事实（与已加载实例的 [inspect] 同一份来源）
+    MusicxxPluginInspect inspect;
   };
 
   /// 交给运行器加载一个非内置形态的插件（协程；**框架线程**）
