@@ -35,7 +35,6 @@
 #   tools/build_native.sh --build-dir/--output-dir/--generator <值>   # 覆盖目录与生成器
 #   tools/build_native.sh --android --abi arm64-v8a  # 用 NDK 交叉编译 Android 插件框架库
 #   tools/build_native.sh --ios                      # 交叉编译 iOS 设备 (arm64) 插件框架库
-#   tools/build_native.sh --ios-simulator            # 交叉编译 iOS 模拟器 (开发机架构) 插件框架库
 #   tools/build_native.sh --ios-target 15.0          # iOS 最低版本 (默认 15.0, 与主程序一致)
 #   tools/build_native.sh --macos-target 12.0        # macOS 最低版本 (默认 12.0, 与主程序一致)
 #
@@ -50,16 +49,14 @@
 #   - --run-tests 在 Android 上跳过 (测试可执行文件是给设备编的)
 #
 # iOS 说明 (只在 macOS 上可用; Windows 侧的 .ps1 不支持 —— 它没有 iOS 工具链):
-#   - 由 dart 侧/cmake 的 CMAKE_SYSTEM_NAME=iOS 交叉编译, sysroot 用 --ios (iphoneos) 或
-#     --ios-simulator (iphonesimulator), 架构: 设备固定 arm64, 模拟器用开发机架构
+#   - 只构建设备目标: CMAKE_SYSTEM_NAME=iOS + sysroot=iphoneos, 架构固定 arm64;
+#     模拟器目标已取消 (不产出 ios-simulator 产物, 测试也没法在开发机上跑)
 #   - 最低版本用 --ios-target 给 (默认 15.0), 主程序构建时由构建阶段传自己的 IPHONEOS_DEPLOYMENT_TARGET
-#   - 产出: <包>/.native/output/ios-arm64-<配置>/{bin,plugins} 与
-#           <包>/.native/output/ios-simulator-<架构>-<配置>/{bin,plugins}
+#   - 产出: <包>/.native/output/ios-arm64-<配置>/{bin,plugins}
 #   - 插件框架库随 iOS 应用包分发: 主程序 ios/ 的 Runner 构建阶段 (musicxx-extern-plugin →
 #     ios/tool/embed_extern_plugin_dylib.sh) 调本脚本的自动模式, 把它复制进
 #     Runner.app/Frameworks/ 并补签名 (iOS 只允许加载应用包内、与主程序同签名身份的动态库)
-#   - --run-tests 在 iOS 设备目标上跳过 (测试可执行文件是给设备编的); 模拟器目标可以直接在
-#     开发机上跑 (同一个 CPU 架构), 因此照常执行
+#   - --run-tests 在 iOS 设备目标上跳过 (测试可执行文件是给设备编的)
 #
 # macOS 说明:
 #   - 最低版本用 --macos-target 给 (默认 12.0), 主程序构建时由构建阶段传自己的
@@ -70,7 +67,7 @@
 #   <包>/.native/build/<平台>-<配置>/musicxx-extern-plugin-install/{bin,include,lib,plugins}
 #   <包>/.native/output/<平台>-<架构>-<配置>/{bin,plugins}     稳定输出目录
 #   Android 的平台-架构段用 android-<abi>: build/android-arm64-v8a-release、output/android-arm64-v8a-release
-#   iOS 的平台段是 ios (设备) / ios-simulator (模拟器): build/ios-release、output/ios-simulator-arm64-release
+#   iOS 的平台段是 ios (设备, arm64): build/ios-release、output/ios-arm64-release
 set -euo pipefail
 
 step() { printf '\n==> %s\n' "$1"; }
@@ -138,7 +135,6 @@ android_ndk=""
 android_platform="android-24"
 android_stl="c++_static"
 ios=0
-ios_simulator=0
 # iOS 最低版本: 与主程序 ios/Runner.xcodeproj 的 IPHONEOS_DEPLOYMENT_TARGET (15.0) 保持一致,
 # 插件框架库的最低版本不能低于主程序 (低了接口随时可能被裁掉), 也不能高于主程序 (高了会在
 # 主程序支持的旧系统上按新系统编译, 用到新符号就失败)。主程序构建时会用 --ios-target 传自己的值。
@@ -191,9 +187,9 @@ while [ $# -gt 0 ]; do
     androidplatform) android_platform="$value" ;;
     androidstl) android_stl="$value" ;;
     ios) ios=1 ;;
+    # 模拟器目标已取消: 只保留设备产物。给一句明确的原因, 比"未知选项"好排查。
     iossimulator)
-        ios=1
-        ios_simulator=1
+        die 'iOS 模拟器目标已取消支持 (只构建设备 arm64 产物): 去掉 --ios-simulator, 用 --ios'
         ;;
     iostarget) ios_target="$value" ;;
     macostarget) macos_target="$value" ;;
@@ -256,24 +252,19 @@ if [ "$android" = 1 ]; then
     esac
 fi
 
-# iOS: 目标平台同样与开发机无关, 平台/架构段按 --ios / --ios-simulator 推导。
-# 设备固定 arm64; 模拟器用开发机架构 (Intel 上是 x64) —— 架构写成别的, 模拟器就加载不了。
-# 这两条只会由 macOS 上的主程序构建阶段 (ios/tool/embed_extern_plugin_dylib.sh) 或开发者手工调用。
+# iOS: 目标平台与开发机无关, 平台/架构段按 --ios 推导。
+# 只构建设备产物 (arm64): 模拟器目标已取消, 不再产出 ios-simulator 目录。
+# 这条只会由 macOS 上的主程序构建阶段 (ios/tool/embed_extern_plugin_dylib.sh) 或开发者手工调用。
 ios_sdk=""
 if [ "$ios" = 1 ]; then
-    [ "$android" = 1 ] && die '--android 与 --ios/--ios-simulator 不能同时使用'
-    [ "$os" = macos ] || die "iOS 目标只能在 macOS 上构建 (当前系统: $(uname -s)); 需要 Xcode 与 iPhoneOS/iPhoneSimulator SDK"
+    [ "$android" = 1 ] && die '--android 与 --ios 不能同时使用'
+    [ "$os" = macos ] || die "iOS 目标只能在 macOS 上构建 (当前系统: $(uname -s)); 需要 Xcode 与 iPhoneOS SDK"
     case "$ios_target" in
     '' | *[!0-9.]* | .* | *.) die "--ios-target 需要是版本号 (例: 15.0), 收到: ${ios_target}" ;;
     esac
-    if [ "$ios_simulator" = 1 ]; then
-        os=ios-simulator
-        ios_sdk=iphonesimulator
-    else
-        os=ios
-        ios_sdk=iphoneos
-        arch=arm64
-    fi
+    os=ios
+    ios_sdk=iphoneos
+    arch=arm64
 fi
 
 # macOS 最低版本只用于本机的 macOS 构建 (iOS 目标走 --ios-target, Linux 上这条不生效)
@@ -335,37 +326,6 @@ resolve_android_ndk() {
     return 1
 }
 
-# 模拟器运行时根目录 (iOS 模拟器产物要在模拟器环境里跑: 需要把 DYLD_ROOT_PATH 指向它)
-# 优先取与当前 iPhoneSimulator SDK 版本一致的那个运行时, 没有就用版本号最大的。
-# 只用 stdout 输出路径; 找不到时返回 1 (调用方决定跳过还是提示)。
-resolve_ios_simulator_root() {
-    command -v python3 >/dev/null 2>&1 || return 1
-    local sdk_version
-    sdk_version="$(xcrun --sdk "${ios_sdk:-iphonesimulator}" --show-sdk-version 2>/dev/null || true)"
-    xcrun simctl list runtimes -j 2>/dev/null | python3 -c '
-import json, sys
-
-try:
-    runtimes = json.load(sys.stdin).get("runtimes", [])
-except Exception:
-    raise SystemExit(1)
-
-wanted = sys.argv[1] if len(sys.argv) > 1 else ""
-items = [r for r in runtimes if r.get("isAvailable") and r.get("runtimeRoot")]
-if not items:
-    raise SystemExit(1)
-
-
-def version_key(item):
-    parts = [int(p) for p in str(item.get("version", "0")).split(".") if p.isdigit()]
-    return parts or [0]
-
-
-match = [r for r in items if wanted and str(r.get("version", "")) == wanted]
-print((match or max(items, key=version_key))[0]["runtimeRoot"])
-' "$sdk_version" 2>/dev/null || return 1
-}
-
 if [ "$android" = 1 ]; then
     if ! android_ndk_root_path="$(resolve_android_ndk)"; then
         if [ "$auto" = 1 ]; then
@@ -380,7 +340,7 @@ if [ "$android" = 1 ]; then
 fi
 
 config_lower="$(printf '%s' "$config" | tr '[:upper:]' '[:lower:]')"
-# Android 一个 ABI 一个构建目录; 桌面端与 iOS 沿用 <平台>-<配置> (iOS 的 os 是 ios / ios-simulator)
+# Android 一个 ABI 一个构建目录; 桌面端与 iOS 沿用 <平台>-<配置> (iOS 的 os 是 ios)
 if [ "$android" = 1 ]; then
     [ -n "$build_dir" ] || build_dir="${native_root}/build/android-${android_abi}-${config_lower}"
     [ -n "$output_dir" ] || output_dir="${native_root}/output/android-${android_abi}-${config_lower}"
@@ -397,7 +357,7 @@ install_dir="${build_dir}/musicxx-extern-plugin-install"
 # 插件框架库与测试可执行文件的文件名 (供自动模式判断产物是否在位; 与安装前缀/输出目录里的名字一致)
 lib_name='libmusicxx_extern_plugin.so'
 test_name='musicxx_extern_plugin_test'
-if [ "$os" = macos ] || [ "$os" = ios ] || [ "$os" = ios-simulator ]; then
+if [ "$os" = macos ] || [ "$os" = ios ]; then
     lib_name='libmusicxx_extern_plugin.dylib'
 fi
 
@@ -693,6 +653,31 @@ test_openssl_patch_stamp() {
     [ "$(tr -d '\r\n' < "$1/${openssl_source_patch_file}")" = "$openssl_source_patch_tag" ]
 }
 
+# 最低系统版本标记: 编译时会把目标平台的最低版本传给 OpenSSL Configure, 同一棵树只能在
+# 同一个最低版本下复用。不匹配时对象文件的 LC_BUILD_VERSION 会比目标库高, 链接时 ld 报
+# "built for newer ... than being linked", 旧系统上也可能用到不存在的符号。
+# 内容例: "macos 12.0" / "ios 15.0" / "android android-24" / "linux"。
+openssl_deploy_stamp_file='musicxx_deploy_target.txt'
+openssl_deploy_target_tag() {
+    if [ "$ios" = 1 ]; then
+        printf 'ios %s' "$ios_target"
+    elif [ "$android" = 1 ]; then
+        printf 'android %s' "$android_platform"
+    else
+        case "$(uname -s)" in
+        Darwin) printf 'macos %s' "$macos_target" ;;
+        *) printf 'linux' ;;
+        esac
+    fi
+}
+
+# 这棵安装树是不是按当前目标的最低版本编的
+test_openssl_deploy_stamp() {
+    [ -n "${1:-}" ] || return 1
+    [ -f "$1/${openssl_deploy_stamp_file}" ] || return 1
+    [ "$(tr -d '\r\n' < "$1/${openssl_deploy_stamp_file}")" = "$(openssl_deploy_target_tag)" ]
+}
+
 # 给 OpenSSL 源码打上必要的补丁 (在 Configure 之前调用; 重复执行没有副作用)
 #
 # 目前只有一个补丁: aarch64 的 SVE2 poly1305 汇编补 .hidden。
@@ -735,16 +720,12 @@ test_openssl_root() {
 
 # 本次目标的缓存目录
 # 目录标签与 src/CMakeLists.txt 的候选目录、tools/deps_openssl.ps1 的 -TargetTag 同一套写法。
-# iOS 模拟器与设备是两套二进制, 目录名也必须分开。
+# iOS 只有设备产物 (arm64)。
 openssl_cache_dir() {
     if [ "$android" = 1 ]; then
         printf '%s' "${native_root}/openssl/android-${android_abi}"
     elif [ "$ios" = 1 ]; then
-        if [ "$ios_simulator" = 1 ]; then
-            printf '%s' "${native_root}/openssl/ios-simulator-${machine_arch}"
-        else
-            printf '%s' "${native_root}/openssl/ios-arm64"
-        fi
+        printf '%s' "${native_root}/openssl/ios-arm64"
     else
         case "$(uname -s)" in
             Darwin) printf '%s' "${native_root}/openssl/macos-${machine_arch}" ;;
@@ -795,18 +776,21 @@ build_openssl_from_source() {
         export ANDROID_NDK_ROOT="$android_ndk_root_path"
         export PATH="${android_ndk_root_path}/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64/bin:${PATH}"
     elif [ "$ios" = 1 ]; then
-        if [ "$ios_simulator" = 1 ]; then
-            if [ "$machine_arch" = "arm64" ]; then
-                configure_target=(iossimulator-arm64-xcrun)
-            else
-                configure_target=(iossimulator-x64-xcrun)
-            fi
-        else
-            configure_target=(ios64-xcrun)
-        fi
+        configure_target=(ios64-xcrun)
     fi
 
-    printf '  OpenSSL: 开始从源码编译 (%s → %s)\n' "${configure_target[*]:-本机默认目标}" "$install_dir" >&2
+    # 最低系统版本: OpenSSL 不传就按构建机的系统版本编 (macOS 26 / iOS 26), 链进最低版本
+    # 更低的插件框架库时 ld 会报 "built for newer ... than being linked"。
+    # Configure 把不认识的 - 参数追加到 CFLAGS, 直接写在目标名后面即可。
+    local -a configure_deploy_flags=()
+    if [ "$ios" = 1 ]; then
+        configure_deploy_flags+=("-mios-version-min=${ios_target}")
+    elif [ "$android" = 0 ] && [ "$(uname -s)" = Darwin ]; then
+        configure_deploy_flags+=("-mmacosx-version-min=${macos_target}")
+    fi
+
+    printf '  OpenSSL: 开始从源码编译 (%s%s → %s)\n' "${configure_target[*]:-本机默认目标}" \
+        "${configure_deploy_flags[*]:+ ${configure_deploy_flags[*]}}" "$install_dir" >&2
     # 重编期间先摘掉补丁标记: 编到一半失败时, 缓存里剩下的还是旧库, 不能被当成"已打过补丁"
     rm -f "${install_dir}/${openssl_source_patch_file}"
     local make_jobs="$jobs"
@@ -816,22 +800,26 @@ build_openssl_from_source() {
     (cd "$source_dir" && make distclean >/dev/null 2>&1 || true)
     (
         cd "$source_dir" || exit 1
+        openssl_configure_args=(no-shared no-tests no-apps no-docs)
         if [ "${#configure_target[@]}" -gt 0 ]; then
-            ./Configure "${configure_target[0]}" no-shared no-tests no-apps no-docs \
-                --prefix="$install_dir" --openssldir="$install_dir" || exit 1
-        else
-            ./Configure no-shared no-tests no-apps no-docs \
-                --prefix="$install_dir" --openssldir="$install_dir" || exit 1
+            openssl_configure_args=("${configure_target[0]}" "${openssl_configure_args[@]}")
         fi
+        openssl_configure_args+=("--prefix=$install_dir" "--openssldir=$install_dir")
+        if [ "${#configure_deploy_flags[@]}" -gt 0 ]; then
+            openssl_configure_args+=("${configure_deploy_flags[@]}")
+        fi
+        ./Configure "${openssl_configure_args[@]}" || exit 1
         make -j"$make_jobs" || exit 1
         make install_sw || exit 1
     ) || die "OpenSSL 编译失败 (源码: ${source_dir})"
 
     test_openssl_root "$install_dir" ||
         die "OpenSSL 安装产物缺失 (期望 ${install_dir}/lib/libssl.a)"
-    # 盖补丁标记 (写不进只是下次多编一次, 不影响这次使用)
+    # 盖两个标记: 源码补丁版本 + 最低系统版本 (写不进只是下次多编一次, 不影响这次使用)
     printf '%s\n' "$openssl_source_patch_tag" > "${install_dir}/${openssl_source_patch_file}" 2>/dev/null ||
         warn "OpenSSL: 写补丁标记失败: ${install_dir}/${openssl_source_patch_file}"
+    printf '%s\n' "$(openssl_deploy_target_tag)" > "${install_dir}/${openssl_deploy_stamp_file}" 2>/dev/null ||
+        warn "OpenSSL: 写最低版本标记失败: ${install_dir}/${openssl_deploy_stamp_file}"
 }
 
 # OpenSSL 安装树解析顺序: --openssl-root → 环境变量 → resource/libs/<目标标签>/openssl
@@ -877,11 +865,17 @@ resolve_openssl_root() {
     local cache_usable=0
     if test_openssl_root "$cached"; then
         cache_usable=1
+        # 最低系统版本不一致的树不能复用: 对象文件按旧版本编, 链进新目标的库时会报警告/缺符号。
+        # 旧脚本编的树没有这个标记, 这里一并不算可用 (会重编一次)。
+        if ! test_openssl_deploy_stamp "$cached"; then
+            cache_usable=0
+            warn "OpenSSL: 缓存的安装树不是按当前最低版本编的 (期望 $(openssl_deploy_target_tag)), 重编: ${cached}"
+        fi
         # aarch64 的树才需要 SVE2 poly1305 那个补丁 (见 patch_openssl_source): 老版本脚本编出来的
         # 这种树链接共享库会直接失败, 所以当它不存在, 走下面的重编。其它架构的旧树照旧复用。
         case "$target_tag" in
             *-arm64*)
-                if ! test_openssl_patch_stamp "$cached"; then
+                if [ "$cache_usable" = 1 ] && ! test_openssl_patch_stamp "$cached"; then
                     cache_usable=0
                     warn "OpenSSL: 缓存的安装树是旧版脚本编的 (缺源码补丁), 重编: ${cached}"
                 fi
@@ -897,7 +891,10 @@ resolve_openssl_root() {
         die "未提供 OpenSSL (--no-download-openssl): 客户端 TLS 是必备能力, 不能缺
   请用 --openssl-root <目录> 指定已经编好的安装树, 或去掉 --no-download-openssl 让脚本自己编"
     fi
-    build_openssl_from_source "$cached"
+    # 编译进度一律走 stderr: 本函数用 $(...) 调用, stdout 只能留最终路径。
+    # (Configure / make / make install_sw 都会往 stdout 打内容, 首次编译时会把它们全收进
+    #  openssl_install_root, 后面传给 cmake 的 -D 参数因此超长, 报 "Argument list too long")
+    build_openssl_from_source "$cached" >&2
     printf '%s' "$cached"
 }
 
@@ -928,7 +925,7 @@ android_abi_tag=""
 if [ "$android" = 1 ]; then
     android_abi_tag="$android_abi"
 fi
-# iOS: SDK 与最低版本变化时也要重建 (模拟器/设备、最低版本不同 → 依赖库 ABI 与可用 API 不同)
+# iOS: SDK 与最低版本变化时也要重建 (最低版本不同 → 依赖库 ABI 与可用 API 不同)
 ios_tag=""
 if [ "$ios" = 1 ]; then
     ios_tag="${ios_sdk}/ios${ios_target}"
@@ -1092,11 +1089,11 @@ fi
 if [ "$ios" = 1 ]; then
     # 走 CMake 内置的 iOS 支持 (CMAKE_SYSTEM_NAME=iOS): 编译器/sysroot 由 CMake 按 CMAKE_OSX_* 选,
     # src/CMakeLists.txt 会把这几项原样转发给各依赖与插件框架工程的嵌套构建 (否则嵌套构建会退回
-    # 默认 sysroot=iphoneos、架构=开发机架构, 模拟器目标就编出加载不了的依赖库)
+    # 默认 sysroot=iphoneos、架构=开发机架构, 设备目标就编错架构)
     configure_args+=(
         '-DCMAKE_SYSTEM_NAME=iOS'
         "-DCMAKE_SYSTEM_PROCESSOR=${arch}" # CMAKE_OSX_ARCHITECTURES 不会填它: 多目标打包的 TARGET_TAG auto 要用
-        "-DCMAKE_OSX_SYSROOT=${ios_sdk}"   # iphoneos / iphonesimulator
+        "-DCMAKE_OSX_SYSROOT=${ios_sdk}"   # iphoneos
         "-DCMAKE_OSX_ARCHITECTURES=${arch}"
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=${ios_target}"
     )
@@ -1205,7 +1202,7 @@ fi
 # - 先复制后剪裁, 所以每次真构建都会得到剪裁过的产物; 已是最新(--auto)时直接退出, 不重复处理。
 if [ "$deps_only" = 0 ] && [ "$android" = 0 ]; then
     case "$os" in
-    ios | ios-simulator | macos) strip_needed=1 ;;
+    ios | macos) strip_needed=1 ;;
     *) strip_needed=0 ;;
     esac
 else
@@ -1236,8 +1233,8 @@ if [ "$run_tests" = 1 ]; then
         # 测试可执行文件是给设备编的 (目标 ABI 与开发机不同), 开发机上跑不起来。
         # 需要在设备上跑时: adb push bin/ + plugins/ 到设备目录, 用 LD_LIBRARY_PATH 指向 bin/ 再执行。
         printf '  [跳过] Android 目标是交叉编译产物, 不能在当前主机运行; 产物在: %s\n' "${install_dir}/bin"
-    elif [ "$ios" = 1 ] && [ "$ios_simulator" = 0 ]; then
-        # iOS 设备目标是 iOS 平台的交叉编译产物, 开发机上跑不起来 (模拟器目标可以, 见下面的分支)。
+    elif [ "$ios" = 1 ]; then
+        # iOS 设备目标是 iOS 平台的交叉编译产物, 开发机上跑不起来。
         # 需要在设备上跑时: 用 Xcode/ios-deploy 把 bin/ 与 plugins/ 装进一个测试应用再执行。
         printf '  [跳过] iOS 设备目标是交叉编译产物, 不能在当前主机运行; 产物在: %s\n' "${install_dir}/bin"
     else
@@ -1250,8 +1247,7 @@ if [ "$run_tests" = 1 ]; then
         printf '  运行: %s %s\n' "$test_exe" "$plugin_root"
         # 测试可执行文件与插件框架库同目录 (安装布局 bin/), 运行时按平台补库搜索路径
         case "$os" in
-        macos | ios | ios-simulator)
-            # iOS 模拟器产物也是 Mach-O + dyld, 与 macOS 同一套环境变量
+        macos)
             export DYLD_LIBRARY_PATH="${install_dir}/bin${DYLD_LIBRARY_PATH:+:${DYLD_LIBRARY_PATH}}"
             ;;
         *)
@@ -1260,27 +1256,9 @@ if [ "$run_tests" = 1 ]; then
         esac
 
         set +e
-        skip_reason=''
-        if [ "$os" = ios-simulator ]; then
-            # 模拟器产物必须在模拟器环境里跑: dyld 要求 DYLD_ROOT_PATH 指向模拟器运行时根目录
-            # (开发机是同一个 CPU 架构, 所以能直接执行, 不需要启动模拟器)
-            simulator_root="$(resolve_ios_simulator_root || true)"
-            if [ -n "$simulator_root" ] && [ -d "$simulator_root" ]; then
-                export DYLD_ROOT_PATH="$simulator_root"
-                printf '  模拟器运行时: %s\n' "$simulator_root"
-            else
-                skip_reason='没找到模拟器运行时根目录 (xcrun simctl list runtimes 里没有可用运行时)'
-            fi
-        fi
-        if [ -n "$skip_reason" ]; then
-            printf '  [跳过] %s\n' "$skip_reason"
-            printf '         手工在模拟器里跑: xcrun simctl spawn booted %s %s\n' "$test_exe" "$plugin_root"
-            test_rc=0
-        else
-            "$test_exe" "$plugin_root"
-            test_rc=$?
-            printf '  退出码: %s\n' "$test_rc"
-        fi
+        "$test_exe" "$plugin_root"
+        test_rc=$?
+        printf '  退出码: %s\n' "$test_rc"
         set -e
         [ "$test_rc" -eq 0 ] || die "原生测试失败 (exit=${test_rc}); 日志见上方输出"
     fi

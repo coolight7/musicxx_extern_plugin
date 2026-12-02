@@ -995,7 +995,7 @@ target_compile_definitions(my_plugin PRIVATE PLUGINXX_API_VERSION=9 PLUGINXX_MIN
 需要手工构建时：Windows 用 `pwsh -NoProfile -File tools/build_native.ps1`（示例插件用
 `tools/build_examples.ps1`），Linux/macOS 用 `./tools/build_native.sh`（`--with-examples` 连示例插件一起构建；
 示例插件构建 + 打包成安装包用 `./tools/build_examples.sh`），
-iOS（只在 macOS 上）用 `./tools/build_native.sh --ios-simulator` / `--ios`（见 `README.md`「打包（随应用分发）」的 iOS 一节），
+iOS（只在 macOS 上）用 `./tools/build_native.sh --ios`（只构建设备 arm64，见 `README.md`「打包（随应用分发）」的 iOS 一节），
 Android 见 §11。
 
 ---

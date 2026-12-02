@@ -135,7 +135,7 @@ class MusicxxPluginNativeLibrary {
         '$root/.native/output',
         libraryFileName,
         'bin',
-        // iOS 的产物目录按 ios / ios-simulator 分（设备 / 模拟器），前缀取 ios 就都能看到
+        // iOS 的产物目录是 ios-<架构>（只构建设备，arm64）
         dirPrefix: outputPrefix,
       ),
     );
@@ -297,7 +297,7 @@ class MusicxxPluginNativeLibrary {
       // iOS 只允许加载应用包内、与主程序同签名身份的动态库，插件框架库必须随 .app 分发
       return '(iOS needs the native library inside the app bundle: flutter build ios builds it and '
           'copies it into Runner.app/Frameworks (ios/tool/embed_extern_plugin_dylib.sh); you can '
-          'also run tools/build_native.sh --ios (add --ios-simulator for the simulator) or point '
+          'also run tools/build_native.sh --ios (device target only) or point '
           'MUSICXX_EXTERN_PLUGIN_LIBRARY at a path)';
     }
     if (Platform.isMacOS || Platform.isLinux) {

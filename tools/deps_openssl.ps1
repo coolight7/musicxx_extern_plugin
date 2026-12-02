@@ -51,7 +51,7 @@ $script:MxOpenSslFallbackUrl = 'https://slproweb.com/download/Win64OpenSSL-4_0_3
 $script:MxOpenSslFallbackSha256 = '43f6895ace409b9bed115431221a6ed17d0754dcb2d8d8a149bafa20fa29c7ad'
 
 # 目标平台标签 (与 CMake 侧 src/CMakeLists.txt 的候选目录、build_native.sh 的缓存目录同名):
-#   windows-x64 / windows-arm64 / linux-x64 / macos-arm64 / android-<abi> / ios-arm64 / ios-simulator-<arch>
+#   windows-x64 / windows-arm64 / linux-x64 / macos-arm64 / android-<abi> / ios-arm64
 # 静态库位置按"Windows 预编译包"与"源码编译"两种布局区分。
 function Get-MxOpenSslTargetKind([string]$TargetTag) {
     if ($TargetTag -like 'windows*') { return 'windows' }

@@ -181,11 +181,14 @@ function(musicxx_plugin_add_target target)
       "{\n  global:\n    ${MUSICXX_PLUGIN_ENTRY_PREFIX}_*;\n  local:\n    *;\n};\n")
     target_link_options(${target} PRIVATE "-Wl,--version-script=${_map}")
   elseif (APPLE)
+    # 入口符号只有四个（详见 plugin_api.h 的 MUSICXX_PLUGIN_SYMBOL_*）：
+    # `get_info` 可空，`create` / `stop` / `destroy` 必需。
+    # 不要把已经删掉的符号（例如早期的 `start`）继续写进导出表 —— Xcode 26 的 ld
+    # 遇到表里有未定义的符号会直接报 "Undefined symbols ... referenced from: <initial-undefines>"。
     set(_exp "${CMAKE_CURRENT_BINARY_DIR}/${target}.exp")
     file(WRITE "${_exp}"
       "_${MUSICXX_PLUGIN_ENTRY_PREFIX}_get_info\n"
       "_${MUSICXX_PLUGIN_ENTRY_PREFIX}_create\n"
-      "_${MUSICXX_PLUGIN_ENTRY_PREFIX}_start\n"
       "_${MUSICXX_PLUGIN_ENTRY_PREFIX}_stop\n"
       "_${MUSICXX_PLUGIN_ENTRY_PREFIX}_destroy\n")
     target_link_options(${target} PRIVATE "-Wl,-exported_symbols_list,${_exp}")

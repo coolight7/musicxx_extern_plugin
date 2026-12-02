@@ -324,9 +324,9 @@ musicxx.ui.content.register({ id: "card", slot: "musicxx.ui.page", title: "我�
 | 插件日志 | `console.*` / `musicxx.host.log(...)` 与框架日志；设 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可让框架日志打进 stderr |
 | 插件调试模式 | `musicxx-cli plugin debug on`（默认关，每启动后需重开）：`trace` / `debug` 级日志开始上报、框架日志门槛降到 `debug`；查完 `plugin debug off` |
 | `host_call.log` | 应用日志目录下的同步调用轨迹：应用卡住时最后一行就是没返回的那次调用 |
-| 原生测试 | `pwsh -NoProfile -File tools/build_examples.ps1 -RunTests`（用安装前缀的 `plugins/` 当插件目录；Linux/macOS 用 `./tools/build_examples.sh --run-tests`；iOS 模拟器目标用 `./tools/build_native.sh --ios-simulator --run-tests`，设备目标跳过） |
+| 原生测试 | `pwsh -NoProfile -File tools/build_examples.ps1 -RunTests`（用安装前缀的 `plugins/` 当插件目录；Linux/macOS 用 `./tools/build_examples.sh --run-tests`；iOS 只构建设备产物，测试跳过） |
 | 包内 Dart 测试 | `flutter test`（对真实插件框架库做整套流程验证；先跑一次 `tools/build_examples.ps1`（Windows）或 `./tools/build_examples.sh`（Linux/macOS）产出原生库与示例插件） |
-| iOS 上的库有没有进包 | `flutter build ios`（模拟器加 `--simulator`）后看 `Runner.app/Frameworks/libmusicxx_extern_plugin.dylib`（由主程序 `ios/tool/embed_extern_plugin_dylib.sh` 复制并补签名；手工检查用 `MUSICXX_EXTERN_PLUGIN_APP_DIR=<Runner.app>` 跑同一个脚本） |
+| iOS 上的库有没有进包 | 设备构建 `flutter build ios` 后看 `Runner.app/Frameworks/libmusicxx_extern_plugin.dylib`（由主程序 `ios/tool/embed_extern_plugin_dylib.sh` 复制并补签名；手工检查用 `MUSICXX_EXTERN_PLUGIN_APP_DIR=<Runner.app>` 跑同一个脚本；模拟器构建跳过并提示） |
 
 **对照示例**（故意写坏的插件，演示插件框架怎么保护自己）：`plugins/example_native_fail/`（处理器总是失败）、
 `plugins/example_native_bad_entry/`（缺入口符号 → 拒绝加载）、`plugins/example_js_async/`（异步裁决）、

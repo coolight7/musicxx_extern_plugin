@@ -93,7 +93,8 @@ my_plugin/
 
 - 清单里 `entry` **统一按 Linux 写 `<名>.so`**：插件框架在 Windows / macOS 上会修正扩展名（一份目录三平台通用）；
   文件不存在时插件框架还会按平台默认库名再找一次（`lib<name>.so` / `<name>.dll`）。
-- 入口符号固定：`musicxx_plugin_start` / `musicxx_plugin_stop`（缺任一个加载阶段就拒绝，可读原因）。
+- 入口符号固定：`musicxx_plugin_get_info`（可空）/ `musicxx_plugin_create` / `musicxx_plugin_stop` / `musicxx_plugin_destroy`
+  （缺 `create` / `stop` / `destroy` 任意一个，加载阶段就拒绝，原因可读）。
 - 最小骨架与完整 API 照抄 `plugins/example_native/`（含 SDK 用法、能力、广播订阅、声明式 UI）。
 
 ### 3.3 多目标包（一份包放多个系统 / 架构，仅动态库插件）
@@ -244,10 +245,8 @@ Linux / macOS 用 shell 版（同一套流程，示例插件同样是单独一�
 iOS 只有 macOS 上能构建（Windows 的 `.ps1` 没有 iOS 工具链）：
 
 ```bash
-./tools/build_native.sh --ios-simulator          # 模拟器产物（架构 = 开发机架构）
-./tools/build_native.sh --ios                    # 设备产物（arm64）
+./tools/build_native.sh --ios                    # 设备产物（arm64；只构建设备，模拟器目标已取消）
 ./tools/build_native.sh --ios-target 15.0        # 最低版本（默认 15.0，与主程序 IPHONEOS_DEPLOYMENT_TARGET 一致）
-./tools/build_native.sh --ios-simulator --run-tests   # 模拟器产物能直接在开发机上跑（自动补 DYLD_ROOT_PATH）
 ./tools/build_native.sh --ios --run-tests        # 设备目标跳过测试（产物是给设备编的）
 ```
 
@@ -334,7 +333,6 @@ dart run tools/self_check.dart             # 纯 Dart 自检（定位 FFI 卡住
 
 ```bash
 ./tools/build_examples.sh          # Linux / macOS：先构建示例插件与原生测试（没有它 flutter test 会跳过大部分用例）
-./tools/build_native.sh --ios-simulator --run-tests   # iOS（模拟器目标）：构建 + 跑原生测试（自动补 DYLD_ROOT_PATH）
 ```
 
 `flutter analyze` 的范围由 `analysis_options.yaml` 限定：`src/third_party/**` 是独立仓库的子模块，

@@ -389,7 +389,7 @@ android/build.gradle     ① 每次构建都调包内构建脚本确保插件框
                          （macOS 的 Flutter 插件走 CocoaPods，pod 里的脚本拿不到应用包输出目录，
                            所以这一步只能由主程序的 Runner 工程做）
 主程序 ios/              Runner 目标的 "musicxx-extern-plugin" 构建阶段（ios/tool/embed_extern_plugin_dylib.sh）
-                         ① 缺库/过期时调包内构建脚本的自动模式（模拟器 --ios-simulator、设备 --ios）
+                         ① 缺库/过期时调包内构建脚本的自动模式（只构建设备目标 --ios；模拟器构建跳过并提示）
                          ② 把 libmusicxx_extern_plugin.dylib 复制到 Runner.app/Frameworks，
                             并用当前签名身份补签一次（iOS 只允许加载应用包内、与主程序同签名身份的库）
 ```
@@ -456,14 +456,11 @@ Android 与桌面端的差别（改这块之前先读 `android/README.md`）：
 
 ```bash
 # 1) 插件框架库由主程序 Runner 的构建阶段保持最新（缺库则构建、C++ 改过则增量重编、已最新则秒退）；
-#    自动模式会按当前 SDK 选目标：iphonesimulator → --ios-simulator，iphoneos → --ios
+#    只构建设备目标（--ios，arm64）：模拟器构建会跳过并提示，不向应用包放库
 #    想先把库单独编好（或排查构建问题）也可以手工跑（只能在 macOS 上构建）：
-./tools/build_native.sh --ios-simulator        # → .native/output/ios-simulator-<架构>-release/bin/libmusicxx_extern_plugin.dylib
 ./tools/build_native.sh --ios                  # 设备（arm64）→ .native/output/ios-arm64-release/bin/...
 ./tools/build_native.sh --ios --run-tests      # 设备目标跳过测试（产物是给设备编的）
-./tools/build_native.sh --ios-simulator --run-tests   # 模拟器目标能直接在开发机上跑（自动补 DYLD_ROOT_PATH）
 # 2) 之后正常构建主程序即可（Runner 的 musicxx-extern-plugin 构建阶段会把库复制进包）
-flutter build ios --simulator        # → build/ios/iphonesimulator/Runner.app/Frameworks/libmusicxx_extern_plugin.dylib
 flutter build ios                    # 设备构建 → Runner.app/Frameworks/...，并用当前签名身份补签
 ```
 
@@ -471,21 +468,19 @@ iOS 与桌面端/Android 的差别（改这块之前先读这一节，以及主�
 
 - **插件框架库必须随 `.app` 分发**：iOS 只允许加载应用包内、且与主程序同一签名身份的动态库；
   Runner 的构建阶段把它复制到 `Runner.app/Frameworks/` 后用 `EXPANDED_CODE_SIGN_IDENTITY` 补签一次。
-  关掉签名的构建（`--no-codesign`、模拟器构建）本来就允许加载未签名的库，脚本会跳过签名；
+  关掉签名的构建（`--no-codesign`）本来就允许加载未签名的库，脚本会跳过签名；
 - **用户安装的动态库插件在设备上会被系统拒绝**（库在应用数据目录里、没有与主程序一致的签名），
   插件框架按"安全降级"处理（标记不可用 + 事件 + 不重试），JS插件不受影响；
   管理页会提前说明这条限制，dyld 的 `code signature invalid` / `Library Validation` / `Team ID` 报错
   会换成面向用户的说法（主程序 `ExternPluginPlatform_c.isSystemBlockedNativeReason`）；
-  模拟器上没这条限制（库校验宽松），因此模拟器里能加载的插件在真机上不一定能加载；
-- **设备与模拟器分别是两份产物**（平台段 `ios` / `ios-simulator`，架构：设备固定 arm64、模拟器用开发机架构），
-  各自 build/output 目录独立；Dart 侧在 iOS 上只挑 `ios-*` 的产物目录（否则会命中同目录下的 macOS 产物）；
+- **只构建设备产物**（平台段 `ios`，架构固定 arm64）：模拟器目标已取消，
+  `flutter build ios --simulator` 时构建阶段跳过并提示，模拟器上外部插件不可用；
+  Dart 侧在 iOS 上只挑 `ios-*` 的产物目录（否则会命中同目录下的 macOS 产物）；
 - 交叉编译用 CMake 内置的 iOS 支持（`CMAKE_SYSTEM_NAME=iOS` + `CMAKE_OSX_SYSROOT/ARCHITECTURES/DEPLOYMENT_TARGET`），
   最低版本默认 15.0（`--ios-target` 可改，与主程序 `IPHONEOS_DEPLOYMENT_TARGET` 一致）；
   Apple 低版本目标的浮点 `std::to_chars` 不可用（iOS 16.3 / macOS 13.3 起才有），插件框架的 JSON 实现里有等价回退
   （见 `src/third_party/cxx_utilxx_base/src/json.cpp` 文件头）；
-- **`--run-tests` 在模拟器目标上会真的跑**：模拟器产物是同一 CPU 架构的 Mach-O，构建脚本会自动把
-  `DYLD_ROOT_PATH` 指向匹配的模拟器运行时根目录（找不到运行时则跳过并提示
-  `xcrun simctl spawn booted <测试可执行文件> <插件目录>`）；设备目标跳过（同 Android）。
+- **`--run-tests` 在 iOS 设备目标上跳过**（测试可执行文件是给设备编的，需要在设备上跑时用 Xcode / ios-deploy 装一个测试应用）；
 
 ### macOS（已接入）
 
