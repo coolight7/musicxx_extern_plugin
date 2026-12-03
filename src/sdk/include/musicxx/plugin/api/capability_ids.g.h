@@ -117,7 +117,9 @@
 #define MUSICXX_CAPABILITY_SONGLIST_ADD_SONG "musicxx.songlist.addSong"
 #define MUSICXX_CAPABILITY_SONGLIST_REMOVE_SONG "musicxx.songlist.removeSong"
 #define MUSICXX_CAPABILITY_SONGLIST_CREATE "musicxx.songlist.create"
+#define MUSICXX_CAPABILITY_SONGLIST_UPDATE "musicxx.songlist.update"
 #define MUSICXX_CAPABILITY_SONGLIST_UPDATE_SONG "musicxx.songlist.updateSong"
+#define MUSICXX_CAPABILITY_SONGLIST_REMOVE "musicxx.songlist.remove"
 #define MUSICXX_CAPABILITY_SONGLIST_FAVORITE "musicxx.songlist.favorite"
 #define MUSICXX_CAPABILITY_SONGLIST_SYNC "musicxx.songlist.sync"
 #define MUSICXX_CAPABILITY_PLAYLIST_LIST_SONGS "musicxx.playlist.listSongs"
@@ -285,7 +287,9 @@ static const MusicxxCapabilityDecl musicxxCapabilityDecls[] = {
     {"musicxx.songlist.addSong", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.songlist.removeSong", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.songlist.create", 0, 0, 1u, 1, 5000, 0, 5u},
+    {"musicxx.songlist.update", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.songlist.updateSong", 0, 0, 1u, 1, 5000, 0, 5u},
+    {"musicxx.songlist.remove", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.songlist.favorite", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.songlist.sync", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.playlist.listSongs", 0, 0, 1u, 1, 5000, 0, 5u},

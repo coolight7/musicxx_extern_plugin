@@ -162,8 +162,12 @@ abstract final class MusicxxCapabilityId {
   static const String songlistRemoveSong = 'musicxx.songlist.removeSong';
   /// 新建歌单
   static const String songlistCreate = 'musicxx.songlist.create';
+  /// 改歌单信息
+  static const String songlistUpdate = 'musicxx.songlist.update';
   /// musicxx.songlist.updateSong
   static const String songlistUpdateSong = 'musicxx.songlist.updateSong';
+  /// 删除歌单
+  static const String songlistRemove = 'musicxx.songlist.remove';
   /// 收藏当前歌曲
   static const String songlistFavorite = 'musicxx.songlist.favorite';
   /// 同步歌单音源
@@ -353,7 +357,9 @@ abstract final class MusicxxCapabilityId {
     songlistAddSong,
     songlistRemoveSong,
     songlistCreate,
+    songlistUpdate,
     songlistUpdateSong,
+    songlistRemove,
     songlistFavorite,
     songlistSync,
     playlistListSongs,
@@ -1542,6 +1548,26 @@ abstract final class MusicxxCapabilityCatalogue {
       depict: '新建一张本地或在线歌单，可以顺手把歌加进去',
     ),
     MusicxxCapabilityDecl(
+      id: 'musicxx.songlist.update',
+      impls: 'one',
+      merge: '',
+      phases: <String>['impl'],
+      dispatch: 'async',
+      timeoutMs: 5000,
+      cache: 'none',
+      cli: true,
+      commandTitle: '',
+      consent: '',
+      mcp: false,
+      mcpName: '',
+      mcpFormat: 'json',
+      mcpTitle: '',
+      mcpDepict: '',
+      plugin: true,
+      title: '改歌单信息',
+      depict: '改一张歌单自己的名称 / 简介 / 封面 / 可见性 / 访问密码 / 排序方式',
+    ),
+    MusicxxCapabilityDecl(
       id: 'musicxx.songlist.updateSong',
       impls: 'one',
       merge: '',
@@ -1560,6 +1586,26 @@ abstract final class MusicxxCapabilityCatalogue {
       plugin: true,
       title: '',
       depict: '',
+    ),
+    MusicxxCapabilityDecl(
+      id: 'musicxx.songlist.remove',
+      impls: 'one',
+      merge: '',
+      phases: <String>['impl'],
+      dispatch: 'async',
+      timeoutMs: 5000,
+      cache: 'none',
+      cli: true,
+      commandTitle: '',
+      consent: '',
+      mcp: false,
+      mcpName: '',
+      mcpFormat: 'json',
+      mcpTitle: '',
+      mcpDepict: '',
+      plugin: true,
+      title: '删除歌单',
+      depict: '删掉一张歌单（本地歌单、自己创建的在线歌单；收藏的别人歌单是取消收藏）',
     ),
     MusicxxCapabilityDecl(
       id: 'musicxx.songlist.favorite',

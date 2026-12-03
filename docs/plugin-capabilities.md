@@ -71,7 +71,9 @@
 | `musicxx.songlist.addSong` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.songlist.removeSong` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.songlist.create` | 命令、插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.songlist.update` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.songlist.updateSong` | 命令、插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.songlist.remove` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.songlist.favorite` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.songlist.sync` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.playlist.listSongs` | 命令、插件 | impl | - | async | 5000 ms | - | - |
@@ -234,6 +236,14 @@
 ### `musicxx.player.mpv.filter` 音视频滤镜槽位
 
 动词 `filter` 是 mpv 自己的说法（`af` / `vf` 的滤镜链）：这条能力管的就是滤镜槽位。参数 `action`（`set` / `remove` / `list`，缺省 `set`）、`target`（`audio` / `video`，缺省 `audio`）、`name`（槽位名，1~64 位字母数字与 `_ - .`）、`value`（滤镜串，`set` 必填）。插件调用时槽位键自动加 `plugin:<插件 id>:` 前缀，两个插件不会撞名、卸载时按前缀摘掉；应用自己的三段（均衡器 / 音效 / 音调）排在插件槽位前面。写入被 mpv 拒绝时先把槽位还原再写一次，应用原本的音效仍然生效。返回 `{ok, target, name, slot, value, chain}`；`list` 返回 `{ok, audio:{槽位:滤镜串}, video:{...}}`。**高危接口**：滤镜串写错的后果由调用方承担。
+
+### `musicxx.songlist.update` 改歌单信息
+
+参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。
+
+### `musicxx.songlist.remove` 删除歌单
+
+参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。
 
 ### `musicxx.songlist.favorite` 收藏当前歌曲
 

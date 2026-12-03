@@ -363,22 +363,22 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
   -ContentType 'application/json' -Body '{"cmd":"musicxx.player.state"}'
 ```
 
-## 4. 命令面（当前 103 条 = 应用自己的命令 32 + 能力命令 69 + 广播 2）
+## 4. 命令面（当前 109 条 = 应用自己的命令 36 + 能力命令 71 + 广播 2）
 
 > **条数会随注册表增长，一律以 `musicxx-cli list`（GET `/cli/list` 的 `commandCount`）为准**，
 > 下面各节的数字只是写这份文档时的快照。
 >
-> 能力命令 = 声明表里带 `cli` 块的能力（75 条）：其中 `musicxx.player.playSrc` / `musicxx.songlist.play` /
+> 能力命令 = 声明表里带 `cli` 块的能力（77 条）：其中 `musicxx.player.playSrc` / `musicxx.songlist.play` /
 > `musicxx.media.kernel` / `musicxx.source.list` 这 4 条由应用自己的命令实现（算在 `builtin` 里），
-> `musicxx.net.fetch` / `download` 两条由插件框架直接回答，实际登记为 `action` 的 69 条。只有插件能调的（23 条，声明里只有 `plugin` 块）与
+> `musicxx.net.fetch` / `download` 两条由插件框架直接回答，实际登记为 `action` 的 71 条。只有插件能调的（23 条，声明里只有 `plugin` 块）与
 > 只给模型用的（3 条，只有 `mcp` 块）不在这个数里。
 
 ### 4.1 命令从哪来
 
 | 来源（`kind`） | 条数 | 谁登记的 | 内容 |
 |---|---|---|---|
-| `builtin` | 32 | `MusicxxAppCommands` + `MusicxxCliCommandsSetup` + `MusicxxEntryCommands` + `MusicxxEntries` + `MusicxxLanCommands` + `MusicxxFileCommands` | 播放状态、歌词文本、歌单播放与同步、播放记录、定时停止、前后台状态、系统命令登记、外部插件管理、日志、能力自省（`musicxx.capability.*`）、音源清单、局域网（`musicxx.lan.*`）、静态文件（`musicxx.net.file.*`）、统一入口的播放音源 / 跳搜索页 / 执行启动参数（`musicxx.entry.argv`） |
-| `action` | 69 | 应用能力表 | 与插件、MCP 共用同一份实现；**命令 id 就是能力名**；声明里没写 `cli` 块的能力不登记 |
+| `builtin` | 36 | `MusicxxAppCommands` + `MusicxxCliCommandsSetup` + `MusicxxEntryCommands` + `MusicxxEntries` + `MusicxxLanCommands` + `MusicxxFileCommands` | 播放状态、歌词文本、歌单播放与同步、播放记录、定时停止、前后台状态、系统命令登记、外部插件管理、日志、能力自省（`musicxx.capability.*`）、音源清单、局域网（`musicxx.lan.*`）、静态文件（`musicxx.net.file.*`）、统一入口的播放音源 / 跳搜索页 / 执行启动参数（`musicxx.entry.argv`） |
+| `action` | 71 | 应用能力表 | 与插件、MCP 共用同一份实现；**命令 id 就是能力名**；声明里没写 `cli` 块的能力不登记 |
 | `broadcast` | 2 | 广播频道 | `musicxx.broadcast.list` / `musicxx.broadcast.read`（写状态调能力） |
 
 命令表**自描述**：`musicxx-cli list --json`（或 GET `/cli/list`）里 `commands[]` 每项是
@@ -464,7 +464,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 
 广播是**只读**的：所有者发布，别人只能读与订阅；要改应用状态请调对应的能力。
 
-### 4.5 应用实现的能力（命令 id = 能力名，64 条）
+### 4.5 应用实现的能力（命令 id = 能力名，66 条）
 
 参数与返回的完整说明在 [plugin-api.md](plugin-api.md) §3.2（本文不重复，避免两处不一致）。
 这一节只给"有哪些、大致做什么"（下表是**能当命令调**的那些；只有插件能调、只给模型用的不在其中）：
@@ -475,7 +475,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | 播放控制（7） | `musicxx.player.play` / `pause` / `toggle` / `stop` / `next` / `prev` / `playSrc` |
 | 播放参数（6） | `musicxx.player.seek` / `setVolume` / `setSpeed` / `setPitch` / `setQuality` / `setLoopMode` |
 | 音效（3） | `musicxx.player.audioEffect.list` / `get` / `set`（列内置预设与插件注册的音效、读当前选中、按 id 设一个；`musicxx.none` = 取消） |
-| 歌单（9） | `musicxx.songlist.list` / `listSongs` / `play` / `addSong` / `removeSong` / `create` / `updateSong` / `favorite` / `sync`（把歌单绑定的音源重新读一遍） |
+| 歌单（11） | `musicxx.songlist.list` / `listSongs` / `play` / `addSong` / `removeSong` / `create` / `update`（改歌单自己的名称 / 简介 / 封面 / 可见性 / 排序方式） / `remove`（删歌单；收藏的别人的歌单是取消收藏） / `updateSong` / `favorite` / `sync`（把歌单绑定的音源重新读一遍） |
 | 播放列表（5） | `musicxx.playlist.listSongs` / `playSong` / `addSong` / `removeSong` / `updateSong`（读 / 改当前正在播的那一串歌） |
 | 歌词（5） | `musicxx.lyric.current.get` / `current.update` / `current.updateContent` / `getBySrc` / `search`（读当前歌词；选拟声云歌词 + 改这首歌的偏移；用 LRC 文本临时设置当前歌词；按歌词源读内容；搜索云歌词） |
 | 提示、弹层与页面（4） | `musicxx.ui.toast` / `dialog` / `openRoute` / `playing.openMenu`（打开播放页的「更多」菜单） |
@@ -694,6 +694,8 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 | `ListSonglists` | 无 | `musicxx.songlist.list` | 先报条数；网络歌单（「我喜欢」排最前）再本地歌单 |
 | `GetSonglistContent` | `pid`(必填)、`type`(local/net，必填) | `musicxx.songlist.listSongs` | 同 `GetPlaylistSongs` |
 | `PlaySonglist` | `pid`(必填)、`type`(必填)、`songName?` | `musicxx.songlist.play` | `Success load songlist, current play song name: …` |
+| `UpdateSonglist` | `pid`(必填)、`name?`、`depict?`、`access?`、`passwd?`、`icon?`、`sort?`、`sortReverse?` | `musicxx.songlist.update` | `Updated songlist <pid> (<名字>), changed: <字段…>; access: …, sort: … asc/desc, songs: N` |
+| `RemoveSonglist` | `pid`(必填) | `musicxx.songlist.remove` | `Deleted: songlist <pid> (<名字>), type: …` / `Removed from your songlists (unstarred): …` |
 | `SyncSonglistSources` | `pid`(必填) | `musicxx.songlist.sync` | `Added: N song(s), now M song(s) in the playlist` + 每条音源一行（新增 / 共，读取失败的写原因） |
 | `PlayFromHistory` | `info`(必填) | `musicxx.history.play` | `Success` / `No related songs found` |
 | `PlayMedia` | `src?`／`sources?`（二选一）、`type?`、`filterExt?`(bool)、`name?` | `musicxx.player.playSrc` | `Playing: <名字> (<n> media)`；没有可播的来源时工具报错 |

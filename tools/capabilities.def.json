@@ -699,6 +699,22 @@
       "doc": ""
     },
     {
+      "id": "musicxx.songlist.update",
+      "dart": "songlistUpdate",
+      "title": "改歌单信息",
+      "depict": "改一张歌单自己的名称 / 简介 / 封面 / 可见性 / 访问密码 / 排序方式",
+      "impls": "one",
+      "phases": [
+        "impl"
+      ],
+      "dispatch": "async",
+      "timeoutMs": 5000,
+      "cache": "none",
+      "cli": {},
+      "plugin": {},
+      "doc": "参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。"
+    },
+    {
       "id": "musicxx.songlist.updateSong",
       "dart": "songlistUpdateSong",
       "title": "",
@@ -713,6 +729,22 @@
       "cli": {},
       "plugin": {},
       "doc": ""
+    },
+    {
+      "id": "musicxx.songlist.remove",
+      "dart": "songlistRemove",
+      "title": "删除歌单",
+      "depict": "删掉一张歌单（本地歌单、自己创建的在线歌单；收藏的别人歌单是取消收藏）",
+      "impls": "one",
+      "phases": [
+        "impl"
+      ],
+      "dispatch": "async",
+      "timeoutMs": 5000,
+      "cache": "none",
+      "cli": {},
+      "plugin": {},
+      "doc": "参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。"
     },
     {
       "id": "musicxx.songlist.favorite",

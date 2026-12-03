@@ -446,6 +446,40 @@ musicxx.capability.call("musicxx.songlist.addSong", { pid: 123, songs: songs }).
 - 返回：`{ok:true, pid, name, type, total}`（`type` 是 `local` / `net`）。
 - 失败：`{ok:false, error}`。歌单建好了但加歌失败时，返回里仍带 `pid` / `name`，`ok` 为 false。
 
+**`musicxx.songlist.update`** —— 改一张歌单自己的信息
+
+- 参数：`{pid, …要改的字段}`，没给的字段保持原值：
+
+| 字段 | 说明 |
+|---|---|
+| `name` | 歌单名称（1 ~ 50 个字符） |
+| `depict` | 简介（空串 = 清空） |
+| `access` | 可见性：`private` / `protected` / `public`（与界面的私密 / 保护 / 公开一致） |
+| `passwd` | 访问密码（`access` 为 `protected` 时必填，4 ~ 10 位数字 / 字母） |
+| `icon` | 封面：本地绝对路径或 `http(s)` 链接；空串 = 清空封面。只记来源，**不复制、不上传** |
+| `sort` | 歌单自己的排序方式：`custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration` |
+| `sortReverse` | 倒序（布尔） |
+
+- 可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的歌单改不了。
+- `sort` / `sortReverse` 改的是**歌单存下来的排序方式**（下次打开歌单、下一次播放就按它排）；
+  **当前播放队列**的排序是另一件事（局域网控制的 `SetPlaylistSort` 只改队列，不写歌单）。
+- 返回：`{ok, pid, name, type, access, sortType, sort, sortReverse, total, changed:[字段名…]}`；
+  传入的值与当前值相同时不算改动（`changed` 为空，也不会写库 / 发请求）。
+- 失败：`{ok:false, error}` —— `invalid_argument`（名称 / 密码不合法、封面文件不存在）、`not_found`、
+  `not_allowed`（不是自己的歌单）、`failed`（保存失败）。
+
+**`musicxx.songlist.remove`** —— 删一张歌单
+
+- 参数：`{pid}`（必填）。
+- 本地歌单：删库记录与它的歌曲列表；自己创建的在线歌单：删服务端记录；
+  收藏的别人的在线歌单：**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）。
+  与界面列表里的删除 / 移除是同一套语义。
+- 不能删：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜等内置列表（`not_allowed`）、
+  正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。
+- 返回：`{ok, pid, name, type, removed:true, unstarred, current}`；`current:true` 表示删的正是当前播放队列
+  对应的歌单（正在播的歌不受影响）。
+- 失败：`{ok:false, error}`（错误名同上，另加 `busy` / `invalid_state`）。
+
 **`musicxx.songlist.updateSong`** —— 改一张歌单里某首歌的信息
 
 - 参数：`{pid, sid, …要改的字段}`，没给的字段保持原值：
