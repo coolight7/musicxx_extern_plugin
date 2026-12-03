@@ -686,33 +686,33 @@
       "id": "musicxx.songlist.create",
       "dart": "songlistCreate",
       "title": "新建歌单",
-      "depict": "新建一张本地或在线歌单，可以顺手把歌加进去",
+      "depict": "新建一张本地或在线歌单，可以顺手把歌加进去（插件可以在提交前改信息或拦下）",
       "impls": "one",
       "phases": [
-        "impl"
+        "before"
       ],
       "dispatch": "async",
       "timeoutMs": 5000,
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "新建一张本地（`type: local`，缺省）或在线（`type: net`，需要先登录）歌单；`songs` 的写法与 `musicxx.songlist.addSong` 完全一样（建完顺手加进去）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将新建一张歌单**时派发一次，插件可以改这次提交的信息或拦下。载荷 `{pid, type, name, depict, access, accessName, hasPasswd, icon, sort, sortType, sortReverse, songCount, caller}`：`pid` 是 0（还没有 pid），`type` 是 `local` / `net`，`access` 是 `0` / `100` / `200`（对应 `accessName` 的 `private` / `protected` / `public`），`hasPasswd` = 有没有设访问密码（**密码正文不交给插件**，要改就在 `patch.passwd` 里给新值），`icon` = 封面来源（本地路径或 http(s) 链接，空串 = 没有封面），`sort` / `sortType` / `sortReverse` = 歌单自己的排序方式，`songCount` = 曲目数，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次新建的插件 id）。回答 `{\"patch\":{\"name\":\"…\",\"depict\":\"…\",\"access\":\"public\",\"passwd\":\"…\",\"icon\":\"…\",\"sort\":\"name\",\"sortReverse\":true}}` 改这次提交的信息（按界面同一套规则校验：名称 1~50 字符、密码 4~10 位数字字母、封面本地路径要存在；不合法的字段保持原值），`{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不新建（界面把 `reason` 提示给用户，外部调用拿到 `error: canceled`）。异步派发、最多等 5 s：超时或不回答 = 按原信息提交。范围：新建歌单页（在线 / 本地）、按文件夹批量导入新歌单、本能力（命令行 / MCP / 链接 / 插件调用都会经过）。注意：**新建本地歌单时可见性会被固定成「公开」**，插件改 `access` 对本地歌单没有效果。"
     },
     {
       "id": "musicxx.songlist.update",
       "dart": "songlistUpdate",
       "title": "改歌单信息",
-      "depict": "改一张歌单自己的名称 / 简介 / 封面 / 可见性 / 访问密码 / 排序方式",
+      "depict": "改一张歌单自己的名称 / 简介 / 封面 / 可见性 / 访问密码 / 排序方式（插件可以在提交前改信息或拦下）",
       "impls": "one",
       "phases": [
-        "impl"
+        "before"
       ],
       "dispatch": "async",
       "timeoutMs": 5000,
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。"
+      "doc": "参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将提交这张歌单的信息**时派发一次，插件可以改这次提交的信息或拦下。载荷与回答格式同 `musicxx.songlist.create` 的拦截段落（`pid` > 0，`type` 是这张歌单的类型，其余字段是**即将提交的整份信息**，不是只给改动的字段）。范围：歌单编辑页（名称 / 简介 / 可见性 / 访问密码 / 封面）、歌曲列表页的排序方式与音源绑定保存、歌单脚本绑定、本能力。**保存歌曲内容（加歌 / 删歌 / 同步原音源合并）不派发这个阶段**。`{\"action\":\"cancel\"}` = 这次不保存（界面提示 `reason`，改了的东西留在界面上不回滚）。"
     },
     {
       "id": "musicxx.songlist.updateSong",
@@ -734,17 +734,17 @@
       "id": "musicxx.songlist.remove",
       "dart": "songlistRemove",
       "title": "删除歌单",
-      "depict": "删掉一张歌单（本地歌单、自己创建的在线歌单；收藏的别人歌单是取消收藏）",
+      "depict": "删掉一张歌单（本地歌单、自己创建的在线歌单；收藏的别人歌单是取消收藏），插件可以在删除前拦下",
       "impls": "one",
       "phases": [
-        "impl"
+        "before"
       ],
       "dispatch": "async",
       "timeoutMs": 5000,
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。"
+      "doc": "参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。\n\n**删除之前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：载荷 `{pid, type, name, songCount, unstarred, current, caller}`：`unstarred` 为真表示收藏的别人的在线歌单这次是**取消收藏**（歌单在服务器上还在），`current` 为真表示它正好是当前播放队列，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次删除的插件 id）。只认 `{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不删除（界面把 `reason` 提示给用户）；别的回答都不影响删除。范围：歌单列表页的勾选删除、本能力。"
     },
     {
       "id": "musicxx.songlist.favorite",

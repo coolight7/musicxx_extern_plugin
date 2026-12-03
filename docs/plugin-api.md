@@ -480,6 +480,9 @@ musicxx.capability.call("musicxx.songlist.addSong", { pid: 123, songs: songs }).
   对应的歌单（正在播的歌不受影响）。
 - 失败：`{ok:false, error}`（错误名同上，另加 `busy` / `invalid_state`）。
 
+> 上面这三条写命令（`create` / `update` / `remove`）都会在提交之前派发一次 `before`：
+> 插件可以改这次提交的信息或拦下（见 §8.1「歌单的三条写命令只在 `before` 开放」）。
+
 **`musicxx.songlist.updateSong`** —— 改一张歌单里某首歌的信息
 
 - 参数：`{pid, sid, …要改的字段}`，没给的字段保持原值：
@@ -2306,6 +2309,24 @@ extern  ---------->  builtin  ---------->  core
 注册它们的 `impl` 会被拒（原生抛异常，原因里的“does not open phase impl”）。
 后链在这四个点上**一定被调用**（不看插件有没有给裁决）；`drop` 之后应用按
 `before` 之后的目标值执行 —— 不要把它当“取消这次操作”，要取消请用 `before` 的 `cancel`。
+
+**歌单的三条写命令只在 `before` 开放**：`musicxx.songlist.create` / `.update` / `.remove`
+（声明里 `impls: one`、`phases` 只有 `before`，也没有 `after`）—— 新建 / 改信息 / 删歌单由应用
+自己做，插件能做的是在提交之前看一眼：
+
+| 能力 | `before` 载荷 | 能做什么 |
+|---|---|---|
+| `musicxx.songlist.create` | `pid`（0 = 还没有 pid）、`type`、`name`、`depict`、`access`、`accessName`、`hasPasswd`、`icon`、`sort`、`sortType`、`sortReverse`、`songCount`、`caller` | `{"patch":{…}}` 改这次提交的信息，或 `{"action":"cancel"}` 拦下 |
+| `musicxx.songlist.update` | 同上 | 同上 |
+| `musicxx.songlist.remove` | `pid`、`type`、`name`、`songCount`、`unstarred`、`current`、`caller` | 只有 `{"action":"cancel"}` |
+
+`patch` 里能写 `name` / `depict` / `access` / `passwd` / `icon` / `sort` / `sortType` /
+`sortReverse`，按界面同一套规则校验（名称 1~50 个字符、密码 4~10 位数字字母、`access` 三个值、
+封面必须是存在的本地文件或 `http(s)` 链接）；不合法的字段保持原值。载荷里**不给访问密码正文**
+（只给 `hasPasswd`），要改就自己给一个新值。处理器 5 秒内没结算按“没有意见”照原样提交；
+`caller` 等于自己的插件 id 时说明这次操作是你自己发起的。这三条能力的 `impl` 注册会被拒
+（“does not open phase impl”），`after` 也没有。本地新建的歌单可见性固定是「公开」，
+`patch.access` 对本地新建没有效果。
 
 ### 8.1.1 注册与注销
 
