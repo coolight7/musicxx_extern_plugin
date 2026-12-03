@@ -291,8 +291,9 @@ const playing = (musicxx.broadcast.read("musicxx.state.env") || {}).isPlaying ==
 
 - `musicxx.broadcast.read` 是**同步**读（读插件框架里缓存的值），没有网络与 IO，可以放在能力处理器、定时器、
   页面能力处理器里；
-- 可读的键：`musicxx.state.app` / `player` / `song` / `playlist` / `env` / `uiSlots` / `spectrum`
-  （`musicxx.state.lyric` / `musicxx.state.songlists` 是预留的，当前版本没有推送，读到的永远是 `null`）；
+- 可读的键：`musicxx.state.app` / `player` / `song` / `playlist` / `env` / `uiSlots` / `spectrum` /
+  `musicxx.state.lyric.current.info` / `musicxx.state.lyric.current.highlight` / `musicxx.state.songlist.list`
+  （歌词高亮只在“高亮行变了”时刷新，行内逐字要订阅 `musicxx.player.position` 自己算）；
 - 键名固定（官方 `musicxx.state.*`），写错就是 `null`，不会报错；
 - **播放进度要自己拿**：`musicxx.state.player.position` 只在启动、切歌与播放状态变化时刷新
   （**不是实时值**）。要按秒推进度就订阅广播频道 `musicxx.player.position`（不限频，订阅时声明

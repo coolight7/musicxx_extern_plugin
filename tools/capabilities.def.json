@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "comment": "能力与广播的单一定义来源。tools/gen_contract.dart 由此生成 Dart 常量（capability_ids.g.dart）、C++ 头（capability_ids.g.h）与两份插件开发文档；改动后必须重新生成并提交生成物。\n\n能力（capabilities）= 调用方发一次请求、等一个结果：`impls` 说明有几个槽位（one = 后登记覆盖先登记；many = 多实现按 (层, priority, 登记顺序) 组成链），`merge` 只在 impls=many 且 phases 含 impl 时写，`phases` 省略 impl 表示实现固定由应用提供（插件只能注册 before / after）。\n\n能力的外部通道用三个可选的块表达，没有块 = 只能应用内部调：\n- `cli`：命令面能调（命令行、/cli、链接）；可选 `title`（命令标题，不写用声明的 title）、`consent`（从链接调时先问用户的原因，写一句为什么）。\n- `mcp`：进 MCP 工具表；可选 `name`（工具名，PascalCase，不写按 id 生成）、`format`（text / json，缺省 json）、`title` / `depict`（给模型看的说明）。\n- `plugin`：允许插件在 `musicxx.capability.call(id, args)` 里调；现在没有字段，写 `{}`。\n\n广播（broadcasts）= 所有者改了东西、通知所有关心的人：`cache` 区分事件（none）与快照（latest），`publish` 说明谁能发布（owner = 只有所有者 / anyone = 任何人都能发布），`pushOnSubscribe` 表示订阅时是否立刻收到当前值。\n\n广播可选的 `type` / `options` 只是值的类型与枚举取值提示（只用于文档与自省，不参与派发）。\n\n同一个 id 可以同时出现在两张表里（例如 `musicxx.app.foreground` 既是广播事件、又是让应用按前台处理的命令）；两张表各自寻址，互不覆盖。声明了就代表主程序已经接入：没有实现的名字不写在这里。",
+  "comment": "能力与广播的单一定义来源。tools/gen_contract.dart 由此生成 Dart 常量（capability_ids.g.dart）、C++ 头（capability_ids.g.h）与两份插件开发文档；改动后必须重新生成并提交生成物。\n\n能力（capabilities）= 调用方发一次请求、等一个结果：`impls` 说明有几个槽位（one = 后登记覆盖先登记；many = 多实现按 (层, priority, 登记顺序) 组成链），`merge` 只在 impls=many 且 phases 含 impl 时写，`phases` 省略 impl 表示实现固定由应用提供（插件只能注册 before / after）。\n\n能力的外部通道用三个可选的块表达，没有块 = 只能应用内部调：\n- `cli`：命令面能调（命令行、/cli、链接）；可选 `title`（命令标题，不写用声明的 title）、`consent`（从链接调时先问用户的原因，写一句为什么）。\n- `mcp`：进 MCP 工具表；可选 `name`（工具名，PascalCase，不写按 id 生成）、`format`（text / json，缺省 json）、`title` / `depict`（给模型看的说明）。\n- `plugin`：允许插件在 `musicxx.capability.call(id, args)` 里调；现在没有字段，写 `{}`。\n\n广播（broadcasts）= 所有者改了东西、通知所有关心的人：`cache` 区分事件（none）与快照（latest），`publish` 说明谁能发布（owner = 只有所有者 / anyone = 任何人都能发布），`pushOnSubscribe` 表示订阅时是否立刻收到当前值。\n\n广播可选的 `type` / `options` 只是值的类型与枚举取值提示（只用于文档与自省，不参与派发）。\n\n同一个 id 允许同时出现在两张表里（各自寻址、互不覆盖），现在没有这样的条目：`musicxx.app.foreground` / `musicxx.app.background` 曾经既是广播、又是切前后台的命令，广播那两条已删除（与 `musicxx.app.lifecycle` 重复），只留能力。声明了就代表主程序已经接入：没有实现的名字不写在这里。",
   "capabilities": [
     {
       "id": "musicxx.player.beforePlaySong",
@@ -329,6 +329,21 @@
       "cli": {},
       "plugin": {},
       "doc": ""
+    },
+    {
+      "id": "musicxx.user.info",
+      "dart": "userInfo",
+      "title": "当前用户",
+      "depict": "读当前登录用户的用户名、uid 与头像（只读）",
+      "impls": "one",
+      "phases": [
+        "impl"
+      ],
+      "dispatch": "async",
+      "timeoutMs": 5000,
+      "cache": "none",
+      "plugin": {},
+      "doc": "读当前登录用户：`{ok, login, uid, name, avatar}`。`login` = 是否已登录（未登录时 `uid` 为 -1、`name` 为空串、`avatar.hasAvatar` 为 false）；`avatar` = `{hasAvatar, kind, src}`，`kind` 与封面同一套说法（`local` / `cache` / `content` / `asset` / `network`），`src` 是头像来源本身（网络地址或本地路径；要图片字节就按 `kind` 自己读，本地用 `musicxx.fs.read`、网络用 `musicxx.net.fetch`）。只读：没有修改用户资料的入口。"
     },
     {
       "id": "musicxx.player.play",
@@ -1922,7 +1937,7 @@
         "foreground",
         "background"
       ],
-      "doc": "值：`foreground` / `background`。应用在前台与后台之间切换时发布，订阅即拿到当前值。\n\n要“在后台待了多久 / 什么时候回前台”订阅广播 `musicxx.app.foreground`（载荷带 `backgroundMs`）或 `musicxx.app.background`；要完整状态同步读 `musicxx.state.app`。**只读**：应用的前后台状态由系统与应用自己决定，没有写入入口。"
+      "doc": "值：`foreground` / `background`。应用在前台与后台之间切换时发布，订阅即拿到当前值。\n\n要完整状态同步读广播 `musicxx.state.app`（`foreground` 布尔 + `lifecycleState` 原始状态名）。要“在后台待了多久 / 上次待了多久”请自己记下切到 `background` 的时刻：本广播只报当前状态、不带时长（命令行 `musicxx.app.state` 与 MCP 工具 `GetAppLifecycle` 另外给出 `backgroundMs` / `lastBackgroundMs`）。**只读**：应用的前后台状态由系统与应用自己决定，没有写入入口。\n\n注意：早先文档里的广播 `musicxx.app.foreground` / `musicxx.app.background` 已删除（与这条重复）；同名的是切前台 / 切后台的**能力**，不是广播 —— 订阅这两个频道收不到任何东西。"
     },
     {
       "id": "musicxx.player.source.resolved",
@@ -2169,28 +2184,43 @@
       "doc": ""
     },
     {
-      "id": "musicxx.state.lyric",
-      "dart": "stateLyric",
-      "title": "当前歌词",
-      "depict": "`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读",
+      "id": "musicxx.state.lyric.current.info",
+      "dart": "stateLyricCurrentInfo",
+      "title": "当前歌词信息",
+      "depict": "当前歌词的信息与全量内容（不含高亮行、高亮下标）",
       "cache": "latest",
       "publish": "owner",
       "pushOnSubscribe": true,
       "coalesce": true,
       "scope": "app",
-      "doc": ""
+      "type": "json",
+      "doc": "当前歌词的**信息与全量内容**（不含“现在高亮到哪一行”）。切歌、换歌词、清空当前歌词、歌词偏移变化时发布；`cache: latest`，订阅即拿到当前值。\n\n载荷 `{hasLyric, sid, songName, songArtist, lrcid, name, artist, sourceType, timeType, lineCount, offsetMs, songOffsetMs, globalOffsetMs, hasTranslate, lines}`：`sid` / `songName` / `songArtist` = 这份歌词属于哪一首歌（切歌后以新 `sid` 为准）；`lrcid` / `name` / `artist` = 歌词记录自己的 id 与名称（没有时 `lrcid` 为 -1）；`sourceType` = 歌词来源类型（`builtin` / `builtout` / `local` / `musicxx_server` / `match` 等）；`timeType` = `Line`（整行时间）/ `Verbatim`（逐字）/ `Unknown`；`lineCount` = 一句一行的总行数（译文折叠进原文行）；`offsetMs` = 实际生效的偏移（毫秒，正 = 歌词延后），`songOffsetMs` / `globalOffsetMs` 是它的两部分；`hasTranslate` = 这份歌词里有没有译文行；`lines` = **全量歌词**，每项 `{timeMs, text, translate?, word?}`（`timeMs` 毫秒，没有时间戳的行是 `null`；`translate` 是同组译文行；`word` 是逐字时间 `[{timeMs, index}]`，只有真实逐字时间才给，模拟出来的不给）。\n\n**不含当前高亮行与高亮下标**：要“现在唱到哪一句”订阅 `musicxx.state.lyric.current.highlight`；要逐字判断用行里的 `word` 配合广播 `musicxx.player.position` 自己算（本广播不在播放进度上发布）。只读，没有写入入口。"
     },
     {
-      "id": "musicxx.state.songlists",
-      "dart": "stateSonglists",
-      "title": "歌单列表快照",
-      "depict": "`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读",
+      "id": "musicxx.state.lyric.current.highlight",
+      "dart": "stateLyricCurrentHighlight",
+      "title": "当前高亮歌词",
+      "depict": "当前高亮的那一句歌词（只在行变化时发布，不跟随播放进度）",
       "cache": "latest",
       "publish": "owner",
       "pushOnSubscribe": true,
       "coalesce": true,
       "scope": "app",
-      "doc": ""
+      "type": "json",
+      "doc": "当前高亮的歌词行。**只在“高亮行变了”时发布**：换歌、换歌词、拖动进度跨行都会发；播放进度推进但没跨行不发。`cache: latest`，订阅即拿到当前值。\n\n载荷 `{hasLyric, sid, index, rawIndex, lines}`：`sid` = 当前歌曲会话 id；`index` = 折叠后的下标（与 `musicxx.state.lyric.current.info` 的 `lines` 下标一致，没有时 -1）；`rawIndex` = 应用内部原始行号（译文组里可能落在组中间，没有时 -1）；`lines` = 高亮的那一句，格式与 `info.lines` 相同 `{timeMs, text, translate?, word?}`（现在一般只有一项）。\n\n**不做行内逐字高亮**：本广播不跟随播放进度，行内渐变、卡拉 OK 逐字请订阅 `musicxx.player.position`，用 `lines` 里的 `word` 时间自己算。只读。"
+    },
+    {
+      "id": "musicxx.state.songlist.list",
+      "dart": "stateSonglistList",
+      "title": "歌单列表",
+      "depict": "保存下来的歌单列表快照（我的 / 我喜欢 / 本地 + 当前列表）",
+      "cache": "latest",
+      "publish": "owner",
+      "pushOnSubscribe": true,
+      "coalesce": true,
+      "scope": "app",
+      "type": "json",
+      "doc": "歌单列表快照（保存下来的歌单）。歌单被新建、删除、改名、加删歌曲、切换当前播放列表时发布；`cache: latest`，订阅即拿到当前值。\n\n载荷与能力 `musicxx.songlist.list` 完全一致：`{mine, favorite, local, currentPid, currentName}`，每张歌单 `{pid, name, count, songNum, listen, type}`；`favorite` 是“我喜欢”（数组里固定一张），`currentPid` / `currentName` 是当前播放列表。列表里的歌曲不在这里，按 `pid` 调 `musicxx.songlist.listSongs`。只读：改歌单调 `musicxx.songlist.*` 能力。"
     },
     {
       "id": "musicxx.state.env",

@@ -118,6 +118,8 @@ abstract final class MusicxxCapabilityId {
   static const String appForeground = 'musicxx.app.foreground';
   /// musicxx.app.background
   static const String appBackground = 'musicxx.app.background';
+  /// 当前用户
+  static const String userInfo = 'musicxx.user.info';
   /// musicxx.player.play
   static const String playerPlay = 'musicxx.player.play';
   /// musicxx.player.pause
@@ -335,6 +337,7 @@ abstract final class MusicxxCapabilityId {
     featurePointCall,
     appForeground,
     appBackground,
+    userInfo,
     playerPlay,
     playerPause,
     playerToggle,
@@ -479,10 +482,12 @@ abstract final class MusicxxBroadcastId {
   static const String stateSong = 'musicxx.state.song';
   /// 当前播放列表
   static const String statePlaylist = 'musicxx.state.playlist';
-  /// 当前歌词
-  static const String stateLyric = 'musicxx.state.lyric';
-  /// 歌单列表快照
-  static const String stateSonglists = 'musicxx.state.songlists';
+  /// 当前歌词信息
+  static const String stateLyricCurrentInfo = 'musicxx.state.lyric.current.info';
+  /// 当前高亮歌词
+  static const String stateLyricCurrentHighlight = 'musicxx.state.lyric.current.highlight';
+  /// 歌单列表
+  static const String stateSonglistList = 'musicxx.state.songlist.list';
   /// 运行环境
   static const String stateEnv = 'musicxx.state.env';
   /// 渲染槽位状态
@@ -513,8 +518,9 @@ abstract final class MusicxxBroadcastId {
     statePlayer,
     stateSong,
     statePlaylist,
-    stateLyric,
-    stateSonglists,
+    stateLyricCurrentInfo,
+    stateLyricCurrentHighlight,
+    stateSonglistList,
     stateEnv,
     stateUiSlots,
     stateSpectrum,
@@ -1106,6 +1112,26 @@ abstract final class MusicxxCapabilityCatalogue {
       plugin: true,
       title: '',
       depict: '',
+    ),
+    MusicxxCapabilityDecl(
+      id: 'musicxx.user.info',
+      impls: 'one',
+      merge: '',
+      phases: <String>['impl'],
+      dispatch: 'async',
+      timeoutMs: 5000,
+      cache: 'none',
+      cli: false,
+      commandTitle: '',
+      consent: '',
+      mcp: false,
+      mcpName: '',
+      mcpFormat: 'json',
+      mcpTitle: '',
+      mcpDepict: '',
+      plugin: true,
+      title: '当前用户',
+      depict: '读当前登录用户的用户名、uid 与头像（只读）',
     ),
     MusicxxCapabilityDecl(
       id: 'musicxx.player.play',
@@ -3304,28 +3330,40 @@ abstract final class MusicxxCapabilityCatalogue {
       depict: '`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读',
     ),
     MusicxxBroadcastDecl(
-      id: 'musicxx.state.lyric',
+      id: 'musicxx.state.lyric.current.info',
       cache: 'latest',
       publish: 'owner',
       pushOnSubscribe: true,
       coalesce: true,
       scope: 'app',
-      type: '',
+      type: 'json',
       options: <String>[],
-      title: '当前歌词',
-      depict: '`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读',
+      title: '当前歌词信息',
+      depict: '当前歌词的信息与全量内容（不含高亮行、高亮下标）',
     ),
     MusicxxBroadcastDecl(
-      id: 'musicxx.state.songlists',
+      id: 'musicxx.state.lyric.current.highlight',
       cache: 'latest',
       publish: 'owner',
       pushOnSubscribe: true,
       coalesce: true,
       scope: 'app',
-      type: '',
+      type: 'json',
       options: <String>[],
-      title: '歌单列表快照',
-      depict: '`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读',
+      title: '当前高亮歌词',
+      depict: '当前高亮的那一句歌词（只在行变化时发布，不跟随播放进度）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.state.songlist.list',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: true,
+      scope: 'app',
+      type: 'json',
+      options: <String>[],
+      title: '歌单列表',
+      depict: '保存下来的歌单列表快照（我的 / 我喜欢 / 本地 + 当前列表）',
     ),
     MusicxxBroadcastDecl(
       id: 'musicxx.state.env',

@@ -140,16 +140,19 @@ const utilxx_base::Json env =
 | `musicxx.state.env` | `{isPlaying, page, lanServerOn, userLogged}` | 播放状态、路由、本机服务、登录态变化 |
 | `musicxx.state.uiSlots` | 每个渲染槽位的运行状态（见 §9.2） | 生效项 / 可见性 / 昼夜 / 尺寸变化时按需推 |
 | `musicxx.state.spectrum` | 当前音频频谱（字段见 §3.2.8） | 播放中约 10 Hz（节流 100 ms）；停止、切歌、拿到/读不到数据时各推一次 |
-| `musicxx.state.lyric` / `musicxx.state.songlists` | 声明里有、当前版本**没有推送** | 读到的永远是空（预留） |
+| `musicxx.state.lyric.current.info` | 当前歌词的信息与全量歌词（**不含**当前高亮行与高亮下标，字段见 [plugin-broadcasts.md](plugin-broadcasts.md)） | 切歌、换歌词、清空当前歌词、歌词偏移变化 |
+| `musicxx.state.lyric.current.highlight` | 当前高亮歌词 `{hasLyric, sid, index, rawIndex, lines}` | 只在“高亮行变了”时发布（换歌、换歌词、拖动跨行）；**不随播放进度推进** |
+| `musicxx.state.songlist.list` | 歌单列表 `{mine, favorite, local, currentPid, currentName}` | 新建 / 删除 / 改名 / 加删歌曲 / 切换当前播放列表 |
 
 只出现一次 `musicxx.state.app` → `musicxx.state.env` 的字段含义：
 
 - `musicxx.state.app.version` 是整型版本号（与 `versionStr` 是同一件事的两种写法）；
   `installId` 是安装级随机 id（可当匿名标识用）；`branch` 是渠道名；`isNight` 见下方"坑"。
 - `musicxx.state.app.foreground` 是"现在是否前台"（布尔），`lifecycleState` 是原始生命周期状态名
-  （`resumed` / `inactive` / `hidden` / `paused` / `detached`）。进后台 / 回前台的**通知**用广播频道
-  `musicxx.app.background` / `musicxx.app.foreground`（后者带 `backgroundMs`）；要订阅变化用广播
-  `musicxx.app.lifecycle`（`cache: latest`，值是 `foreground` / `background`）。
+  （`resumed` / `inactive` / `hidden` / `paused` / `detached`）。进后台 / 回前台的**通知**用广播
+  `musicxx.app.lifecycle`（`cache: latest`，值是 `foreground` / `background`，订阅即拿到当前值）。
+  `backgroundMs` / `lastBackgroundMs`（在后台待了多久 / 上一次待了多久）只有命令行 `musicxx.app.state`
+  与 MCP 工具 `GetAppLifecycle` 提供；插件要算时长请自己记下切到 `background` 的时刻。
 - `musicxx.state.player.quality` 是音质枚举名（`Undefined` / `Lower` / `Standard` / `HQ` / `SQ` / `Hifi` / `Upper`），
   `mediaType` 是媒体类型枚举名；`cacheLength` 是已缓存时长（毫秒）；`pitch` 是当前音调（1 = 原调）。
   这几个值都是“变化时才刷新”的：要“变的时候拦一下”用能力 `musicxx.player.volume` /
@@ -157,6 +160,9 @@ const utilxx_base::Json env =
 - `musicxx.state.playlist.loopMode` 是循环模式枚举名（`Order` / `Only` / `RealRand` / `SimulateRand` / `SimulateRandReflush`），
   `autoPlayMode` 是 `auto` 或 `off`；`index` 是当前曲目在歌单里的下标。
 - `musicxx.state.env.page` 是当前路由名（字符串，可用于"现在在哪个页面"的判断）。
+
+> 早先文档里的广播 `musicxx.app.foreground` / `musicxx.app.background` 已删除（与 `musicxx.app.lifecycle`
+> 重复）。同名的两条是**能力**（切前台 / 切后台），不是广播；订阅这两个频道收不到任何东西。
 
 ### 2.2 歌曲视图长什么样
 
@@ -201,6 +207,9 @@ co_await subscribeBroadcast(MUSICXX_BROADCAST_STATE_SONG, [](std::string_view js
 - **播放进度要自己拿**：`musicxx.state.player.position` 只在启动、切歌、播放状态变化时刷新（**不是实时值**）。
   要按秒推进度：订阅广播频道 `musicxx.player.position`（不限频，带 `sid` / `positionMs` / `durationMs`，
   订阅时声明 `intervalMs`），或当场 `read` 它。不要以为读这个频道就能拿到实时进度。
+- **歌词高亮不跟播放进度走**：`musicxx.state.lyric.current.highlight` 只在“高亮行变了”时发布，播放进度在行内推进它不会变。
+  行内逐字（卡拉 OK、逐字渐变）订阅广播 `musicxx.player.position`，用 `musicxx.state.lyric.current.info` 里
+  当前行 `lines[i].word` 的时间自己算。
 - **要"是否在播放"读 `musicxx.state.env.isPlaying`**（布尔），不要靠 `player.state` 的字符串判断
   （它是"播放/暂停/停止事件"与枚举名的混合值，见 §3.2.1 的说明）。
 - **键名是固定的官方键**，写错就是读不到（JS 的 `get` 返回 `null`、原生 `readBroadcast` 抛 `no_value`），不会给你别的值。
@@ -1701,8 +1710,8 @@ await musicxx.capability.call("musicxx.player.playSrc", {
 
 | 能力 | 参数 | 返回 | 说明 |
 |---|---|---|---|
-| `musicxx.app.foreground` | 无 | `{ok:true, requested:"foreground", foreground}` | 把主窗口显示到前台（移动端把应用拉到前台）。与命令行 `window.foreground` 是同一份实现 |
-| `musicxx.app.background` | 无 | `{ok:true, requested:"background", foreground}` | 把主窗口隐藏到后台（移动端退到后台），播放不受影响。与命令行 `window.background` 是同一份实现 |
+| `musicxx.app.foreground` | 无 | `{ok:true, requested:"foreground", foreground}` | 把主窗口显示到前台（移动端把应用拉到前台）。声明里带 `cli` 块，命令行与链接也能调同名命令，与插件调的是同一份实现 |
+| `musicxx.app.background` | 无 | `{ok:true, requested:"background", foreground}` | 把主窗口隐藏到后台（移动端退到后台），播放不受影响。声明里带 `cli` 块，命令行与链接也能调同名命令，与插件调的是同一份实现 |
 
 ```js
 await musicxx.capability.call("musicxx.app.background");        // 隐藏窗口（用户看不见，但仍在播放）
@@ -1715,6 +1724,27 @@ const off = musicxx.broadcast.subscribe("musicxx.app.lifecycle", (v) => musicxx.
 - 要"进后台 / 回前台"做事，用广播频道（§2 / §4）而不是在这里轮询能力；要当前值 `read`
   `musicxx.app.lifecycle`（可订阅）或读 `musicxx.state.app`。
 - 用户可能正在看着窗口：隐藏前先想清楚（这类能力是"替用户按一下按钮"，不是给插件自己让路的）。
+
+#### 3.2.17 当前用户（`musicxx.user.*`）
+
+| 能力 | 参数 | 返回 | 说明 |
+|---|---|---|---|
+| `musicxx.user.info` | 无 | `{ok, login, uid, name, avatar}` | 读当前登录用户：`login` 是否已登录；`uid` 用户 id（未登录 -1）；`name` 昵称（未登录空串）；`avatar` 头像 `{hasAvatar, kind, src}` |
+
+```js
+const user = await musicxx.capability.call("musicxx.user.info");
+if (user.login) {
+    musicxx.host.log(2, "当前用户：" + user.name + "（uid " + user.uid + "）");
+}
+```
+
+- **`avatar` 只给来源，不给图片字节**：`kind` 与封面是同一套说法（`local` / `cache` / `content` / `asset` /
+  `network`），`src` 是头像来源本身（本地路径或网络地址）。要图片自己按 `kind` 读：本地用 `musicxx.fs.read`、
+  网络用 `musicxx.net.fetch`。没有头像时 `hasAvatar` 为假、`kind` 是空串，不要拿 `src` 去读。
+- **每次都问应用一次**（`cache: none`）：换账号、改昵称后立刻是新值。广播 `musicxx.state.env` 里的
+  `userLogged` 不能当即时值用（它只在启动、应用启动完成与播放状态变化时重推），要知道“现在登录了没有”
+  就调这条能力。
+- 只读：没有改昵称、改头像、登录 / 登出的入口（这些属于用户自己在界面上做的事）。
 
 ### 3.3 插件网盘：让应用提供目录列表与挑歌界面
 

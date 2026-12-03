@@ -48,8 +48,9 @@
 | `musicxx.state.player` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.song` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.playlist` | latest | owner | 是 | 允许 | app |
-| `musicxx.state.lyric` | latest | owner | 是 | 允许 | app |
-| `musicxx.state.songlists` | latest | owner | 是 | 允许 | app |
+| `musicxx.state.lyric.current.info` | latest | owner | 是 | 允许 | app |
+| `musicxx.state.lyric.current.highlight` | latest | owner | 是 | 允许 | app |
+| `musicxx.state.songlist.list` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.env` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.uiSlots` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.spectrum` | latest | owner | 是 | 允许 | app |
@@ -130,7 +131,9 @@
 
 值：`foreground` / `background`。应用在前台与后台之间切换时发布，订阅即拿到当前值。
 
-要“在后台待了多久 / 什么时候回前台”订阅广播 `musicxx.app.foreground`（载荷带 `backgroundMs`）或 `musicxx.app.background`；要完整状态同步读 `musicxx.state.app`。**只读**：应用的前后台状态由系统与应用自己决定，没有写入入口。
+要完整状态同步读广播 `musicxx.state.app`（`foreground` 布尔 + `lifecycleState` 原始状态名）。要“在后台待了多久 / 上次待了多久”请自己记下切到 `background` 的时刻：本广播只报当前状态、不带时长（命令行 `musicxx.app.state` 与 MCP 工具 `GetAppLifecycle` 另外给出 `backgroundMs` / `lastBackgroundMs`）。**只读**：应用的前后台状态由系统与应用自己决定，没有写入入口。
+
+注意：早先文档里的广播 `musicxx.app.foreground` / `musicxx.app.background` 已删除（与这条重复）；同名的是切前台 / 切后台的**能力**，不是广播 —— 订阅这两个频道收不到任何东西。
 
 ### `musicxx.player.source.resolved` 音源解析完成
 
@@ -199,6 +202,28 @@
 值：`light` / `night` / `followSystem` / `followTime` / `followScreenBrightness`（枚举 id，不是本地化文案）。模式改了之后发布，订阅即拿到当前值。
 
 **只读**：要改模式调用能力 `musicxx.theme.setMode`（参数 `mode`），它会写进用户的持久设置并立即按新模式切。
+
+### `musicxx.state.lyric.current.info` 当前歌词信息
+
+当前歌词的**信息与全量内容**（不含“现在高亮到哪一行”）。切歌、换歌词、清空当前歌词、歌词偏移变化时发布；`cache: latest`，订阅即拿到当前值。
+
+载荷 `{hasLyric, sid, songName, songArtist, lrcid, name, artist, sourceType, timeType, lineCount, offsetMs, songOffsetMs, globalOffsetMs, hasTranslate, lines}`：`sid` / `songName` / `songArtist` = 这份歌词属于哪一首歌（切歌后以新 `sid` 为准）；`lrcid` / `name` / `artist` = 歌词记录自己的 id 与名称（没有时 `lrcid` 为 -1）；`sourceType` = 歌词来源类型（`builtin` / `builtout` / `local` / `musicxx_server` / `match` 等）；`timeType` = `Line`（整行时间）/ `Verbatim`（逐字）/ `Unknown`；`lineCount` = 一句一行的总行数（译文折叠进原文行）；`offsetMs` = 实际生效的偏移（毫秒，正 = 歌词延后），`songOffsetMs` / `globalOffsetMs` 是它的两部分；`hasTranslate` = 这份歌词里有没有译文行；`lines` = **全量歌词**，每项 `{timeMs, text, translate?, word?}`（`timeMs` 毫秒，没有时间戳的行是 `null`；`translate` 是同组译文行；`word` 是逐字时间 `[{timeMs, index}]`，只有真实逐字时间才给，模拟出来的不给）。
+
+**不含当前高亮行与高亮下标**：要“现在唱到哪一句”订阅 `musicxx.state.lyric.current.highlight`；要逐字判断用行里的 `word` 配合广播 `musicxx.player.position` 自己算（本广播不在播放进度上发布）。只读，没有写入入口。
+
+### `musicxx.state.lyric.current.highlight` 当前高亮歌词
+
+当前高亮的歌词行。**只在“高亮行变了”时发布**：换歌、换歌词、拖动进度跨行都会发；播放进度推进但没跨行不发。`cache: latest`，订阅即拿到当前值。
+
+载荷 `{hasLyric, sid, index, rawIndex, lines}`：`sid` = 当前歌曲会话 id；`index` = 折叠后的下标（与 `musicxx.state.lyric.current.info` 的 `lines` 下标一致，没有时 -1）；`rawIndex` = 应用内部原始行号（译文组里可能落在组中间，没有时 -1）；`lines` = 高亮的那一句，格式与 `info.lines` 相同 `{timeMs, text, translate?, word?}`（现在一般只有一项）。
+
+**不做行内逐字高亮**：本广播不跟随播放进度，行内渐变、卡拉 OK 逐字请订阅 `musicxx.player.position`，用 `lines` 里的 `word` 时间自己算。只读。
+
+### `musicxx.state.songlist.list` 歌单列表
+
+歌单列表快照（保存下来的歌单）。歌单被新建、删除、改名、加删歌曲、切换当前播放列表时发布；`cache: latest`，订阅即拿到当前值。
+
+载荷与能力 `musicxx.songlist.list` 完全一致：`{mine, favorite, local, currentPid, currentName}`，每张歌单 `{pid, name, count, songNum, listen, type}`；`favorite` 是“我喜欢”（数组里固定一张），`currentPid` / `currentName` 是当前播放列表。列表里的歌曲不在这里，按 `pid` 调 `musicxx.songlist.listSongs`。只读：改歌单调 `musicxx.songlist.*` 能力。
 
 ### `musicxx.state.uiSlots` 渲染槽位状态
 

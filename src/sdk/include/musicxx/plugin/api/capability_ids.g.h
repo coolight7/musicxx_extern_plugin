@@ -95,6 +95,7 @@
 #define MUSICXX_CAPABILITY_FEATURE_POINT_CALL "musicxx.feature.point.call"
 #define MUSICXX_CAPABILITY_APP_FOREGROUND "musicxx.app.foreground"
 #define MUSICXX_CAPABILITY_APP_BACKGROUND "musicxx.app.background"
+#define MUSICXX_CAPABILITY_USER_INFO "musicxx.user.info"
 #define MUSICXX_CAPABILITY_PLAYER_PLAY "musicxx.player.play"
 #define MUSICXX_CAPABILITY_PLAYER_PAUSE "musicxx.player.pause"
 #define MUSICXX_CAPABILITY_PLAYER_TOGGLE "musicxx.player.toggle"
@@ -214,8 +215,9 @@
 #define MUSICXX_BROADCAST_STATE_PLAYER "musicxx.state.player"
 #define MUSICXX_BROADCAST_STATE_SONG "musicxx.state.song"
 #define MUSICXX_BROADCAST_STATE_PLAYLIST "musicxx.state.playlist"
-#define MUSICXX_BROADCAST_STATE_LYRIC "musicxx.state.lyric"
-#define MUSICXX_BROADCAST_STATE_SONGLISTS "musicxx.state.songlists"
+#define MUSICXX_BROADCAST_STATE_LYRIC_CURRENT_INFO "musicxx.state.lyric.current.info"
+#define MUSICXX_BROADCAST_STATE_LYRIC_CURRENT_HIGHLIGHT "musicxx.state.lyric.current.highlight"
+#define MUSICXX_BROADCAST_STATE_SONGLIST_LIST "musicxx.state.songlist.list"
 #define MUSICXX_BROADCAST_STATE_ENV "musicxx.state.env"
 #define MUSICXX_BROADCAST_STATE_UI_SLOTS "musicxx.state.uiSlots"
 #define MUSICXX_BROADCAST_STATE_SPECTRUM "musicxx.state.spectrum"
@@ -265,6 +267,7 @@ static const MusicxxCapabilityDecl musicxxCapabilityDecls[] = {
     {"musicxx.feature.point.call", 1, 1, 7u, 1, 0, 0, 5u},
     {"musicxx.app.foreground", 0, 0, 1u, 1, 0, 0, 5u},
     {"musicxx.app.background", 0, 0, 1u, 1, 0, 0, 5u},
+    {"musicxx.user.info", 0, 0, 1u, 1, 5000, 0, 4u},
     {"musicxx.player.play", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.player.pause", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.player.toggle", 0, 0, 1u, 1, 5000, 0, 5u},
@@ -389,8 +392,9 @@ static const MusicxxBroadcastDecl musicxxBroadcastDecls[] = {
     {"musicxx.state.player", 1, 0, 1, 1, 0},
     {"musicxx.state.song", 1, 0, 1, 1, 0},
     {"musicxx.state.playlist", 1, 0, 1, 1, 0},
-    {"musicxx.state.lyric", 1, 0, 1, 1, 0},
-    {"musicxx.state.songlists", 1, 0, 1, 1, 0},
+    {"musicxx.state.lyric.current.info", 1, 0, 1, 1, 0},
+    {"musicxx.state.lyric.current.highlight", 1, 0, 1, 1, 0},
+    {"musicxx.state.songlist.list", 1, 0, 1, 1, 0},
     {"musicxx.state.env", 1, 0, 1, 1, 0},
     {"musicxx.state.uiSlots", 1, 0, 1, 1, 0},
     {"musicxx.state.spectrum", 1, 0, 1, 1, 0},

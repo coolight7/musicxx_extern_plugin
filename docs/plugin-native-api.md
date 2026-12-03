@@ -601,10 +601,11 @@ const std::string songJson = co_await readBroadcast(MUSICXX_BROADCAST_STATE_SONG
 ```
 
 - **键、每个键的字段、刷新时机与坑**：[plugin-api.md](plugin-api.md) §2（状态广播那一节）。
-  可读的键：`musicxx.state.app` / `player` / `song` / `playlist` / `env` / `uiSlots` / `spectrum`；
-  `musicxx.state.lyric` / `musicxx.state.songlists` 是预留的，当前版本没有推送（读取会抛 `no_value`）；
-- C++ 常量：生成的 `MUSICXX_BROADCAST_STATE_APP` / `_PLAYER` / `_SONG` / `_PLAYLIST` / `_LYRIC` /
-  `_PLAYLISTS` / `_ENV` / `_RENDER_SLOTS` / `_SPECTRUM`（`capability_ids.g.h`，不要手写键名）；
+  可读的键：`musicxx.state.app` / `player` / `song` / `playlist` / `env` / `uiSlots` / `spectrum` /
+  `musicxx.state.lyric.current.info` / `musicxx.state.lyric.current.highlight` / `musicxx.state.songlist.list`；
+- C++ 常量：生成的 `MUSICXX_BROADCAST_STATE_APP` / `_PLAYER` / `_SONG` / `_PLAYLIST` /
+  `_LYRIC_CURRENT_INFO` / `_LYRIC_CURRENT_HIGHLIGHT` / `_SONGLIST_LIST` /
+  `_ENV` / `_UI_SLOTS` / `_SPECTRUM`（`capability_ids.g.h`，不要手写键名）；
 - 值必须是合法 JSON（大小不限制）；
 - 每条状态广播带当前值：订阅哪个就收哪个（订阅时先推一次当前值）
 
