@@ -3,7 +3,7 @@
 
 #pragma once
 
-// 客户端专属块：组件名、降级规则、展开哪个字段、纯文本配方。
+// 客户端专属块与追加的枚举取值：组件名、降级规则、展开字段、纯文本配方。
 // 字段解析与回写按下面的字段表完成（见 pluginxx/ui/client.h）。
 
 #include <pluginxx/ui/client.h>
