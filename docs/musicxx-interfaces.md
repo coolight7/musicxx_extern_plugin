@@ -58,6 +58,7 @@
 | 音源类型与解析链 | `ListMediaSources` | `musicxx-cli call musicxx.source.list` | `musicxx.source.list` | `musicxx://call/?cmd=musicxx.source.list` | `--cmd musicxx.source.list` |
 | 插件框架版本 / 提交 / 仓库地址 | `ListPlugins`（结果里的 `framework` 段） | `musicxx-cli version` / `list` / `plugin list` | 插件读 `host.info().hostVersion`（同一个版本号） | — | — |
 | 装插件 | `InstallPlugin`（`path` 或 `url`） | `musicxx-cli plugin install`（路径或 `--url`） | **没有这条能力**（见 §7） | — | `--cmd musicxx.plugins.install --args '{"path":"…"}'` |
+| 安全模式 / 框架总开关 | `SetPluginSafeMode` / `SetPluginFrameworkEnabled` | `musicxx-cli plugin safe-mode on\|off` / `plugin framework on\|off` | **没有这两条能力**（见 §7） | `musicxx://call/?cmd=musicxx.plugins.setSafeMode&enabled=true`（会先问用户） | `--plugin-safe-mode` / `--cmd musicxx.plugins.setFrameworkEnabled --args '{"enabled":false}'` |
 | 局域网设备：扫描 / 列表 / 下发指令 | `ScanLanDevices` / `ListLanDevices` / `RunCommandOnDevice` | `musicxx-cli call musicxx.lan.scan` / `.clients` / `.cli` | —（插件不参与设备控制） | `musicxx://call/?cmd=musicxx.lan.clients` | `--cmd musicxx.lan.scan` |
 | 按链接下载文件 | `DownloadFile` | `musicxx-cli call musicxx.net.file.download --args '{"url":…}'` | — | `musicxx://call/?cmd=musicxx.net.file.download&url=…`（会先问用户） | `--cmd musicxx.net.file.download --args '{"url":…}'` |
 | 本机文件对外下载 | `ShareLocalFile` / `ListSharedFiles` / `UnshareLocalFile` | `musicxx-cli call musicxx.net.file.share.register` / `.list` / `.unregister` | — | `musicxx://call/?cmd=musicxx.net.file.share.register&path=…`（会先问用户） | `--cmd musicxx.net.file.share.list` |
@@ -124,7 +125,7 @@
 | 用途 | 怎么做 |
 |---|---|
 | 远程协助 | 让用户粘一条链接就完成一次操作：跳页面、搜索、播放、切主题、装插件。不用教对方开命令行 / 开 MCP / 装 CLI，也不用发可执行文件 |
-| 装 / 更新插件 | 插件包先放到对方机器上，再给 `musicxx://call/?cmd=musicxx.plugins.install&args=<UrlEncode 后的 {"path":"C:/…/x.zip"}>`（**要对方点「允许」**，见下；新插件装完默认启用，要装成停用状态就写 `"enable":false`）；插件包在公网上时直接用 `url`：`{"url":"https://…/x.zip","sha256":"…"}`；启用 / 停用 / 卸载 / 重载同理（`musicxx.plugins.setEnabled` / `uninstall` / `reload`） |
+| 装 / 更新插件 | 插件包先放到对方机器上，再给 `musicxx://call/?cmd=musicxx.plugins.install&args=<UrlEncode 后的 {"path":"C:/…/x.zip"}>`（**要对方点「允许」**，见下；新插件装完默认启用，要装成停用状态就写 `"enable":false`）；插件包在公网上时直接用 `url`：`{"url":"https://…/x.zip","sha256":"…"}`；启用 / 停用 / 卸载 / 重载同理（`musicxx.plugins.setEnabled` / `uninstall` / `reload`），框架级操作是 `musicxx.plugins.restart`（重启框架）、`musicxx.plugins.setSafeMode`（`{"enabled":true}` 只停不卸载插件）、`musicxx.plugins.setFrameworkEnabled`（总开关，`{"enabled":false}` 停框架、插件文件与记录保留） |
 | 排查“链接不生效” | 参数改完粘一次就能看到解析结果与报错，不用注册协议、不用退到桌面点链接 |
 | 自测 / 演示 | 插件开发者、写文档的人验证自己给出的链接示例是不是还能用 |
 
@@ -420,12 +421,14 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | `musicxx.timer.cancel` | 无 | `{ok:true}`（没设置过也算成功） |
 | `musicxx.app.state` | 无 | `{foreground, lifecycle, state, backgroundMs, lastBackgroundMs}`：`foreground` = 是否前台；`lifecycle` = `foreground` / `background`；`state` = 原始生命周期状态名；`backgroundMs` = 已经在后台多久；`lastBackgroundMs` = 上一次在后台待了多久。与广播 `musicxx.app.lifecycle` 读的是同一份状态 |
 | `musicxx.app.commands` | `action?`(string：`install` / `uninstall` / `status`，缺省 `status`) | `{…, text}`：把 `musicxx` / `musicxx-cli` 登记成系统里能直接输入的命令，或者查 / 删这份登记；`locations` 是实际生效的位置，`problems` 是失败原因 |
-| `musicxx.plugins.list` | 无 | 插件框架现状 + 插件清单（字段见本节末尾那张表） |
+| `musicxx.plugins.list` | 无 | 插件框架现状 + 插件清单（字段见本节末尾那张表）：含总开关 `frameworkEnabled`、安全模式 `safeMode` / `autoSafeMode` 与启动自检 `safeModeLimit` / `unfinishedStarts`、平台与库探测 `platform`、框架版本 / 提交 `framework` |
 | `musicxx.plugins.install` | `path?`(本机绝对路径)、`url?`(下载链接)、`enable?`(bool，不给时新插件默认启用、覆盖安装沿用原状态)、`sha256?` | `{ok, id, version, kind, author?, description?, permissions, enabled, path, sha256, isUpgrade, target, targetEntry, targets, fileCount, totalBytes, source, download?, status}`：`path` 与 `url` 二选一；`url` 分支先下到 `<系统缓存根>/musicxx/temp/plugin` 再装，**装完（无论成败）删临时包**；`sha256` 给了就比对，不一致不装 |
 | `musicxx.plugins.uninstall` | `id`(必填)、`keepData?`(bool) | 卸载结果 + 插件清单 |
 | `musicxx.plugins.setEnabled` | `id`(必填)、`enabled`(必填) | `{id, enabled, loaded, …}` + 插件清单 |
 | `musicxx.plugins.reload` | `id?`（不给 = 重扫目录并重载全部启用中的） | `{reloaded:[id…], failed:{id:原因}, …}` + 插件清单 |
 | `musicxx.plugins.restart` | 无 | 重启后的状态（`hostStarted` / `pluginCount` / `loadedCount` / `restarted`） |
+| `musicxx.plugins.setSafeMode` | `enabled`(bool，必填) | `{safeMode, autoSafeMode, changed, hostStarted, …}` + 插件清单：打开 = 停掉插件框架且不加载插件（配置会保存，下次启动仍然是开）；关闭 = 同时清掉自动安全模式标记（连续启动未完成时自动进入的那一种），框架按当前配置重新启动 |
+| `musicxx.plugins.setFrameworkEnabled` | `enabled`(bool，必填) | `{frameworkEnabled, changed, hostStarted, …}` + 插件清单：框架总开关（管理页第一个开关）。停用不卸载插件，文件、安装记录与配置都保留 |
 | `musicxx.plugins.debug` | 无 | `{enabled, hostStarted, host:{debug, logLevel}, hostError?}`：调试模式现在是不是开着（开关只在内存里，每次启动都是关的），`host` 是插件框架自己报的日志门槛 |
 | `musicxx.plugins.setDebug` | `enabled`(bool，必填) | `{enabled, changed, applied, hostStarted, host:{debug, logLevel}}`：打开 / 关闭调试模式。`applied:false` 表示开关已记下但没成功下发给正在跑的框架（`error` 给原因，下次启动生效）；打开后框架与插件的 `debug` / `trace` 日志才会记录 |
 | `musicxx.log.plugin` | `id?`、`offset?`(≥0)、`level?`(数值 500 debug / 800 info / 900 warning / 1000 severe)、`keyword?`、`limit?`(1~500，默认 50) | `{ok:true, buffer, id, level, keyword, logs:[{ts, time, type, plugin, detail}…], total, offset, count, hasMore}`，**新的在前**；`total` 是过滤后的条数 |
@@ -534,7 +537,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | `broadcast list [--prefix]` / `broadcast read <id>` | `musicxx.broadcast.list` / `.read` |
 | `kernel [--refresh]` | `musicxx.media.kernel` |
 | `ui-slot list` / `current` / `set <id>` | `musicxx.ui.slot.list` / `current` / `set` |
-| `plugin list` / `install` / `enable` / `disable` / `uninstall` / `reload` / `restart` / `debug [on\|off]` / `logs` | `musicxx.plugins.list` / `install` / `setEnabled` / `uninstall` / `reload` / `restart` / `musicxx.plugins.debug`（不给 on/off）与 `musicxx.plugins.setDebug`（给了 on/off）/ `musicxx.log.plugin`（`--clear` 用 `musicxx.log.plugin.clear`） |
+| `plugin list` / `install` / `enable` / `disable` / `uninstall` / `reload` / `restart` / `safe-mode [on\|off]` / `framework [on\|off]` / `debug [on\|off]` / `logs` | `musicxx.plugins.list` / `install` / `setEnabled` / `uninstall` / `reload` / `restart` / `musicxx.plugins.setSafeMode`（给了 on/off）与 `musicxx.plugins.list`（不给）/ `musicxx.plugins.setFrameworkEnabled`（给了 on/off）与 `musicxx.plugins.list`（不给）/ `musicxx.plugins.debug`（不给 on/off）与 `musicxx.plugins.setDebug`（给了 on/off）/ `musicxx.log.plugin`（`--clear` 用 `musicxx.log.plugin.clear`） |
 | `logs [error\|info]` | `musicxx.log.app` |
 | `commands [status\|install\|uninstall]` | `musicxx.app.commands` |
 | `call <命令 id> [--args JSON]` | 任意命令（含全部能力名） |
@@ -730,6 +733,8 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 | `ListPlugins` | 无 | `musicxx.plugins.list` |
 | `UninstallPlugin` | `id`(必填)、`keepData?` | `musicxx.plugins.uninstall` |
 | `SetPluginEnabled` | `id`(必填)、`enabled`(必填) | `musicxx.plugins.setEnabled` |
+| `SetPluginSafeMode` | `enabled`(必填) | `musicxx.plugins.setSafeMode` |
+| `SetPluginFrameworkEnabled` | `enabled`(必填) | `musicxx.plugins.setFrameworkEnabled` |
 | `GetPluginDebug` | 无 | `musicxx.plugins.debug` |
 | `SetPluginDebug` | `enabled`(必填) | `musicxx.plugins.setDebug` |
 | `GetPluginLogs` | `id?`、`offset?`、`level?`(数值)、`keyword?`、`limit?`(1~500) | `musicxx.log.plugin` |

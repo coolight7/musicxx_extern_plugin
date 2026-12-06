@@ -67,6 +67,8 @@ musicxx-cli plugin debug on                                  # 打开插件调�
 | `plugin enable <插件id>` / `plugin disable <插件id>` | 启用 / 禁用 | 否（不在跑时只记录状态，下次启动生效） |
 | `plugin reload [插件id]` | 给 id 只重载这一个；不给 id = 重扫插件目录 + 重载全部启用中的 | **是** |
 | `plugin restart` | 重启插件框架（插件文件与安装记录都保留） | **是**（重启后仍未运行会失败，原因在错误里） |
+| `plugin safe-mode [on\|off]` | 安全模式开关（不给参数 = 只看现状）；`off` 同时清掉“自动安全模式”标记 | 否（关安全模式后框架按当前配置重新启动） |
+| `plugin framework [on\|off]` | 插件框架总开关（不给参数 = 只看现状）；停用不卸载插件 | 否（开启时按当前配置启动） |
 | `plugin uninstall <插件id> [--keep-data]` | 卸载：停实例 → 删插件目录 → 清记录；`--keep-data` 保留插件私有数据 | 否 |
 | `plugin logs [插件id] [--limit N] [--offset N] [--level N] [--keyword 子串]` | 最近日志（新的在前，1~500 条，默认 50；`--offset` 翻页，`--level` 最低级别：500 debug / 800 info / 900 warning / 1000 severe） | 否 |
 | `plugin clear-logs` | 清空日志缓冲（不影响插件行为） | 否 |
@@ -94,6 +96,10 @@ musicxx-cli plugin debug on                                  # 打开插件调�
 | `plugin enable/disable` | `musicxx.plugins.setEnabled` |
 | `plugin reload` | `musicxx.plugins.reload` |
 | `plugin restart` | `musicxx.plugins.restart` |
+| `plugin safe-mode` | `musicxx.plugins.list` |
+| `plugin safe-mode on` / `off` | `musicxx.plugins.setSafeMode` |
+| `plugin framework` | `musicxx.plugins.list` |
+| `plugin framework on` / `off` | `musicxx.plugins.setFrameworkEnabled` |
 | `plugin uninstall` | `musicxx.plugins.uninstall` |
 | `plugin logs` | `musicxx.log.plugin` |
 | `plugin clear-logs` | `musicxx.log.plugin.clear` |
@@ -175,8 +181,12 @@ musicxx-cli logs error --keyword 插件 --offset 20      # 只看 error.log，�
 | 字段 | 含义 |
 |---|---|
 | `hostStarted` | 插件框架是否在运行 |
-| `supportPlus` / `enabled` / `safeMode` / `autoSafeMode` / `lastError` | 『拟声++』开关、框架开关、安全模式、最近一次失败 |
-| `pluginDir` | 插件目录（`path` 的父目录） |
+| `supportPlus` / `enabled` / `frameworkEnabled` / `safeMode` / `autoSafeMode` / `lastError` | 『拟声++』开关、框架生效（含平台与安全模式）、用户总开关、安全模式、自动安全模式、最近一次失败 |
+| `safeModeLimit` / `unfinishedStarts` / `startFinished` / `safeModeUpdatedAt` | 启动自检：连续未完成几次、阈值（达到即自动进入安全模式）、上次启动是否走到收尾、记录时间 |
+| `platform` | `current`（平台名）、`hostSupported`、`libraryFound`、`libraryPath`（加载到的库路径）、`nativeLimitNote`（系统的加载限制说明） |
+| `framework` | 框架版本 / 提交 / 日期 / 仓库与提交地址，以及 `libraryVersion` / `libraryMatches`（加载到的库是否本次构建产物） |
+| `debugObserve` / `enabledCapabilityGroups` | “回传观测事件”开关与按域关闭能力调用的白名单（排障用） |
+| `pluginDir` / `pluginDataDir` / `builtinPluginDir` | 用户插件目录 / 插件数据目录 / 随包插件目录 |
 | `pluginCount` / `loadedCount` | 已登记插件数 / 已加载数 |
 | `plugins[]` | 每个插件：`id`、`version`、`kind`、`enabled`、`loaded`、`supported`、`reason`（不可用原因）、`target`（动态库插件选中的分支）、`path`（插件目录）、`permissions`（声明的权限）、`error`（最近一次失败原因） |
 
@@ -291,6 +301,12 @@ musicxx://call/?cmd=musicxx.plugins.install&args=%7B%22path%22%3A%22C%3A%2FUsers
 musicxx://call/?cmd=musicxx.plugins.setEnabled&args=%7B%22id%22%3A%22my_plugin%22%2C%22enabled%22%3Atrue%7D
 # 改完 JS 脚本重新加载
 musicxx://call/?cmd=musicxx.plugins.reload&args=%7B%22id%22%3A%22my_plugin%22%7D
+# 插件把应用搞崩了：开安全模式（本次启动不加载插件，下次启动也是开）
+musicxx://call/?cmd=musicxx.plugins.setSafeMode&args=%7B%22enabled%22%3Atrue%7D
+# 恢复：关安全模式（同时清掉“自动安全模式”标记）
+musicxx://call/?cmd=musicxx.plugins.setSafeMode&args=%7B%22enabled%22%3Afalse%7D
+# 停 / 开整个插件框架（插件文件与安装记录保留）
+musicxx://call/?cmd=musicxx.plugins.setFrameworkEnabled&args=%7B%22enabled%22%3Afalse%7D
 # 跳搜索页 / 播放
 musicxx://search/?keyword=%E6%99%B4%E5%A4%A9
 musicxx://play/?search=%E6%99%B4%E5%A4%A9
@@ -342,7 +358,7 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 }
 ```
 
-插件与排障相关的 13 个工具（名字、参数、说明对外就是契约）：
+插件与排障相关的 15 个工具（名字、参数、说明对外就是契约）：
 
 | MCP 工具 | 参数 | 等价命令 |
 |---|---|---|
@@ -351,6 +367,8 @@ claude mcp add musicxx -- "<安装目录>/musicxx-cli" mcp
 | `SetPluginEnabled` | `id`、`enabled` | `plugin enable` / `disable` / `musicxx.plugins.setEnabled` |
 | `ReloadPlugins` | `id?` | `plugin reload` / `musicxx.plugins.reload` |
 | `RestartPluginHost` | 无 | `plugin restart` / `musicxx.plugins.restart` |
+| `SetPluginSafeMode` | `enabled` | `plugin safe-mode on` / `off` / `musicxx.plugins.setSafeMode` |
+| `SetPluginFrameworkEnabled` | `enabled` | `plugin framework on` / `off` / `musicxx.plugins.setFrameworkEnabled` |
 | `UninstallPlugin` | `id`、`keepData?` | `plugin uninstall` / `musicxx.plugins.uninstall` |
 | `GetPluginLogs` | `id?`、`limit?`（1~500，默认 50）、`offset?`、`level?`、`keyword?` | `plugin logs` / `musicxx.log.plugin` |
 | `ClearPluginLogs` | 无 | `plugin clear-logs` / `musicxx.log.plugin.clear` |
