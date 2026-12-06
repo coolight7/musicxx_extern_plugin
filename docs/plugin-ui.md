@@ -712,6 +712,9 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 | `SizedBox` | `width`、`height`、`aspect`、`child` | 固定尺寸或占位 |
 | `Padding` | `padding`、`child` | 内边距 |
 | `ThemeScope` | `data`、`child` | 子树样式作用域（**只管颜色**）：见 §2.3.4 |
+| `GestureDetector` | `behavior`、单击 / 双击 / 长按 / 右键与它们的 `down` / `up` / `cancel` 过程回调（各是一个 `action`）、`child` | 手势容器：点一下、双击、长按、右键各自派发一个动作；不认识的客户端展开子块。见 §2.5.2 |
+| `GestureListener` | `behavior`、`onPointerDown` / `onPointerMove` / `onPointerUp` / `onPointerCancel` / `onPointerHover` / `onPointerSignal` / `onPointerPanZoomStart` / `onPointerPanZoomUpdate` / `onPointerPanZoomEnd`（各是一个 `action`）、`child` | 原始指针事件容器（对应 Flutter 的 `Listener`）：动作参数里带 `pointer`（位置 / 设备类型 / 位移），见 §2.5.2 |
+| `MouseRegion` | `cursor`、`opaque`、`onEnter` / `onExit` / `onHover`（各是一个 `action`）、`child` | 鼠标悬停与指针形状（只在桌面端有效）；`cursor` 不写就是交给外层，见 §2.5.2 |
 | `KV` / `Table` / `Tree` | 见库文档 | 键值 / 表格（列宽自动分配）/ 层级列表 |
 | `Badge` / `Progress` | 见库文档 | 状态小标签 / 进度条 |
 | `Control` | `control`（`buttons`/`select`/`checkbox`/`switch`/`text`/`number`/`password`）、`id`、`label`、`help`、`value`、`options`、`multiline`、`disabled`、`action` | 交互控件：**值变化即派发**动作（参数里带 `id` 与当前值）。`text`/`number`/`password` 用应用自己的输入框：**回车或失焦才派发**（不是逐字派发），`password` 默认遮住（右侧有眼睛按钮），纯文本降级固定打码；输入类控件要占满一行，**必须放在有宽度的容器里**（`Column` / `Block` / `Expanded` 等），直接放进 `Row` 会报 `RenderFlex children have non-zero flex but incoming width constraints are unbounded`；`select` 候选项只有一行标题（要“标题 + 多行描述”就用浮层的 `picker`） |
@@ -1067,6 +1070,89 @@ kit 组件一览（基础 kit + musicxx 扩展 kit 合并后）：`title` / `hin
   超出内容区（客户端不会自动改回整页滚）。所以头部只放必要的几行；
 - **kit 模板**：`kit.dirListView({path, items, itemAction, refreshAction, loadMoreAction})`、
   `kit.adaptLayout({columnBody, rowBody})`。
+
+#### 2.5.2 手势 / 指针 / 鼠标（`GestureDetector` / `GestureListener` / `MouseRegion`）
+
+三个块都是**容器**（`child` 一块），把包住的内容变成可交互 / 可观察的区域。它们对应 Flutter 的
+`GestureDetector` / `Listener` / `MouseRegion`；不声明它们的客户端会**展开子块**（内容照常显示，交互没有）。
+
+| 块 | 字段 | 说明 |
+|---|---|---|
+| `GestureDetector` | `behavior`、`child`，加 58 个 `action` 回调（逐个名单见 `src/third_party/cxx_pluginxx_ui/docs/ui-schema.md`）：单击 `onTap*`、双击 `onDoubleTap*`、左键长按 `onLongPress*`、右键 `onSecondaryTap*` / `onSecondaryLongPress*`、中键 `onTertiaryTap*` / `onTertiaryLongPress*`、单向拖动 `onVerticalDrag*` / `onHorizontalDrag*`、平移 `onPan*`、缩放 `onScale*`、压感 `onForcePress*` | 手势容器：每个手势都能接一个动作，另带按下 / 开始 / 移动 / 结束 / 取消这些过程回调 |
+| `GestureListener` | `behavior`、`onPointerDown`、`onPointerMove`、`onPointerUp`、`onPointerCancel`、`onPointerHover`、`onPointerSignal`、`onPointerPanZoomStart`、`onPointerPanZoomUpdate`、`onPointerPanZoomEnd` | 原始指针事件（含滚轮与触控板平移缩放） |
+| `MouseRegion` | `cursor`、`opaque`、`onEnter`、`onExit`、`onHover` | 鼠标悬停与指针形状（只在桌面端有效） |
+
+规则与注意：
+
+- **`behavior` 默认 `opaque`**（与 Flutter 的 `deferToChild` 不同）：块本身就是“这一块接收输入”的声明，
+  `deferToChild` 遇到透明子块（没颜色的容器、空 `SizedBox`）收不到任何事件；只想在自己画了内容的地方
+  响应才写 `deferToChild`；`translucent` 表示自己接收的同时让下层也收到；
+- **同时写单击与双击时，单击要等双击判定超时（约 300 毫秒）才派发**；只写一个就没有这个延迟；
+- **缩放 / 平移 / 单向拖动三组不能同时生效**（Flutter 的限制）：同时写缩放与平移只接缩放；平移或缩放
+  再叠上「垂直 + 水平」时两套拖动都不接。客户端会在日志里留一条警告，插件作者能看到自己写多了；
+- **中键只有 `onTertiaryTapDown` / `onTertiaryTapUp` / `onTertiaryTapCancel`**：Flutter 没有“中键单击完成”
+  这个回调，要判断中键点完就在 `onTertiaryTapUp` 里做；
+- **单向拖动只报自己那个方向的位移**：水平拖动里竖直移动照常派发 `onHorizontalDragUpdate`，但 `deltaX` /
+  `deltaY` 都是 0；要双向位移用平移（`onPan*`）；
+- **压感只在支持压感的屏幕上有事件**（多数平板 / 手写笔），普通触屏不会触发 `onForcePress*`；
+- **`GestureDetector` / `GestureListener` 不叠加公共字段 `action`**：这两个块自己处理手势，整块的
+  点击写在 `onTap` 上（`MouseRegion` 不接点击，它的 `action` 照常生效）；
+- **外层手势块不能抢内层内容的手势**：内层可点内容（按钮 / 列表行 / 更里面的手势块）先拿到手势，
+  外层只在自己的空白区域触发；
+- **移动类回调触发很密**：`onPointerMove` / `onHover` / `onPointerPanZoomUpdate` 每个事件都会派发一次
+  动作，插件自己节流（例如按毫秒间隔或按位移距离），不要每次都 `slot.update`；
+- **动作参数里带 `pointer`**：能拿到位置的回调会把它合并进参数，拿不到位置的（`onTap`、`onDoubleTap`、
+  各种 `cancel`）不带这个键；
+- **平台差异**：悬停、滚轮、右键只在桌面端有，触屏设备上这些回调不会触发（不报错）；
+- **被 `IgnorePointer` 包住的位置收不到指针事件**：播放页背景、播放页动效区、歌曲图里的图片内容、
+  普通页面背景都由主程序包了 `IgnorePointer`，要交互的功能不要放在这些槽位里。
+
+`pointer` 对象（动作参数的 `pointer` 键）：
+
+| 键 | 出现时机 | 含义 |
+|---|---|---|
+| `x` / `y` | 回调给了位置 | 相对这一块的本地坐标（逻辑像素） |
+| `globalX` / `globalY` | 同上 | 全局坐标 |
+| `kind` | 回调给了设备类型 | `touch` / `mouse` / `stylus` / `invertedStylus` / `trackpad` / `unknown` |
+| `buttons` | `GestureListener` / `MouseRegion` | 按键位（Flutter 的 `PointerEvent.buttons`） |
+| `pointer` | 同上 | 指针设备 id |
+| `deltaX` / `deltaY` | 移动类回调 | 相对上一次事件的位移；`onLongPressMoveUpdate` / `onTapMove` 是相对按下点的位移；`onScaleUpdate` 是焦点位移 |
+| `primaryDelta` | `onVerticalDragUpdate` / `onHorizontalDragUpdate` | 主轴位移（平移没有主轴，不给这个键） |
+| `scrollDeltaX` / `scrollDeltaY` | `onPointerSignal` 且是滚动 | 滚轮位移 |
+| `scale` | `onPointerSignal`（缩放）/ `onPointerPanZoomUpdate` / `onScaleUpdate` | 缩放比例 |
+| `horizontalScale` / `verticalScale` | `onScaleUpdate` | 分轴缩放比例 |
+| `rotation` | `onScaleUpdate` | 旋转角度（弧度） |
+| `focalX` / `focalY` | `onScaleStart` / `onScaleUpdate` | 缩放中心的本地坐标 |
+| `globalFocalX` / `globalFocalY` | 同上 | 缩放中心的全局坐标 |
+| `pointerCount` | `onScaleStart` / `onScaleUpdate` / `onScaleEnd` | 参与缩放的指针数量 |
+| `velocityX` / `velocityY` | `on*DragEnd` / `onScaleEnd` | 结束时的速度（逻辑像素 / 秒） |
+| `primaryVelocity` | `onVerticalDragEnd` / `onHorizontalDragEnd` | 主轴速度（平移不给这个键） |
+| `scaleVelocity` | `onScaleEnd` | 缩放速度 |
+| `pressure` | `onForcePress*` | 压力值（0~1） |
+
+```jsonc
+{ "kind": "GestureDetector",
+  "onTap": "open",
+  "onLongPress": { "kind": "call", "name": "showItemMenu" },
+  "child": { "kind": "Text", "text": "长按试试" } }
+```
+
+拖动与缩放（两者不能同时接，同时写只接缩放）：
+
+```jsonc
+{ "kind": "GestureDetector",
+  "onPanStart": "dragStart",
+  "onPanUpdate": "dragMove",
+  "onPanEnd": "dragEnd",
+  "child": { "kind": "SizedBox", "height": 120,
+             "child": { "kind": "Text", "text": "拖我" } } }
+```
+
+`cursor` 的取值（`MouseRegion`，默认 `defer` = 交给外层）：`basic`、`click`、`forbidden`、`wait`、
+`progress`、`contextMenu`、`help`、`text`、`verticalText`、`cell`、`precise`、`move`、`grab`、`grabbing`、
+`noDrop`、`alias`、`copy`、`disappearing`、`none`、`zoomIn`、`zoomOut`、`resizeLeft`、`resizeRight`、
+`resizeUp`、`resizeDown`、`resizeUpLeft`、`resizeUpRight`、`resizeDownLeft`、`resizeDownRight`、
+`resizeColumn`、`resizeRow`、`resizeUpDown`、`resizeLeftRight`、`allScroll`；不认识的取值按 `defer` 处理。
 
 ### 2.6 页面之间的跳转与刷新
 

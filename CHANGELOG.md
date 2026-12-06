@@ -6,5 +6,14 @@
 版本按插件框架版本号（格式 `<年>.<月日>.<小版本号>`，见 `lib/src/version.dart`、
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
+### 界面
+- 描述层新增 `GestureDetector` / `GestureListener` / `MouseRegion`（界面组件版本抬到 6）：插件界面可以接
+  `GestureDetector` 的全部回调——单击 / 双击 / 左键长按 / 右键 / 中键 / 单向拖动 / 平移 / 缩放 / 压感，
+  以及按下 / 开始 / 移动 / 结束 / 取消这些过程；另有原始指针过程（按下 / 移动 / 抬起 / 取消 / 滚轮 /
+  触控板平移缩放）与鼠标悬停。回调动作的参数里带 `pointer`（位置 / 设备类型 / 按键 / 位移 / 缩放 /
+  旋转 / 速度 / 压力）。客户端不声明这三个块时自动展开子块，内容照常显示。
+  缩放 / 平移 / 单向拖动三组不能同时生效（同时写只接优先级高的那一组，日志里有警告）；
+  中键只有 down / up / cancel（Flutter 没提供“中键单击完成”回调）。写法见 `docs/plugin-ui.md` §2.5.2。
+
 ### 重构
 - 插件框架和接口都大幅重构，大幅简化概念、文档、开发难度，根据`musicxx_extern_plugin/2f701b7` 及之前版本编写的插件都需要重写
