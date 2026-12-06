@@ -1,5 +1,5 @@
 // 本文件由 tools/gen_ui.dart 生成，请勿手工修改。
-// 定义来源：schema/ui.def.json / schema/kit.def.json；扩展 kit 定义：schema/musicxx-ui-kit.def.json
+// 定义来源：schema/ui.def.json / schema/kit.def.json；扩展 kit 定义：schema/musicxx-ui-kit.def.json + schema/musicxx-ui-blocks.def.json
 // kit（JS 插件用）：随插件目录分发，脚本里直接用全局 pluginxx.ui.kit。
 //   const kit = pluginxx.ui.kit;
 //   const row = kit.listRow({ title: '切歌次数', trailing: '3' }, env);
@@ -9,7 +9,7 @@
   var ui = root.ui || (root.ui = {});
   var kit = ui.kit || (ui.kit = {});
   kit.kitVersion = 3;
-  kit.apiVersion = 4;
+  kit.apiVersion = 6;
   kit.defaultGap = 12;
   kit.cell = { width: 8, height: 20 };
 

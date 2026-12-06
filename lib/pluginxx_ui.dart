@@ -13,4 +13,6 @@
 library;
 
 export 'package:pluginxx_ui/pluginxx_ui.dart';
+export 'src/gen/musicxx_ui_blocks.g.dart';
+export 'src/musicxx_ui_blocks.dart';
 export 'src/ui_theme.dart';

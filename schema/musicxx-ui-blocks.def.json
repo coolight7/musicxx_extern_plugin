@@ -1,0 +1,541 @@
+{
+  "schemaVersion": 2,
+  "client": "musicxx",
+  "blocks": [
+    {
+      "kind": "musicxx.DirListView",
+      "doc": "目录/文件列表（对应客户端内置的 DirList）：一层目录的条目，顶部路径栏（可带“上一级”动作）；写了 multi 才在行尾出勾选框（勾选态取条目的 selected，变化派发 selectAction）；给了 refreshAction / loadMoreAction 就能在列表内下拉刷新、滑到底加载更多；条目带 data（附加数据）时由本客户端自己解释（musicxx：data.song = 这一项是一首歌，画成歌曲样式；其他客户端按普通列表降级）；进入目录与选中态都由插件维护",
+      "adapt": "plainTextMono",
+      "plainText": {
+        "kind": "items",
+        "field": "items"
+      },
+      "fields": [
+        {
+          "name": "path",
+          "type": "text"
+        },
+        {
+          "name": "items",
+          "type": "listItems",
+          "required": true
+        },
+        {
+          "name": "multi",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "showPath",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "pathAction",
+          "type": "action"
+        },
+        {
+          "name": "itemAction",
+          "type": "action"
+        },
+        {
+          "name": "selectAction",
+          "type": "action"
+        },
+        {
+          "name": "refreshAction",
+          "type": "action"
+        },
+        {
+          "name": "loadMoreAction",
+          "type": "action"
+        },
+        {
+          "name": "height",
+          "type": "size"
+        },
+        {
+          "name": "padding",
+          "type": "edges"
+        },
+        {
+          "name": "variant",
+          "type": "enum:listVariant",
+          "default": "card"
+        },
+        {
+          "name": "emptyText",
+          "type": "text"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.DirListView",
+        "path": "/Music",
+        "items": [
+          {
+            "title": "sub",
+            "path": "/Music/sub",
+            "isDir": true,
+            "subtitle": "3 首"
+          },
+          {
+            "title": "a.mp3",
+            "path": "/Music/a.mp3",
+            "subtitle": "1.2 MB"
+          }
+        ],
+        "itemAction": "browse"
+      }
+    },
+    {
+      "kind": "musicxx.SongListView",
+      "doc": "歌曲结果列表（对应客户端内置的歌曲列表）：条目只需要 data.song（type / src / artist / name / fileName / size / durationMs / cover，与 musicxx.DirListView 的歌曲项同一套写法）；行样式、点行播放（整份结果当作播放队列）、内置歌曲菜单、空列表提示都由客户端画；loading 为真表示结果还在取：客户端只画列表的加载占位（闪光占位），不看 items 也不看 emptyText，取到以后去掉这个标记再给 items；itemMenu 的项排在内置菜单之后，点了派发给插件（参数带 listId / index / itemId）；进播放页跟随客户端设置，其它客户端退成文本列表",
+      "adapt": "plainTextMono",
+      "plainText": {
+        "kind": "items",
+        "field": "items"
+      },
+      "fields": [
+        {
+          "name": "items",
+          "type": "listItems",
+          "required": true
+        },
+        {
+          "name": "layout",
+          "type": "enum:listLayout",
+          "default": "auto"
+        },
+        {
+          "name": "variant",
+          "type": "enum:listVariant",
+          "default": "card"
+        },
+        {
+          "name": "height",
+          "type": "size"
+        },
+        {
+          "name": "padding",
+          "type": "edges"
+        },
+        {
+          "name": "emptyText",
+          "type": "text"
+        },
+        {
+          "name": "loading",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "itemMenu",
+          "type": "menuItems"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.SongListView",
+        "emptyText": "没有找到",
+        "items": [
+          {
+            "id": "a1",
+            "title": "稻香",
+            "subtitle": "周杰伦",
+            "trailing": "03:52",
+            "data": {
+              "song": {
+                "type": "plugin.demo.audio",
+                "src": "music/稻香.flac",
+                "artist": "周杰伦",
+                "durationMs": 232000
+              }
+            }
+          },
+          {
+            "id": "a2",
+            "title": "没有音源的行",
+            "subtitle": "只有标题"
+          }
+        ],
+        "itemMenu": [
+          {
+            "title": "收藏到插件曲库",
+            "action": "addFavorite"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "musicxx.AdaptLayout",
+      "doc": "按窗口宽高比切换两套内容（对应客户端内置的 XXAdaptiveLayout）：宽高比 < 1 用 columnBody，否则用 rowBody；给了第二套就按比例分两栏（其他客户端用 rowBody）",
+      "adapt": "flatten",
+      "flattenFrom": "rowBody",
+      "plainText": {
+        "kind": "blocks",
+        "field": "rowBody"
+      },
+      "fields": [
+        {
+          "name": "columnBody",
+          "type": "items",
+          "required": true
+        },
+        {
+          "name": "rowBody",
+          "type": "items",
+          "required": true
+        },
+        {
+          "name": "columnSecondBody",
+          "type": "items"
+        },
+        {
+          "name": "rowSecondBody",
+          "type": "items"
+        },
+        {
+          "name": "rowBodyRatio",
+          "type": "float",
+          "default": 0.5
+        },
+        {
+          "name": "columnBodyRatio",
+          "type": "float",
+          "default": 0.5
+        },
+        {
+          "name": "enableAnimations",
+          "type": "bool"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.AdaptLayout",
+        "columnBody": [
+          {
+            "kind": "Text",
+            "text": "竖屏那一套"
+          }
+        ],
+        "rowBody": [
+          {
+            "kind": "Text",
+            "text": "横屏那一套"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "musicxx.Shader",
+      "doc": "插件着色器（字段集照搬 shader bundle 文档；其他客户端跳过）。args 每帧求值，不参与变量绑定",
+      "adapt": "skip",
+      "plainText": {
+        "kind": "fallback"
+      },
+      "noBind": [
+        "args"
+      ],
+      "fields": [
+        {
+          "name": "bundle",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "args",
+          "type": "json"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "maxFps",
+          "type": "int"
+        },
+        {
+          "name": "animate",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "resolutionScale",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.Shader",
+        "bundle": "shader/background.shaderbundle",
+        "speed": 1,
+        "animate": true
+      }
+    },
+    {
+      "kind": "musicxx.AnimatedBuilder",
+      "doc": "动画作用域：声明若干通道（each 是一条值表达式），子树每帧重建（其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "values",
+          "type": "json"
+        },
+        {
+          "name": "maxFps",
+          "type": "int"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.AnimatedBuilder",
+        "values": {
+          "h": {
+            "kind": "lfo",
+            "periodMs": 1600,
+            "from": 40,
+            "to": 72
+          }
+        },
+        "maxFps": 30,
+        "child": {
+          "kind": "Text",
+          "text": "动画内容"
+        }
+      }
+    },
+    {
+      "kind": "musicxx.SizeTransition",
+      "doc": "尺寸过渡：按 value（0~1）把子节点从 0 撑开 / 收拢（其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "axis",
+          "type": "enum:axis",
+          "default": "vertical"
+        },
+        {
+          "name": "axisAlignment",
+          "type": "float",
+          "default": -1
+        },
+        {
+          "name": "value",
+          "type": "value"
+        },
+        {
+          "name": "curve",
+          "type": "enum:ease"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.SizeTransition",
+        "axis": "vertical",
+        "value": {
+          "kind": "const",
+          "value": 1
+        },
+        "child": {
+          "kind": "Text",
+          "text": "撑开的内容"
+        }
+      }
+    },
+    {
+      "kind": "musicxx.FadeTransition",
+      "doc": "透明度过渡：按 value（0~1）淡入淡出（其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "value",
+          "type": "value"
+        },
+        {
+          "name": "curve",
+          "type": "enum:ease"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.FadeTransition",
+        "value": {
+          "kind": "const",
+          "value": 1
+        },
+        "child": {
+          "kind": "Text",
+          "text": "淡入的内容"
+        }
+      }
+    },
+    {
+      "kind": "musicxx.SlideTransition",
+      "doc": "位移动画：按 value（0~1）从 from 移到 to（单位 = 自身尺寸的倍数；其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": "value"
+        },
+        {
+          "name": "to",
+          "type": "value"
+        },
+        {
+          "name": "value",
+          "type": "value"
+        },
+        {
+          "name": "curve",
+          "type": "enum:ease"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.SlideTransition",
+        "from": [
+          0,
+          0.1
+        ],
+        "to": [
+          0,
+          0
+        ],
+        "value": {
+          "kind": "const",
+          "value": 1
+        },
+        "child": {
+          "kind": "Text",
+          "text": "滑入的内容"
+        }
+      }
+    },
+    {
+      "kind": "musicxx.ScaleTransition",
+      "doc": "缩放动画：按 value（0~1）从 from 缩放到 to（其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": "value",
+          "default": 0
+        },
+        {
+          "name": "to",
+          "type": "value",
+          "default": 1
+        },
+        {
+          "name": "value",
+          "type": "value"
+        },
+        {
+          "name": "curve",
+          "type": "enum:ease"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.ScaleTransition",
+        "from": 0.8,
+        "to": 1,
+        "value": {
+          "kind": "const",
+          "value": 1
+        },
+        "child": {
+          "kind": "Text",
+          "text": "放大显示的内容"
+        }
+      }
+    },
+    {
+      "kind": "musicxx.RotationTransition",
+      "doc": "旋转动画：按 value（0~1）从 from 转到 to（单位 = 圈数；其他客户端展开子节点）",
+      "adapt": "flatten",
+      "flattenFrom": "child",
+      "plainText": {
+        "kind": "blocks",
+        "field": "child"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": "value",
+          "default": 0
+        },
+        {
+          "name": "to",
+          "type": "value",
+          "default": 1
+        },
+        {
+          "name": "value",
+          "type": "value"
+        },
+        {
+          "name": "curve",
+          "type": "enum:ease"
+        },
+        {
+          "name": "child",
+          "type": "item"
+        }
+      ],
+      "sample": {
+        "kind": "musicxx.RotationTransition",
+        "from": 0,
+        "to": 1,
+        "value": {
+          "kind": "const",
+          "value": 0.5
+        },
+        "child": {
+          "kind": "Text",
+          "text": "转起来的内容"
+        }
+      }
+    }
+  ]
+}

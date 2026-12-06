@@ -700,6 +700,11 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 完整组件表、字段与适配规则见库的生成文档
 `src/third_party/cxx_pluginxx_ui/docs/ui-schema.md`（每个组件都在那里，这里只列常用的）。
 
+下表的 `musicxx.*` 是**本客户端专属块**：声明在包内 `schema/musicxx-ui-blocks.def.json`，
+生成物是 `docs/musicxx-ui-blocks.md`（块、字段、降级方式），描述层库本身不认识它们。
+别的客户端（例如终端）收到 `musicxx.*` 时**整块忽略**（不是降级成文本），所以要在多个客户端
+都能看到的内容请用中立块，或者用 `UISlot` 的 `fallback` 给一份替代。
+
 | 常用 `kind` | 字段 | 说明 |
 |---|---|---|
 | `Text` | `text`、`type`（`body`/`caption`/`title`）、`color`、`bold`、`dim`、`mono`、`wrap`、`maxLines`、`align`、`action` | 一段文字；层级用 `type`，语义色用 `color`（`normal`/`hint`/`accent`/`error`…）；`bold` 显式加粗（`type: title` 也是加粗） |

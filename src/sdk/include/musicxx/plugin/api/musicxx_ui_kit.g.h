@@ -1,8 +1,8 @@
 // 本文件由 tools/gen_ui.dart 生成，请勿手工修改。
-// 定义来源：schema/ui.def.json / schema/kit.def.json；扩展 kit 定义：schema/musicxx-ui-kit.def.json
+// 定义来源：schema/ui.def.json / schema/kit.def.json；扩展 kit 定义：schema/musicxx-ui-kit.def.json + schema/musicxx-ui-blocks.def.json
 #pragma once
 
-// kit：共享便捷组件。只加载、不含逻辑，也不引用客户端专属块。
+// kit：共享便捷组件。只加载、不含逻辑；客户端专属块的模板在展开时会解析成块。
 // 参数用 utilxx_base::Json 传（对象），键即组件参数名：
 //   musicxx::ui::kit::listRow({{"title", "切歌次数"}, {"trailing", "3"}})
 // 传 env（客户端能力摘要）时按目标选择更合适的变体；不传 env 时产出中立描述，
@@ -17,6 +17,9 @@
 #include <map>
 #include <string>
 #include <string_view>
+
+// 客户端专属块的定义与安装（本文件里的模板要用到它们）
+#include "musicxx_ui_blocks.g.h"
 
 namespace musicxx {
 namespace ui {
