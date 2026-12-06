@@ -15,7 +15,7 @@
 | `gap` | `size`=gap | 竖直留白（缺省用客户端默认行距） |
 | `divider` | — | 分隔线（覆盖基础 kit：自带上下留白） |
 | `button` | `label` `variant`=normal `highlight`=false `icon` `glyph` `color` `size` `disabled`=false `action` | 按钮（覆盖基础 kit：自带上下留白） |
-| `themeScope` | `child`* `data`* | 子树样式作用域：包住一块内容，data 由客户端定义（musicxx 用 text / surface / button / mask / shimmer 五组颜色）；客户端不支持时只给内容，样式不生效 |
+| `themeScope` | `child`* `data`* | 子树样式作用域：包住一块内容，data 由客户端定义（例如本客户端自己的配色规格：文本 / 背景 / 按钮 / 蒙版 / 占位五组颜色）；客户端不支持时只给内容，样式不生效 |
 | `actionsRow` | `buttons`* | 一排等宽按钮（按钮列表里的每一项占一等份） |
 | `card` | `title` `variant`=card `padding`={horizontal: 50, vertical: 50} `margin`={vertical: 50} `child` | 内容块（卡片，覆盖基础 kit：留白在这里声明，框架不再给隐含边距） |
 | `listRow` | `title`* `subtitle` `trailing` `action` | 卡片里的一行（不带底色：卡片里直接按列表排列；右侧状态用说明字号） |

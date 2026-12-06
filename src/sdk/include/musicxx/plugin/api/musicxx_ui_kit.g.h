@@ -202,7 +202,7 @@ inline pluginxx::ui::Item button(
     return pluginxx::ui::detail::expandKit("button", params, env, &kitTemplate);
 }
 
-/// 子树样式作用域：包住一块内容，data 由客户端定义（musicxx 用 text / surface / button / mask / shimmer 五组颜色）；客户端不支持时只给内容，样式不生效
+/// 子树样式作用域：包住一块内容，data 由客户端定义（例如本客户端自己的配色规格：文本 / 背景 / 按钮 / 蒙版 / 占位五组颜色）；客户端不支持时只给内容，样式不生效
 /// 参数：child(item, 必填)、data(json, 必填)
 inline pluginxx::ui::Item themeScope(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
