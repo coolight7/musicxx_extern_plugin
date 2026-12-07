@@ -759,6 +759,13 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
   是**无界**的（父块让子块自己决定大小），那里的 percent 没有参照，按内容尺寸画。
 - 边距只写一个字段（`padding` / `margin`），值是数字（四边）、`{"horizontal":20,"vertical":8}` 或单边对象。
 
+**字段写了不代表每个客户端都画得出来**：描述层是多个客户端共用的，字段齐不等于每个端都能表达。
+本客户端（图形界面）声明的块里没有“写了不生效”的字段，只有两处与写法、父块有关：
+`percent` 在无界父块里退化成内容尺寸（见上），`KV.sep` 写成缺省的 ` : ` 时按留白画。
+别的客户端有它们自己的近似（例如终端没有像素级高度，`Button.size`、`Column.main`、`Align.vertical`
+不生效，名单在各自的客户端文档里）。所以写内容时**不要用“某项不生效的字段”去表达必要信息**：
+要保证两边都看得到，就用 `Text` / `KV` / `Table` 这类每个客户端都必须实现的块。
+
 ### 2.3.1 值表达式（尺寸 / 进度等字段也能"算"）
 
 尺寸类字段（`SizedBox.width`/`height`、`Gap.size`、`Row`/`Column.gap`、`KV.keyWidth`、
