@@ -7,6 +7,16 @@
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
 ### 界面
+- 描述层不再有中立块 `Diff` / `Diagram`：差异对比与状态图是客户端自己的界面形态，现在由需要它们的客户端
+  在自己的客户端定义里声明（终端客户端是 `agentxx.Diff` / `agentxx.Diagram`）。本客户端不实现它们，
+  插件写了会被当成“别的客户端的块”整块忽略（不看 `fallback`，也不展开子块）。要两边都能看到的内容，
+  用 `Text`（`mono: true`）给一份文本。
+- 加载动画：新增 `Spinner` 块（`active` / `intervalMs` / `color`）与 `Collapse.loading`。
+  **前导标记与加载动画的形态由客户端决定**，本客户端用 svg 图标旋转（不是字符动画），换版本时
+  样子可能变；插件只依赖“在加载”这个语义。
+- 字段补齐：`Progress.thresholds` / `Progress.width`（阈值配色、固定宽度）、`KV.sep`
+  （缺省的 ` : ` 在图形界面里按留白画，写别的分隔符才画字符）、`Control.step`（数值按步长对齐）、
+  `SizedBox.aspect` / `Image.aspect`（按宽高比定尺寸）。
 - 描述层新增 `GestureDetector` / `GestureListener` / `MouseRegion`（界面组件版本抬到 6）：插件界面可以接
   `GestureDetector` 的全部回调——单击 / 双击 / 左键长按 / 右键 / 中键 / 单向拖动 / 平移 / 缩放 / 压感，
   以及按下 / 开始 / 移动 / 结束 / 取消这些过程；另有原始指针过程（按下 / 移动 / 抬起 / 取消 / 滚轮 /

@@ -716,6 +716,8 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 | `Expanded` / `Spacer` | `flex`、`child` | 按比例分剩余空间 / 纯占位 |
 | `SizedBox` | `width`、`height`、`aspect`、`child` | 固定尺寸或占位 |
 | `Padding` | `padding`、`child` | 内边距 |
+| `Collapse` | `id`（必填）、`title`（必填）、`expanded`（默认 `true`）、`loading`、`child` | 折叠分组：展开状态由客户端按 `id` 维护（插件不再收到展开/折叠动作）；`loading: true` 时前导位置画**客户端自己的加载动画**（本客户端是旋转的 svg 图标），仍可点击展开/折叠。**标记与动画的形态由客户端决定、可能随版本改变**，不要依赖它长什么样 |
+| `Spinner` | `active`（默认 `true`）、`intervalMs`、`color` | 一帧加载动画（单独使用，不要嵌套在 `Collapse` 里）：`active: false` 时不画也不占位；`intervalMs` 是插件要求的转速（0 = 客户端默认）。形态同样由客户端决定 |
 | `ThemeScope` | `data`、`child` | 子树样式作用域（**只管颜色**）：见 §2.3.4 |
 | `GestureDetector` | `behavior`、单击 / 双击 / 长按 / 右键与它们的 `down` / `up` / `cancel` 过程回调（各是一个 `action`）、`child` | 手势容器：点一下、双击、长按、右键各自派发一个动作；不认识的客户端展开子块。见 §2.5.2 |
 | `GestureListener` | `behavior`、`onPointerDown` / `onPointerMove` / `onPointerUp` / `onPointerCancel` / `onPointerHover` / `onPointerSignal` / `onPointerPanZoomStart` / `onPointerPanZoomUpdate` / `onPointerPanZoomEnd`（各是一个 `action`）、`child` | 原始指针事件容器（对应 Flutter 的 `Listener`）：动作参数里带 `pointer`（位置 / 设备类型 / 位移），见 §2.5.2 |
