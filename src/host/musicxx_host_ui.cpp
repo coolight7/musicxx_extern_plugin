@@ -451,7 +451,8 @@ int32_t MusicxxHostManager::registerUiContent(
           ? std::string{spec.deps_json.data,
                         static_cast<size_t>(spec.deps_json.size)}
           : std::string{"[]"};
-  std::vector<std::string> deps;
+  // 依赖校验：形状不对 / 前缀不合法在注册时就拒绝（值本体不在这里保存，
+  // `depsJson` 是唯一来源，需要列表时用 `UiContent::inputs()`）
   {
     bool ok = false;
     Json parsed = parseJsonSafe(depsJson, &ok);
@@ -472,7 +473,6 @@ int32_t MusicxxHostManager::registerUiContent(
                   fullId, inst->name, dep, err);
           return PLUGINXX_RESULT_ERR_ARG;
         }
-        deps.push_back(dep);
       }
     }
   }
@@ -514,7 +514,6 @@ int32_t MusicxxHostManager::registerUiContent(
     }
   }
   content.depsJson = depsJson;
-  content.deps = std::move(deps);
   content.order = spec.order;
   content.minIntervalMs = spec.min_interval_ms;
   content.fromJs = fromJs;
