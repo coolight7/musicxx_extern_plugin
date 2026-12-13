@@ -253,11 +253,11 @@ class MusicxxPluginUIContent {
     required this.plugin,
     required this.slot,
     this.title = '',
-    this.depict = '',
+    this.subtitle = '',
     this.routes = const <String>[],
     this.order = 0,
     this.minIntervalMs = 0,
-    this.deps = const <String>[],
+    this.inputs = const <String>[],
     this.rev = 0,
   });
 
@@ -279,7 +279,10 @@ class MusicxxPluginUIContent {
   final String title;
 
   /// 一句话说明（可选样式槽位的副标题；可为空）
-  final String depict;
+  final String subtitle;
+
+  /// 旧名，等同 [subtitle]（注册期两个名字都写，读的时候留一份旧名）
+  String get depict => subtitle;
 
   /// 适用的页面路由（只有 `pageBackground` 槽位用；空 = 所有普通页面）
   final List<String> routes;
@@ -290,22 +293,31 @@ class MusicxxPluginUIContent {
   /// 插件要求的额外时间间隔（毫秒；0 = 不按时间节流）
   final int minIntervalMs;
 
-  /// 依赖的变量 id（插件按这些变量决定结构）
-  final List<String> deps;
+  /// 生成时要读的变量 id（插件按这些变量决定结构）
+  final List<String> inputs;
+
+  /// 旧名，等同 [inputs]
+  List<String> get deps => inputs;
+
+  /// 短 id，等同 [shortId]
+  String get short => shortId;
 
   /// 最近一次生成结果的版本（成功生成一次 +1）
   final int rev;
 
   factory MusicxxPluginUIContent.fromJson(Map<String, Object?> json) {
-    final Object? deps = json['deps'];
+    // 新名优先、旧名兼容：主程序这一轮两个名字都写，插件侧可能只给旧名
+    final Object? inputs = json['inputs'] ?? json['deps'];
+    final Object? shortId = json['short'] ?? json['shortId'];
+    final Object? subtitle = json['subtitle'] ?? json['depict'];
     final Object? routes = json['routes'];
     return MusicxxPluginUIContent(
       id: json['id'] as String? ?? '',
-      shortId: json['shortId'] as String? ?? '',
+      shortId: shortId as String? ?? '',
       plugin: json['plugin'] as String? ?? '',
       slot: json['slot'] as String? ?? '',
       title: json['title'] as String? ?? '',
-      depict: json['depict'] as String? ?? '',
+      subtitle: subtitle as String? ?? '',
       routes: routes is List
           ? <String>[
               for (final item in routes)
@@ -314,9 +326,9 @@ class MusicxxPluginUIContent {
           : const <String>[],
       order: (json['order'] as num?)?.toInt() ?? 0,
       minIntervalMs: (json['minIntervalMs'] as num?)?.toInt() ?? 0,
-      deps: deps is List
+      inputs: inputs is List
           ? <String>[
-              for (final item in deps)
+              for (final item in inputs)
                 if (item is String) item,
             ]
           : const <String>[],

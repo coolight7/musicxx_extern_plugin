@@ -267,14 +267,17 @@ void main() {
         MusicxxPluginUIContent.parseList(<Object?>[
           <String, Object?>{
             'id': 'plugin.demo.row1',
+            'short': 'row1',
             'shortId': 'row1',
             'plugin': 'demo',
             'slot': 'musicxx.ui.playing.songlist.top',
             'title': '示例行',
+            'subtitle': '插在播放列表顶部',
             'depict': '插在播放列表顶部',
             'routes': <Object?>['/songs', '/songs'],
             'order': 10,
             'minIntervalMs': 200,
+            'inputs': <Object?>['musicxx.song.name', 'plugin.other.now'],
             'deps': <Object?>['musicxx.song.name', 'plugin.other.now'],
             'rev': 3,
           },
@@ -292,18 +295,22 @@ void main() {
     expect(contents.length, 2);
     final MusicxxPluginUIContent row1 = contents.first;
     expect(row1.shortId, 'row1');
+    expect(row1.short, 'row1');
     expect(row1.title, '示例行');
-    expect(row1.depict, '插在播放列表顶部');
+    expect(row1.subtitle, '插在播放列表顶部');
     expect(row1.routes, <String>['/songs', '/songs']);
     expect(row1.order, 10);
     expect(row1.minIntervalMs, 200);
-    expect(row1.deps.length, 2);
+    expect(row1.inputs.length, 2);
     expect(row1.rev, 3);
-    // 没写 deps / minIntervalMs / title / depict / routes 的内容按空 / 0
-    expect(contents.last.deps, isEmpty);
+    // 旧名仍然能读：read 一份旧快照时不用改调用方
+    expect(row1.deps, row1.inputs);
+    expect(row1.depict, row1.subtitle);
+    // 没写 inputs / minIntervalMs / title / subtitle / routes 的内容按空 / 0
+    expect(contents.last.inputs, isEmpty);
     expect(contents.last.minIntervalMs, 0);
     expect(contents.last.title, isEmpty);
-    expect(contents.last.depict, isEmpty);
+    expect(contents.last.subtitle, isEmpty);
     expect(contents.last.routes, isEmpty);
 
     final List<MusicxxPluginUIContent> sameSlot = MusicxxPluginUIItems

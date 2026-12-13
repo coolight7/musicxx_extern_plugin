@@ -253,12 +253,14 @@ var featurePointImpls = new Map();
                  : (typeof spec.id === "string" ? spec.id : "");
     name = shortName(name);
     assertName(name, what + ": name");
-    var type = normalizeSlotName(spec.type, what + ": type");
+    var type = normalizeSlotName(spec.slot !== undefined ? spec.slot : spec.type,
+                              what + ": slot");
     var data = spec.data;
     if (data === undefined || data === null) {
       data = {};
       Object.keys(spec).forEach(function (key) {
-        if (key === "name" || key === "id" || key === "type" || key === "order" || key === "data") { return; }
+        if (key === "name" || key === "id" || key === "type" || key === "slot"
+            || key === "order" || key === "data") { return; }
         data[key] = spec[key];
       });
     }
@@ -270,7 +272,10 @@ var featurePointImpls = new Map();
       data: data
     };
   }
-  /// 内容描述: {id, slot, deps?, routes?, order?, minIntervalMs?} → 规范化后的对象
+  /// 内容描述: {id, slot, inputs?, routes?, order?, minIntervalMs?} → 规范化后的对象
+  ///
+  /// `inputs` 是生成时要读的变量 id（旧名 `deps` 仍能读）；`subtitle` 是一句话说明
+  /// （旧名 `depict` 仍能读）。写回主程序时两个名字都写（跨语言边界双写）。
   function normalizeContent(spec, what) {
     if (!spec || typeof spec !== "object") { throw new Error(what + ": an object argument is required"); }
     var id = shortName((typeof spec.id === "string") ? spec.id
@@ -278,11 +283,12 @@ var featurePointImpls = new Map();
     assertName(id, what + ": id");
     var slot = normalizeSlotName(spec.slot, what + ": slot");
     var deps = [];
-    if (spec.deps !== undefined && spec.deps !== null) {
-      if (Object.prototype.toString.call(spec.deps) !== "[object Array]") {
-        throw new Error(what + ": deps must be an array of variable ids");
+    var rawInputs = (spec.inputs !== undefined && spec.inputs !== null) ? spec.inputs : spec.deps;
+    if (rawInputs !== undefined && rawInputs !== null) {
+      if (Object.prototype.toString.call(rawInputs) !== "[object Array]") {
+        throw new Error(what + ": inputs must be an array of variable ids");
       }
-      deps = spec.deps.map(function (item) { return String(item); });
+      deps = rawInputs.map(function (item) { return String(item); });
     }
     // 适用页面（只有 pageBackground 槽位用它）；注册时就要给，内容这时还没生成
     var routes = [];
@@ -299,10 +305,11 @@ var featurePointImpls = new Map();
     return {
       id: id,
       slot: slot,
-      deps: deps,
+      inputs: deps,
       routes: routes,
       title: (typeof spec.title === "string") ? spec.title : "",
-      depict: (typeof spec.depict === "string") ? spec.depict : "",
+      subtitle: (typeof spec.subtitle === "string") ? spec.subtitle
+                : ((typeof spec.depict === "string") ? spec.depict : ""),
       order: Number.isFinite(spec.order) ? Math.trunc(spec.order) : 0,
       minIntervalMs: Number.isFinite(spec.minIntervalMs) ? Math.trunc(spec.minIntervalMs) : 0
     };
@@ -1096,7 +1103,8 @@ var featurePointImpls = new Map();
       var list = [];
       uiTable.forEach(function (value, name) {
         list.push({ id: "plugin." + musicxx.pluginId + "." + name, name: name,
-                    type: value.type, order: value.order, data: value.data });
+                    slot: value.type, type: value.type,
+                    order: value.order, data: value.data });
       });
       return list;
     }
@@ -1116,13 +1124,14 @@ var featurePointImpls = new Map();
         throw new Error("ui.content.register: the generate function is required");
       }
       contentTable.set(content.id, {
-        slot: content.slot, deps: content.deps, order: content.order,
-        title: content.title, depict: content.depict, routes: content.routes,
+        slot: content.slot, inputs: content.inputs, order: content.order,
+        title: content.title, subtitle: content.subtitle, routes: content.routes,
         minIntervalMs: content.minIntervalMs, fn: generate
       });
       ext.uiContentOp("register", content.id, safeJson({
-        slot: content.slot, deps: content.deps, routes: content.routes,
-        title: content.title, depict: content.depict,
+        slot: content.slot, inputs: content.inputs, deps: content.deps,
+        routes: content.routes,
+        title: content.title, subtitle: content.subtitle, depict: content.depict,
         order: content.order, minIntervalMs: content.minIntervalMs
       }));
       return musicxx;
@@ -1144,9 +1153,11 @@ var featurePointImpls = new Map();
       var list = [];
       contentTable.forEach(function (value, id) {
         list.push({ id: "plugin." + musicxx.pluginId + "." + id, shortId: id,
-                    slot: value.slot, deps: value.deps, routes: value.routes,
+                    short: id,
+                    slot: value.slot, inputs: value.inputs, deps: value.inputs,
+                    routes: value.routes,
                     order: value.order,
-                    title: value.title, depict: value.depict,
+                    title: value.title, subtitle: value.subtitle, depict: value.subtitle,
                     minIntervalMs: value.minIntervalMs });
       });
       return list;
@@ -1673,7 +1684,7 @@ var featurePointImpls = new Map();
     declaredBroadcasts.forEach(function (decl) { broadcasts.push(decl); });
     var contents = [];
     contentTable.forEach(function (value, id) {
-      contents.push({ id: id, slot: value.slot, deps: value.deps,
+      contents.push({ id: id, slot: value.slot, inputs: value.inputs,
                       order: value.order, minIntervalMs: value.minIntervalMs });
     });
     var slots = [];
@@ -1702,7 +1713,8 @@ var featurePointImpls = new Map();
     }
     var result;
     try {
-      result = entry.fn(ctx, { id: id, slot: entry.slot, deps: entry.deps });
+      result = entry.fn(ctx, { id: id, slot: entry.slot, inputs: entry.inputs,
+                              deps: entry.inputs });
     } catch (e) {
       logError("content " + id + " failed to generate: " + (e && e.message ? e.message : String(e)));
       return JSON.stringify({ error: "the generate function failed: " + (e && e.message ? e.message : String(e)) });
@@ -3407,22 +3419,27 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
       if (!slot.is_string() || slot.get<std::string>().empty()) {
         return PLUGINXX_RESULT_ERR_ARG;
       }
+      // 新名优先，旧名仍能读（`inputs` / `deps`，`subtitle` / `depict`）
       std::string depsJson = "[]";
-      if (parsed.contains("deps")) {
-        if (!parsed["deps"].is_array()) {
+      const bool  hasInputs = parsed.contains("inputs");
+      if (hasInputs || parsed.contains("deps")) {
+        const Json &list = hasInputs ? parsed["inputs"] : parsed["deps"];
+        if (!list.is_array()) {
           return PLUGINXX_RESULT_ERR_ARG;
         }
-        depsJson = parsed["deps"].dump();
+        depsJson = list.dump();
       }
       const std::string slotName = slot.get<std::string>();
       const std::string title =
           parsed.contains("title") && parsed["title"].is_string()
               ? parsed["title"].get<std::string>()
               : std::string{};
-      const std::string depict =
-          parsed.contains("depict") && parsed["depict"].is_string()
-              ? parsed["depict"].get<std::string>()
-              : std::string{};
+      std::string depict;
+      if (parsed.contains("subtitle") && parsed["subtitle"].is_string()) {
+        depict = parsed["subtitle"].get<std::string>();
+      } else if (parsed.contains("depict") && parsed["depict"].is_string()) {
+        depict = parsed["depict"].get<std::string>();
+      }
       std::string routesJson = "[]";
       if (parsed.contains("routes")) {
         if (!parsed["routes"].is_array()) {
