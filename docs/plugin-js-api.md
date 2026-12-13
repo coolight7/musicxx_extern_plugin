@@ -245,7 +245,7 @@ musicxx.capability.implement("musicxx.player.speed", { phase: "before" }, (ctx) 
 musicxx.capability.define({
     id: "plugin." + musicxx.pluginId + ".beat",
     title: "节拍检测",
-    depict: "按 BPM 与拍号算出若干拍的时刻",
+    subtitle: "按 BPM 与拍号算出若干拍的时刻",
     args: "bpm（每分钟拍数，缺省 120）、beats（要几拍，缺省 4）",
     result: "{bpm, beats: [ms, ...], confident}",
 });
@@ -780,7 +780,7 @@ musicxx.ui.content.register({
     id: "icon",
     slot: "musicxx.ui.playing.icon",
     title: "不显示歌曲图",
-    depict: "保留占位、不画内容",
+    subtitle: "保留占位、不画内容",
 }, function () {
     return { json: { blocks: [] }, data: { keepSpace: true } };
 });
@@ -790,7 +790,7 @@ musicxx.ui.content.register({
     id: "iconHeat",
     slot: "musicxx.ui.playing.icon.image",
     title: "歌曲图热浪",
-    depict: "图片被热气流轻微扭曲",
+    subtitle: "图片被热气流轻微扭曲",
     order: 50,
 }, function () {
     return {
@@ -810,7 +810,7 @@ musicxx.ui.content.register({
     id: "bg",
     slot: "musicxx.ui.playing.background",
     title: "流光背景",
-    depict: "跟随封面配色的动态背景",
+    subtitle: "跟随封面配色的动态背景",
     order: 20,
 }, function () {
     return {
@@ -856,7 +856,7 @@ musicxx.ui.content.register({
     id: "viz",
     slot: "musicxx.ui.playing.visualizer",
     title: "我的频谱",
-    depict: "跟随低频起伏",
+    subtitle: "跟随低频起伏",
 }, function () {
     return {
         kind: "musicxx.Shader",
@@ -888,7 +888,7 @@ musicxx.ui.content.register({
     id: "pageBg",
     slot: "musicxx.ui.page.background",
     title: "纸张纹理",
-    depict: "浅色、静态",
+    subtitle: "浅色、静态",
     routes: ["/songs", "/setting/theme"],
 }, function () {
     return {
@@ -958,7 +958,7 @@ musicxx.ui.content.register({
 // 有哪些可选样式（含主程序内置项：id 形如 musicxx.auto）
 const r = await musicxx.ui.slot.list({ slot: "player.background" });
 // r = { ok:true, slots:[{ slot, title, selectedId, items:[
-//        { id, title, depict?, source:"builtin"|"plugin", plugin?, available, reason?, selected } ] }] }
+//        { id, title, subtitle?, source:"builtin"|"plugin", plugin?, available, reason?, selected } ] }] }
 
 await musicxx.ui.slot.set("plugin.my_plugin.bg");                  // 省略 slot 用默认槽位
 await musicxx.ui.slot.set("musicxx.auto", { slot: "player.background" });   // 也可以切回内置
