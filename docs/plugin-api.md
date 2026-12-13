@@ -65,7 +65,7 @@ C 侧是 `musicxx_extern_plugin_capability_*` 与 SDK 的 `implement(...)`，插
 | 调别的插件的能力 | `await musicxx.capability.call(id, args)` | `co_await capabilityCall(id, argsJson)` | §6 |
 | 声明 / 实现 / 调用功能埋点 | `musicxx.capability.define/provide/call` | `co_await featurePointDefine/Provide/Call` | §7 |
 | 声明界面项 | `musicxx.ui.item.register({name, type, data})` | `co_await uiItemRegister("card", MUSICXX_PLUGIN_UI_SLOT_HOME_ENTRY, json)` | §9 |
-| 挂一份界面内容 | `musicxx.ui.content.register({id, slot, deps, title}, generate)` | `co_await uiContentRegister("card", slot, &generate, title, depict)` | §9 |
+| 挂一份界面内容 | `musicxx.ui.content.register({id, slot, inputs, title}, generate)` | `co_await uiContentRegister("card", slot, &generate, title, subtitle)` | §9 |
 | 写日志 | `musicxx.host.log(2, "文字")` / `console.log(...)` | `log.info("文字")`（同步的，不进接口表） | §10 |
 | 读框架信息 | `musicxx.host.info()` | `co_await hostInfoJson()` | §2.5 |
 | 读自己的配置路径 | `musicxx.host.configPath()` | `co_await configPath()` | §3.2.5 |
@@ -811,7 +811,7 @@ capabilityCall("musicxx.ui.overlay.close", R"({})", &callback, 0);
 #### 3.2.4.2 浮层内容（`musicxx.ui.overlay`）
 
 浮层的内容是插件**注册在槽位 `musicxx.ui.overlay` 上的一份内容**（与其它位置同一套写法）：
-声明这份内容时给 `title` / `depict`，生成函数按变量给出块树，主程序在打开浮层时只读缓存。
+声明这份内容时给 `title` / `subtitle`，生成函数按变量给出块树，主程序在打开浮层时只读缓存。
 打开参数 `{id, args?}` 里的 `id` 就是内容 id，`args` 进 `scope:musicxx.overlay.args`。
 
 ```js
@@ -820,7 +820,7 @@ musicxx.ui.content.register({
   id: "picker",
   slot: "overlay",
   title: "挑歌",
-  deps: ["scope:musicxx.overlay.args"],
+  inputs: ["scope:musicxx.overlay.args"],
 }, function (ctx) {
   return { json: { blocks: [ /* … */ ] } };
 });
@@ -2585,11 +2585,11 @@ co_await uiSlotUpdate(MUSICXX_PLUGIN_UI_SLOT_PAGE);
 ```
 
 - **可选样式与页面背景的候选来自内容注册**：`musicxx.ui.playing.background` / `.icon` / `.icon.image` /
-  `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `depict` / `order` / `routes` 在**注册时**给
+  `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `subtitle` / `order` / `routes` 在**注册时**给
   （用户选中之前就要在设置里看到名字）；`routes` 只有页面背景用，空 = 所有普通页面。
 - **生成函数同步执行、必须快**：只做"把 ctx 变成 JSON"这一件事。要等网络 / 文件就先给一份"加载中"，
   拿到结果再 `content.push` / `uiContentPush`。
-- **变量变化只重新绑定值**，结构变了才重新调用生成函数；`deps` 里列过的变量才会进 ctx。
+- **变量变化只重新绑定值**，结构变了才重新调用生成函数；`inputs` 里列过的值才会进 ctx。
 - **动作写法**：`call`（字符串短写也算）、`route`、`none`。
   改完状态用 `slot.update` / `content.push` 刷新，**动作不返回视图**。
 - 入口 / 按钮指向的页面内容必须真的注册（页面是内容，不再走同名能力）。

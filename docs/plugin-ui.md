@@ -11,7 +11,7 @@
 - **一个槽位可以有很多份内容**（用内容 id 区分）：插入位置按 `order` 从上到下排；
   替换位置与可选样式槽位只认一份（`order` 小的优先，取不到内容就回到内置界面）。
 - **内容在需要时才生成**：注册时只给"名字 + 依赖变量 + 生成函数"；主程序先用上一次的结果，
-  同时按 `deps` 把变量当前值交给插件重出一份（串行，只保留最新一次）。
+  同时按 `inputs` 把变量当前值交给插件重出一份（串行，只保留最新一次）。
 - 不想显示某份内容就**注销**它：内容没有 `enabled` 字段。
 - 往插入 / 替换 / 样式槽位注册**声明项**会被插件框架拒绝：那些位置只收内容。
 
@@ -69,9 +69,9 @@ musicxx.ui.content.register({
     id: "songlistHeader",                        // 内容 id（地址 / 更新都用它）
     slot: "musicxx.ui.playing.songlist.header",  // 槽位（简称 playing.songlist.header 也行）
     title: "播放列表页顶部",                      // 给人看的名字（可选样式槽位必须给）
-    depict: "一行当前歌曲 + 打开更多菜单",          // 一句话说明（可选）
+    subtitle: "一行当前歌曲 + 打开更多菜单",       // 一句话说明（可选）
     order: 10,                                   // 同一槽位里的排序
-    deps: ["musicxx.song.name"],                 // 用到的变量（变化时重生成）
+    inputs: ["musicxx.song.name"],                // 要读的变量（变化时重生成）
     // routes: ["/songs"],                        // 只对普通页面背景有意义（注册时给）
     minIntervalMs: 0,                             // 重生成的最短间隔（0 = 不限）
 }, function (ctx) {
@@ -93,7 +93,7 @@ uiContentRegister("songlistHeader", MUSICXX_PLUGIN_UI_SLOT_PLAYING_SONGLIST_HEAD
 
 - `id` 用**短名**，框架补成 `plugin.<插件id>.<id>`；写全名时必须属于本插件命名空间（冒充别人返回 `-6`）；
 - `slot` 必须是已知槽位或**自己声明的槽位**（`musicxx.ui.slot.define`，见 §1.10），未知槽位返回 `-4`；
-- `deps` 是变量 id 数组（`scope:` 开头的也要写进去），写错返回 `-1`；
+- `inputs` 是要读的值 id 数组（`scope:` 开头的也要写进去），写错返回 `-1`；旧名 `deps` 仍能读；
 - 同一个 `id` 再注册 = **覆盖**这一份（保留排序位置）；
 - 内容数量与单份内容大小都不设上限；
 - 变化会推 `musicxx.ui.contents` 事件（载荷带该插件的全部内容）。
@@ -114,7 +114,8 @@ musicxx.ui.slot.update("musicxx.ui.playing.songlist.header");            // 不�
 musicxx.ui.content.push("wholeBar", { json: { blocks: [] } });           // 直接推一份
 ```
 
-- `deps` 里的变量变了 → 主程序先重新绑定（界面立刻看到新值），再让生成函数重出一份；
+- `inputs` 里的值变了 → 主程序先重新绑定（界面立刻看到新值），再让生成函数重出一份；
+- `title` / `subtitle` 是给人看的名字与说明；快照与事件里新旧名都写，新代码只写 `subtitle`；
 - `slot.update` 用的是**主程序最近一次给的变量**：插件传不了 context，但也不会拿到空变量；
   依赖变量的内容（搜索词、页面参数）就是靠它刷新的；
 - 动作改完状态自己说一声（`slot.update`），**动作不返回视图**；
@@ -250,12 +251,12 @@ musicxx.ui.content.register({
     ] };
 });
 
-// 要跟着状态换内容的，把变量写进 deps，生成函数里按 ctx 出不同的块
+// 要跟着状态换内容的，把变量写进 inputs，生成函数里按 ctx 出不同的块
 musicxx.ui.content.register({
     id: "playlistFilter",
     slot: "musicxx.ui.playing.songlist.header",
     title: "播放列表页顶部",
-    deps: ["musicxx.song.name"],
+    inputs: ["musicxx.song.name"],
 }, function (ctx) {
     return { blocks: [
         { kind: "Text", text: "当前播放：" + (ctx["musicxx.song.name"] || "无") },
@@ -309,12 +310,12 @@ uiContentRegister("lyricTip", MUSICXX_PLUGIN_UI_SLOT_PLAYING_LYRIC_TOP, "[]",
 
 ```js
 // 只换「播放 / 暂停」这一个按钮：图标用插件自己的 svg，动作调官方能力
-// 跟着播放状态换图标 = 声明 deps，播放状态一变主程序就让生成函数重出一份
+// 跟着播放状态换图标 = 声明 inputs，播放状态一变主程序就让生成函数重出一份
 musicxx.ui.content.register({
     id: "playBtn",
     slot: "musicxx.ui.playing.controlBar.playOrPause",
     title: "播放暂停按钮",
-    deps: ["musicxx.player.playing"],
+    inputs: ["musicxx.player.playing"],
 }, function (ctx) {
     const playing = ctx["musicxx.player.playing"] === true;
     return { blocks: [
@@ -329,7 +330,7 @@ musicxx.ui.content.register({
     id: "miniBar",
     slot: "musicxx.ui.playing.controlBar",
     title: "整条控制栏",
-    deps: ["musicxx.player.playing", "musicxx.song.favorite", "musicxx.song.hasSong"],
+    inputs: ["musicxx.player.playing", "musicxx.song.favorite", "musicxx.song.hasSong"],
 }, miniBarView);
 ```
 
@@ -355,7 +356,7 @@ uiContentRegister("favBtn", MUSICXX_PLUGIN_UI_SLOT_PLAYING_CONTROL_BAR_FAVORITE,
   整栏替换时建议用 `Row` + `mainAxisAlignment: "spaceBetween"`（kit 里的 `kit.row` 一样），
   与内置栏看起来一致。单个按钮的高低由它自己的 `size` 定（不写就是默认大小）—— 要做到"中间那个
   播放 / 暂停更大"，给它 `size: 256`（默认 `128u` 的两倍），整排高度跟着最高的按钮走。
-- **状态用变量读，不要另设参数**：控制栏位置能用这些变量（写进 `deps` 才会重生成）：
+- **状态用变量读，不要另设参数**：控制栏位置能用这些变量（写进 `inputs` 才会重生成）：
 
   | 变量 | 含义 |
   |---|---|
@@ -394,7 +395,7 @@ uiContentRegister("favBtn", MUSICXX_PLUGIN_UI_SLOT_PLAYING_CONTROL_BAR_FAVORITE,
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `title` | 是 | 音效名，音效页面与「已启用」提示用；为空时退回 UI 项的短名 |
-| `subtitle` | 否 | 说明（页面第二行）；也接受 `depict`（与渲染槽位一致，同时给时 `depict` 优先） |
+| `subtitle` | 否 | 说明（页面第二行）；旧名 `depict` 仍能读（同时给时 `subtitle` 优先） |
 | `filter` | 是 | 完整的一段 mpv `af` 串，原样写进播放器。多条滤镜写成一条 `lavfi=[a,b,c]` 图；最后一条常常是 `alimiter=...`。**不写成图的话 mpv 会给每一条滤镜单独建一个滤镜图、各起一组「CPU 核数」的线程（全程空闲）** |
 | `pitch` | 否 | 变调类音效的音调（0.25~2.0）。给了它就等于「小风车」那种音效：选中时会把用户自定义的音调复位 |
 | `cpuCost` | 否 | 1~5 的性能负担（1 最省，默认 3），只用于页面上提示用户 |
@@ -481,11 +482,11 @@ musicxx.ui.slot.undefine("toolbar");
 短名会自动补成 `plugin.<自己>.ui.<名字>`（写自己的全名也行）；只改自己的那一份，
 拿别人的全名去 `define` / `undefine` 会被拒。内容注册时 `slot` 写全名或短名都行。
 
-- `args` 进变量 `scope:musicxx.slot.args`，只在**这个嵌套槽位里**的内容可见（`deps` 要声明它），
+- `args` 进变量 `scope:musicxx.slot.args`，只在**这个嵌套槽位里**的内容可见（`inputs` 要声明它），
   这就是"父内容给子内容传参"的唯一办法；
 - 深度上限 4；自己嵌自己、形成环、超出深度都画 `fallback`；
 - 槽位被撤销 / 里面没有任何内容 / 内容还没生成 → 画 `fallback`（不写 `fallback` 就留空）；
-- 嵌进来的内容照常绑变量、照常按 `deps` 重生成；它拿不到外层内容的局部动画通道，
+- 嵌进来的内容照常绑变量、照常按 `inputs` 重生成；它拿不到外层内容的局部动画通道，
   需要逐帧就自己套 `musicxx.AnimatedBuilder`；
 - 自查：`musicxx.ui.slots()` 返回应用的槽位清单 + 自己声明的槽位 + 可绑定的变量。
 
@@ -503,9 +504,9 @@ musicxx.ui.content.register({
     id: "cloudSearch",
     slot: "musicxx.ui.search.type",
     title: "我的曲库",                  // 标签名
-    depict: "搜索插件自己的曲库",        // 一句话说明（标签栏不画，自省能看到）
+    subtitle: "搜索插件自己的曲库",        // 一句话说明（标签栏不画，自省能看到）
     order: 10,                        // 内置类型之后按它排
-    deps: ["scope:musicxx.search.keyword", "scope:musicxx.search.request"],
+    inputs: ["scope:musicxx.search.keyword", "scope:musicxx.search.request"],
 }, function (ctx) {
     const keyword = ctx["scope:musicxx.search.keyword"] || "";
     if (!keyword) {
@@ -533,7 +534,7 @@ uiContentRegister("cloudSearch", MUSICXX_PLUGIN_UI_SLOT_SEARCH_TYPE,
                   &onGenerateSearch, 10, 0, "我的曲库", "搜索插件自己的曲库");
 ```
 
-三个作用域变量只在这个槽位里可用；`deps` 里写到的才会传进生成函数：
+三个作用域变量只在这个槽位里可用；`inputs` 里写到的才会传进生成函数：
 
 | 变量 | 类型 | 什么时候变 |
 |---|---|---|
@@ -616,7 +617,7 @@ uiContentRegister("cloudSearch", MUSICXX_PLUGIN_UI_SLOT_SEARCH_TYPE,
 
 规则与注意：
 
-- **`deps` 要把两个变量都写上**：漏掉 `scope:musicxx.search.keyword` 或 `.request`，点搜索时插件收不到新关键词，
+- **`inputs` 要把两个变量都写上**：漏掉 `scope:musicxx.search.keyword` 或 `.request`，点搜索时插件收不到新关键词，
   界面会一直停在切过去时的那一份；
 - **空关键词是允许的**：插件类型没有"必须先输入"这条限制，空关键词画什么由插件自己定；
 - **标签顺序**：内置类型在前，插件类型按 `order`（同 `order` 按注册顺序）跟在后面；标签栏只有文字，没有图标；
@@ -646,7 +647,7 @@ musicxx://call/?cmd=musicxx.ui.openSearch&args={"type":"plugin.my_plugin.cloudSe
 2. 主程序在槽位 `musicxx.ui.page` 上找**你这个插件的**内容 id = `settings` 的那一份（地址最后一段就是内容 id）；
    内容 id 只用在本插件内部：不同插件可以用同一个短名（框架按 `plugin.<插件id>.<短名>` 存），
    打开页面时按全名取，不会串到别人的同名页面；
-3. 主程序要一份生成结果：生成函数拿到声明过的 `deps` 变量，返回一棵块树；
+3. 主程序要一份生成结果：生成函数拿到声明过的 `inputs` 变量，返回一棵块树；
 4. 主程序渲染；页面内容里的按钮 / 输入框都走能力，页面本身不需要插件再调任何接口。
 
 页面也是内容，所以**注册方式与插入位置完全一样**：
@@ -656,7 +657,7 @@ musicxx.ui.content.register({
     id: "settings",                      // 地址就是 ext://my_plugin/settings
     slot: "musicxx.ui.page",
     title: "我的插件设置",
-    deps: ["scope:musicxx.page.args"],   // 要读打开页面时带的参数就声明它
+    inputs: ["scope:musicxx.page.args"],   // 要读打开页面时带的参数就声明它
 }, function (ctx) {
     return { title: "我的插件设置", blocks: [ /* ... */ ] };
 });
@@ -1320,7 +1321,7 @@ musicxx.capability.register("pickQuality", async function () {
 | 旧写法 | 现在 |
 |---|---|
 | `musicxx.ui.item.register({name, type: "playing.lyric.top", data: {view: …}})` | `musicxx.ui.content.register({id, slot: "musicxx.ui.playing.lyric.top"}, generate)` |
-| `data: {view: "<能力短名>"}`（主程序调同名能力取视图） | 生成函数；要按状态变就把变量写进 `deps` |
+| `data: {view: "<能力短名>"}`（主程序调同名能力取视图） | 生成函数；要按状态变就把变量写进 `inputs` |
 | 插入位置 / 替换位置 / 样式槽位的声明项 | 一律改成内容（声明项只留给入口 / 菜单 / 音效） |
 | 页面 `ext://<插件>/<视图 id>` 由**同名能力**返回 `{view}` | 页面是 `musicxx.ui.page` 上的内容，`<视图 id>` 就是内容 id |
 | 动作返回 `{view: …}` 刷新当前页 | `musicxx.ui.slot.update(slot, [id])` |

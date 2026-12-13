@@ -769,7 +769,7 @@ const info = await musicxx.capability.call("example_native", "probe", {});
 由用户在设置里选中后生效；也可以拉取封面颜色 / 字节自己算。打包方式、`format_version` 与全部字段见
 [plugin-shader-bundle.md](plugin-shader-bundle.md)，本节只说 JS 侧怎么用。
 
-> 样式 = **槽位上的一份内容**：`title` / `depict` / `order` 在注册时给（用户选中之前就要列出来），
+> 样式 = **槽位上的一份内容**：`title` / `subtitle` / `order` 在注册时给（用户选中之前就要列出来），
 > 画面由生成函数给一棵块树（着色器是里面的 `musicxx.Shader` 块）。
 > 槽位能力（`musicxx.ui.slot.*`）与封面 / 频谱能力（`musicxx.media.*`）的**参数、返回与状态含义**
 > 在 [plugin-api.md](plugin-api.md) §3.2.7 与 §3.2.8（两种形态共用）；本节是 JS 的写法与注意点。
@@ -939,7 +939,7 @@ musicxx.ui.content.register({
     id: "brandPlayBtn",
     slot: "musicxx.ui.playing.controlBar.playOrPause",
     title: "自己的播放按钮",
-    deps: ["musicxx.player.playing", "musicxx.song.hasSong"],   // 要按状态变就声明依赖
+    inputs: ["musicxx.player.playing", "musicxx.song.hasSong"],   // 要按状态变就声明要读的值
 }, function (ctx) {
     return { blocks: [
         { kind: "Button", label: "", variant: "simple", icon: "resource/svg/play.svg",
@@ -1178,10 +1178,10 @@ musicxx.capability.register("toggleMySwitch", function () {
 
 - 生成函数**同步执行、必须快**：只做"把 ctx 变成 JSON"这一件事。要等网络 / 文件就先给一份"加载中"，
   拿到结果再 `musicxx.ui.content.push(id, {json: …})`；
-- `ctx` 里只有注册时 `deps` 列过的变量（`musicxx.*` / `scope:musicxx.*` / `plugin.<自己>.*`）；
+- `ctx` 里只有注册时 `inputs` 列过的变量（`musicxx.*` / `scope:musicxx.*` / `plugin.<自己>.*`）；
   变量变化时主程序只重新绑定值，**结构变了才重新调用生成函数**；
 - **可选样式与页面背景的候选来自内容注册**：`musicxx.ui.playing.background` / `.icon` / `.icon.image` /
-  `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `depict` / `order` / `routes` 在**注册时**给
+  `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `subtitle` / `order` / `routes` 在**注册时**给
   （用户选中之前就要在设置里看到名字）；
 - 动作写法：`call`（字符串短写也算 `call`）/ `route` / `none`，
   字段见 [plugin-ui.md](plugin-ui.md) §1.4；

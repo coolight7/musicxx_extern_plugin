@@ -301,7 +301,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '搜索页',
     position: '类型标签栏 + 结果区（用户选中哪个就画哪个）',
     inList: false,
-    doc: '一份内容 = 一个搜索类型：注册时的 title 是标签名、depict 是说明、order 决定标签顺序；插件在 deps 里写上 scope:musicxx.search.keyword / request，用户点搜索时应用把关键词与请求序号写进作用域变量再让生成函数重画。结果列表建议直接用 musicxx.SongListView 模板（只给 items，行样式与点击播放由应用画）。',
+    doc: '一份内容 = 一个搜索类型：注册时的 title 是标签名、subtitle 是说明、order 决定标签顺序；插件在 inputs 里写上 scope:musicxx.search.keyword / request，用户点搜索时应用把关键词与请求序号写进作用域变量再让生成函数重画。结果列表建议直接用 musicxx.SongListView 模板（只给 items，行样式与点击播放由应用画）。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.page',
