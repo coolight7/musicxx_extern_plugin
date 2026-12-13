@@ -1,6 +1,6 @@
 [
   { "id": "musicxx.app.foreground", "type": "bool", "depict": "应用是否在前台" },
-  { "id": "musicxx.app.lifecycle", "type": "string", "depict": "应用生命周期状态（ground / background 等）" },
+  { "id": "musicxx.app.lifecycle", "type": "string", "depict": "前台 / 后台（foreground / background，订阅即拿当前值）" },
   { "id": "musicxx.app.version", "type": "string", "depict": "应用版本号" },
   { "id": "musicxx.app.lang", "type": "string", "depict": "界面语言（zh_Hans / en_US …）" },
   { "id": "musicxx.app.platform", "type": "string", "depict": "运行平台（windows / android / ios / linux / macos）" },

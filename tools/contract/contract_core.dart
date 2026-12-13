@@ -263,6 +263,102 @@ final class CapabilityContract {
   final List<BroadcastDeclaration> broadcasts;
 }
 
+/* ==================== 界面变量 ==================== */
+
+/// 把界面变量并进广播声明表
+///
+/// 界面变量（`ui_variables.def.json` 里的全局变量）就是广播频道：频道 id = 变量 id，
+/// `cache: latest`（订阅即拿到当前值），`pushOnSubscribe` 由 `cache` 派生，不合并。
+/// 已经单独声明过的 id（例如 `musicxx.theme.mode`）保留原声明，不重复加。
+CapabilityContract withUiVariableBroadcasts(
+  CapabilityContract base,
+  String variablesPath,
+) {
+  final File file = File(variablesPath);
+  if (!file.existsSync()) {
+    throw StateError('$variablesPath: 找不到界面变量定义文件');
+  }
+  final Object? raw = jsonDecode(file.readAsStringSync());
+  if (raw is! List<Object?>) {
+    throw StateError('$variablesPath: 顶层必须是数组');
+  }
+  // 同名能力优先：`musicxx.player.speed` 这类 id 既是能力又是界面变量，
+  // 再声明成广播会把能力派发当成广播发布（派发入口会拒绝）
+  final Set<String> capabilityIds = <String>{
+    for (final CapabilityDeclaration decl in base.capabilities) decl.id,
+  };
+  final List<BroadcastDeclaration> broadcasts = List<BroadcastDeclaration>.of(
+    base.broadcasts,
+  );
+  final Set<String> ids = <String>{
+    for (final BroadcastDeclaration decl in broadcasts) decl.id,
+  };
+  final Set<String> dartNames = <String>{
+    for (final BroadcastDeclaration decl in broadcasts) decl.dart,
+  };
+  for (final Object? item in raw) {
+    if (item is! Map<String, Object?>) {
+      throw StateError('$variablesPath: 每一项必须是对象');
+    }
+    final String id = _requireString(item, 'id', '界面变量');
+    if (id.startsWith('scope:')) {
+      // 作用域变量的值由主程序按槽位填，不是广播
+      continue;
+    }
+    final String type = _optionalString(item, 'type');
+    if (type.isNotEmpty && !_broadcastTypes.contains(type)) {
+      throw StateError('界面变量 $id: `type` 取值非法 `$type`');
+    }
+    // 已经单独声明过的频道（例如 `musicxx.theme.mode`）：沿用原声明与它的说明；
+    // 与能力同名的变量不是频道（派发入口把这种 id 当能力）
+    if (capabilityIds.contains(id)) {
+      continue;
+    }
+    if (!ids.add(id)) {
+      continue;
+    }
+    String dart = _variableDartName(id);
+    while (!dartNames.add(dart)) {
+      dart = '${dart}Variable';
+    }
+    broadcasts.add(
+      BroadcastDeclaration(
+        id: id,
+        dart: dart,
+        title: '',
+        depict: _optionalString(item, 'depict'),
+        cache: 'latest',
+        publish: 'owner',
+        pushOnSubscribe: true,
+        coalesce: false,
+        scope: 'app',
+        type: type,
+        options: const <String>[],
+        doc: '界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。',
+      ),
+    );
+  }
+  return CapabilityContract(
+    capabilities: base.capabilities,
+    broadcasts: broadcasts,
+  );
+}
+
+/// `musicxx.<段>.<段>` → 广播 Dart 名（`musicxx.song.name` → `songName`）
+String _variableDartName(String id) {
+  final List<String> parts = id.split('.');
+  final List<String> out = <String>[];
+  for (int i = 1; i < parts.length; i += 1) {
+    final String part = parts[i];
+    if (part.isEmpty) {
+      continue;
+    }
+    final String head = part[0].toUpperCase() + part.substring(1);
+    out.add(i == 1 ? part[0].toLowerCase() + part.substring(1) : head);
+  }
+  return out.isEmpty ? 'variable' : out.join();
+}
+
 /* ==================== 读取与校验 ==================== */
 
 String _requireString(Map<String, Object?> json, String key, String where) {

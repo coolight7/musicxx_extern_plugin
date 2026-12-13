@@ -250,6 +250,8 @@ String _dartVariables(List<Map<String, Object?>> variables) {
   out.writeln('    required this.type,');
   out.writeln('    required this.depict,');
   out.writeln('    this.slots = const <String>[],');
+  out.writeln("    this.cache = 'latest',");
+  out.writeln('    this.coalesce = false,');
   out.writeln('  });');
   out.writeln();
   out.writeln('  /// 变量 id（`musicxx.*` 或 `scope:musicxx.*`）');
@@ -260,9 +262,21 @@ String _dartVariables(List<Map<String, Object?>> variables) {
   out.writeln('  /// 作用域变量只在这些槽位可用；空 = 任何槽位');
   out.writeln('  final List<String> slots;');
   out.writeln();
+  out.writeln('  /// 全局变量都来自一条广播频道：`latest` = 订阅即拿到当前值（作用域变量不用这个字段）');
+  out.writeln('  final String cache;');
+  out.writeln();
+  out.writeln('  /// 同值发布是否合并（全局变量是单个值，不合并）');
+  out.writeln('  final bool coalesce;');
+  out.writeln();
   out.writeln(
     '  bool get isScope => id.startsWith(kMusicxxUiVariableScopePrefix);',
   );
+  out.writeln();
+  out.writeln('  /// 全局变量：值来源是它自己那条广播频道');
+  out.writeln('  bool get isGlobal => !isScope;');
+  out.writeln();
+  out.writeln('  /// 订阅即推当前值（由 `cache` 派生：`latest` 即推，`none` 不推）');
+  out.writeln("  bool get pushOnSubscribe => cache == 'latest';");
   out.writeln();
   out.writeln('  @override');
   out.writeln("  String toString() => 'MusicxxUiVariableSpec_c(\$id)';");
@@ -286,6 +300,11 @@ String _dartVariables(List<Map<String, Object?>> variables) {
     out.writeln("    id: '$id',");
     out.writeln('    type: MusicxxUiVariableType.$type,');
     out.writeln("    depict: '${_esc(_s(item['depict']))}',");
+    if (!id.startsWith('scope:')) {
+      // 全局变量都是广播频道：投递与订阅的声明直接写进生成物
+      out.writeln("    cache: '${_s(item['cache'] ?? 'latest')}',");
+      out.writeln('    coalesce: ${item['coalesce'] == true},');
+    }
     if (slots.isEmpty) {
       out.writeln('    slots: <String>[],');
     } else {
@@ -337,6 +356,63 @@ String _dartVariables(List<Map<String, Object?>> variables) {
   out.writeln('  }');
   out.writeln('  return spec.slots.contains(slot);');
   out.writeln('}');
+  out.writeln();
+  out.writeln('/// 全局变量的广播声明（一个变量一条频道）');
+  out.writeln('///');
+  out.writeln('/// `pushOnSubscribe` 由 `cache` 派生：`latest` 订阅即推当前值，`none` 不推。');
+  out.writeln('class MusicxxUiVariableBroadcast_c {');
+  out.writeln('  const MusicxxUiVariableBroadcast_c({');
+  out.writeln('    required this.id,');
+  out.writeln('    required this.type,');
+  out.writeln('    required this.cache,');
+  out.writeln('    this.coalesce = false,');
+  out.writeln('  });');
+  out.writeln();
+  out.writeln('  /// 频道 id = 变量 id');
+  out.writeln('  final String id;');
+  out.writeln('  final MusicxxUiVariableType type;');
+  out.writeln("  /// `latest` 或 `none`");
+  out.writeln('  final String cache;');
+  out.writeln('  /// 同值发布是否合并');
+  out.writeln('  final bool coalesce;');
+  out.writeln();
+  out.writeln("  bool get cached => cache == 'latest';");
+  out.writeln();
+  out.writeln('  /// 订阅即推当前值');
+  out.writeln('  bool get pushOnSubscribe => cached;');
+  out.writeln('}');
+  out.writeln();
+  out.writeln('/// 全部全局变量的广播声明（顺序与定义文件一致）');
+  out.writeln(
+    'final List<MusicxxUiVariableBroadcast_c> kMusicxxUiVariableBroadcasts = '
+    '<MusicxxUiVariableBroadcast_c>[',
+  );
+  out.writeln('  for (final MusicxxUiVariableSpec_c spec in kMusicxxUiVariables)');
+  out.writeln('    if (spec.isGlobal)');
+  out.writeln('      MusicxxUiVariableBroadcast_c(');
+  out.writeln('        id: spec.id,');
+  out.writeln('        type: spec.type,');
+  out.writeln('        cache: spec.cache,');
+  out.writeln('        coalesce: spec.coalesce,');
+  out.writeln('      ),');
+  out.writeln('];');
+  out.writeln();
+  out.writeln('/// 变量 id 常量（全局变量与它的频道 id 同名）');
+  out.writeln('abstract final class MusicxxUiVariableId_c {');
+  final Set<String> used = <String>{};
+  for (final Map<String, Object?> item in variables) {
+    final String id = _s(item['id']);
+    if (id.startsWith('scope:')) {
+      continue;
+    }
+    String name = _variableConstName(id);
+    while (!used.add(name)) {
+      name = '${name}_';
+    }
+    out.writeln("  static const String $name = '$id';");
+  }
+  out.writeln('}');
+  out.writeln();
   return out.toString();
 }
 
@@ -498,16 +574,19 @@ String _docVariables(List<Map<String, Object?>> variables) {
   );
   out.writeln();
   out.writeln('变量可以写在界面的任何值位置：`{"var": "音乐歌曲名变量"}` 或字符串里的 `{变量 id}`。');
-  out.writeln('内容注册时在 `deps` 里声明用到的变量，主程序只订阅这些：变化时先重新绑定（立刻看到新值），');
+  out.writeln('内容注册时在 `inputs` 里声明用到的变量，主程序只订阅这些：变化时先重新绑定（立刻看到新值），');
   out.writeln('再让插件重新生成一次结构（串行，只保留最新一次）。');
   out.writeln();
   out.writeln('三种前缀：');
   out.writeln();
   out.writeln('| 前缀 | 来源 | 可用范围 |');
   out.writeln('|---|---|---|');
-  out.writeln('| `musicxx.` | 主程序状态 | 任何槽位 |');
-  out.writeln('| `scope:musicxx.` | 主程序状态 | 只在自己的槽位（以及嵌在里面的嵌套槽位） |');
+  out.writeln('| `musicxx.` | 主程序广播频道（`cache: latest`） | 任何槽位 |');
+  out.writeln('| `scope:musicxx.` | 槽位作用域（主程序填入） | 只在自己的槽位（以及嵌在里面的嵌套槽位） |');
   out.writeln('| `plugin.` | 插件广播频道 | 任何槽位（可以跨插件） |');
+  out.writeln();
+  out.writeln('全局变量都是广播频道（频道 id 就是变量 id，`cache: latest`）：主程序在状态变化时发布，');
+  out.writeln('读当前值 = 读频道缓存，订阅即拿到当前值。不需要另记一套取值方法。');
   out.writeln();
   out.writeln('## 全局变量');
   out.writeln();
@@ -556,3 +635,17 @@ String _esc(String text) => text
     .replaceAll("'", r"\'")
     .replaceAll(r'$', r'\$')
     .replaceAll('\n', ' ');
+
+/// `musicxx.<段>.<段>` 转成 Dart 常量名（`musicxx.app.foreground` → `appForeground`）
+String _variableConstName(String id) {
+  final List<String> parts = id.split('.');
+  final List<String> out = <String>[];
+  for (int i = 1; i < parts.length; i += 1) {
+    final String part = parts[i];
+    if (part.isEmpty) {
+      continue;
+    }
+    out.add(i == 1 ? part : part[0].toUpperCase() + part.substring(1));
+  }
+  return out.isEmpty ? 'id' : out.join();
+}

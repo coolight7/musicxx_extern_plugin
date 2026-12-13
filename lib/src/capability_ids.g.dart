@@ -494,6 +494,70 @@ abstract final class MusicxxBroadcastId {
   static const String stateUiSlots = 'musicxx.state.uiSlots';
   /// 当前频谱
   static const String stateSpectrum = 'musicxx.state.spectrum';
+  /// musicxx.app.version
+  static const String appVersion = 'musicxx.app.version';
+  /// musicxx.app.lang
+  static const String appLang = 'musicxx.app.lang';
+  /// musicxx.app.platform
+  static const String appPlatform = 'musicxx.app.platform';
+  /// musicxx.theme.night
+  static const String themeNight = 'musicxx.theme.night';
+  /// musicxx.player.state
+  static const String playerState = 'musicxx.player.state';
+  /// musicxx.player.playing
+  static const String playerPlaying = 'musicxx.player.playing';
+  /// musicxx.player.positionMs
+  static const String playerPositionMs = 'musicxx.player.positionMs';
+  /// musicxx.player.durationMs
+  static const String playerDurationMs = 'musicxx.player.durationMs';
+  /// musicxx.song.hasSong
+  static const String songHasSong = 'musicxx.song.hasSong';
+  /// musicxx.song.sid
+  static const String songSid = 'musicxx.song.sid';
+  /// musicxx.song.name
+  static const String songName = 'musicxx.song.name';
+  /// musicxx.song.artist
+  static const String songArtist = 'musicxx.song.artist';
+  /// musicxx.song.album
+  static const String songAlbum = 'musicxx.song.album';
+  /// musicxx.song.subtitle
+  static const String songSubtitle = 'musicxx.song.subtitle';
+  /// musicxx.song.durationMs
+  static const String songDurationMs = 'musicxx.song.durationMs';
+  /// musicxx.song.srcKey
+  static const String songSrcKey = 'musicxx.song.srcKey';
+  /// musicxx.song.favorite
+  static const String songFavorite = 'musicxx.song.favorite';
+  /// musicxx.song.hasCover
+  static const String songHasCover = 'musicxx.song.hasCover';
+  /// musicxx.playlist.length
+  static const String playlistLength = 'musicxx.playlist.length';
+  /// musicxx.playlist.index
+  static const String playlistIndex = 'musicxx.playlist.index';
+  /// musicxx.playlist.loopMode
+  static const String playlistLoopMode = 'musicxx.playlist.loopMode';
+  /// musicxx.playlist.autoPlayMode
+  static const String playlistAutoPlayMode = 'musicxx.playlist.autoPlayMode';
+  /// musicxx.lyric.hasLyric
+  static const String lyricHasLyric = 'musicxx.lyric.hasLyric';
+  /// musicxx.lyric.offsetMs
+  static const String lyricOffsetMs = 'musicxx.lyric.offsetMs';
+  /// musicxx.lyric.line
+  static const String lyricLine = 'musicxx.lyric.line';
+  /// musicxx.env.windowWidth
+  static const String envWindowWidth = 'musicxx.env.windowWidth';
+  /// musicxx.env.windowHeight
+  static const String envWindowHeight = 'musicxx.env.windowHeight';
+  /// musicxx.env.dpi
+  static const String envDpi = 'musicxx.env.dpi';
+  /// musicxx.env.isDesktop
+  static const String envIsDesktop = 'musicxx.env.isDesktop';
+  /// musicxx.env.isMobile
+  static const String envIsMobile = 'musicxx.env.isMobile';
+  /// musicxx.spectrum.available
+  static const String spectrumAvailable = 'musicxx.spectrum.available';
+  /// musicxx.spectrum.level
+  static const String spectrumLevel = 'musicxx.spectrum.level';
 
   /// 全部广播 id（按声明顺序）
   static const List<String> all = <String>[
@@ -524,6 +588,38 @@ abstract final class MusicxxBroadcastId {
     stateEnv,
     stateUiSlots,
     stateSpectrum,
+    appVersion,
+    appLang,
+    appPlatform,
+    themeNight,
+    playerState,
+    playerPlaying,
+    playerPositionMs,
+    playerDurationMs,
+    songHasSong,
+    songSid,
+    songName,
+    songArtist,
+    songAlbum,
+    songSubtitle,
+    songDurationMs,
+    songSrcKey,
+    songFavorite,
+    songHasCover,
+    playlistLength,
+    playlistIndex,
+    playlistLoopMode,
+    playlistAutoPlayMode,
+    lyricHasLyric,
+    lyricOffsetMs,
+    lyricLine,
+    envWindowWidth,
+    envWindowHeight,
+    envDpi,
+    envIsDesktop,
+    envIsMobile,
+    spectrumAvailable,
+    spectrumLevel,
   ];
 }
 
@@ -3400,6 +3496,390 @@ abstract final class MusicxxCapabilityCatalogue {
       options: <String>[],
       title: '当前频谱',
       depict: '`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.app.version',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '应用版本号',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.app.lang',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '界面语言（zh_Hans / en_US …）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.app.platform',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '运行平台（windows / android / ios / linux / macos）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.theme.night',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '是否夜间主题',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.player.state',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '播放状态（idle / playing / paused / completed …）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.player.playing',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '现在是否在播放',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.player.positionMs',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前播放位置（毫秒）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.player.durationMs',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲总时长（毫秒）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.hasSong',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '有没有当前歌曲',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.sid',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲的会话 id（每次切歌都会变）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.name',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲名',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.artist',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲歌手',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.album',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲专辑',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.subtitle',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲副标题',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.durationMs',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲时长（毫秒）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.srcKey',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲的音源身份',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.favorite',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲是否已收藏',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.song.hasCover',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲有没有封面',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.playlist.length',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前播放队列的长度',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.playlist.index',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲在播放队列里的位置（从 0 起）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.playlist.loopMode',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '循环模式',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.playlist.autoPlayMode',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'string',
+      options: <String>[],
+      title: '',
+      depict: '自动播放策略',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.lyric.hasLyric',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '当前歌曲有没有歌词',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.lyric.offsetMs',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '歌词偏移（毫秒）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.lyric.line',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '当前高亮的歌词行下标（没有歌词时为 -1）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.env.windowWidth',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '窗口逻辑宽度',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.env.windowHeight',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '窗口逻辑高度',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.env.dpi',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '窗口所在屏幕的像素比',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.env.isDesktop',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '是不是桌面平台',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.env.isMobile',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '是不是移动平台',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.spectrum.available',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '现在有没有频谱数据',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.spectrum.level',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '频谱响度（0~1）',
     ),
   ];
 

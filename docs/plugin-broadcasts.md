@@ -54,6 +54,38 @@
 | `musicxx.state.env` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.uiSlots` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.spectrum` | latest | owner | 是 | 允许 | app |
+| `musicxx.app.version` | latest | owner | 是 | 不合并 | app |
+| `musicxx.app.lang` | latest | owner | 是 | 不合并 | app |
+| `musicxx.app.platform` | latest | owner | 是 | 不合并 | app |
+| `musicxx.theme.night` | latest | owner | 是 | 不合并 | app |
+| `musicxx.player.state` | latest | owner | 是 | 不合并 | app |
+| `musicxx.player.playing` | latest | owner | 是 | 不合并 | app |
+| `musicxx.player.positionMs` | latest | owner | 是 | 不合并 | app |
+| `musicxx.player.durationMs` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.hasSong` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.sid` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.name` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.artist` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.album` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.subtitle` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.durationMs` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.srcKey` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.favorite` | latest | owner | 是 | 不合并 | app |
+| `musicxx.song.hasCover` | latest | owner | 是 | 不合并 | app |
+| `musicxx.playlist.length` | latest | owner | 是 | 不合并 | app |
+| `musicxx.playlist.index` | latest | owner | 是 | 不合并 | app |
+| `musicxx.playlist.loopMode` | latest | owner | 是 | 不合并 | app |
+| `musicxx.playlist.autoPlayMode` | latest | owner | 是 | 不合并 | app |
+| `musicxx.lyric.hasLyric` | latest | owner | 是 | 不合并 | app |
+| `musicxx.lyric.offsetMs` | latest | owner | 是 | 不合并 | app |
+| `musicxx.lyric.line` | latest | owner | 是 | 不合并 | app |
+| `musicxx.env.windowWidth` | latest | owner | 是 | 不合并 | app |
+| `musicxx.env.windowHeight` | latest | owner | 是 | 不合并 | app |
+| `musicxx.env.dpi` | latest | owner | 是 | 不合并 | app |
+| `musicxx.env.isDesktop` | latest | owner | 是 | 不合并 | app |
+| `musicxx.env.isMobile` | latest | owner | 是 | 不合并 | app |
+| `musicxx.spectrum.available` | latest | owner | 是 | 不合并 | app |
+| `musicxx.spectrum.level` | latest | owner | 是 | 不合并 | app |
 
 ## 官方频道当前值
 
@@ -243,3 +275,131 @@
 什么时候重发：选择变化（含切回内置）、挂载点的可见性与尺寸变化、以及昼夜 / 配色变化
 （换主题、换封面取色、插件指定三色都会重算 `night` 再发一次）—— **插件不需要自己轮询**。
 没有 `animate` / `maxFps`：它们是每个着色器块自己的字段。
+
+### `musicxx.app.version`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.app.lang`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.app.platform`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.theme.night`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.player.state`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.player.playing`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.player.positionMs`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.player.durationMs`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.hasSong`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.sid`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.name`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.artist`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.album`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.subtitle`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.durationMs`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.srcKey`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.favorite`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.song.hasCover`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.playlist.length`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.playlist.index`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.playlist.loopMode`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.playlist.autoPlayMode`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.lyric.hasLyric`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.lyric.offsetMs`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.lyric.line`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.env.windowWidth`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.env.windowHeight`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.env.dpi`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.env.isDesktop`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.env.isMobile`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.spectrum.available`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。
+
+### `musicxx.spectrum.level`
+
+界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。

@@ -221,6 +221,38 @@
 #define MUSICXX_BROADCAST_STATE_ENV "musicxx.state.env"
 #define MUSICXX_BROADCAST_STATE_UI_SLOTS "musicxx.state.uiSlots"
 #define MUSICXX_BROADCAST_STATE_SPECTRUM "musicxx.state.spectrum"
+#define MUSICXX_BROADCAST_APP_VERSION "musicxx.app.version"
+#define MUSICXX_BROADCAST_APP_LANG "musicxx.app.lang"
+#define MUSICXX_BROADCAST_APP_PLATFORM "musicxx.app.platform"
+#define MUSICXX_BROADCAST_THEME_NIGHT "musicxx.theme.night"
+#define MUSICXX_BROADCAST_PLAYER_STATE "musicxx.player.state"
+#define MUSICXX_BROADCAST_PLAYER_PLAYING "musicxx.player.playing"
+#define MUSICXX_BROADCAST_PLAYER_POSITION_MS "musicxx.player.positionMs"
+#define MUSICXX_BROADCAST_PLAYER_DURATION_MS "musicxx.player.durationMs"
+#define MUSICXX_BROADCAST_SONG_HAS_SONG "musicxx.song.hasSong"
+#define MUSICXX_BROADCAST_SONG_SID "musicxx.song.sid"
+#define MUSICXX_BROADCAST_SONG_NAME "musicxx.song.name"
+#define MUSICXX_BROADCAST_SONG_ARTIST "musicxx.song.artist"
+#define MUSICXX_BROADCAST_SONG_ALBUM "musicxx.song.album"
+#define MUSICXX_BROADCAST_SONG_SUBTITLE "musicxx.song.subtitle"
+#define MUSICXX_BROADCAST_SONG_DURATION_MS "musicxx.song.durationMs"
+#define MUSICXX_BROADCAST_SONG_SRC_KEY "musicxx.song.srcKey"
+#define MUSICXX_BROADCAST_SONG_FAVORITE "musicxx.song.favorite"
+#define MUSICXX_BROADCAST_SONG_HAS_COVER "musicxx.song.hasCover"
+#define MUSICXX_BROADCAST_PLAYLIST_LENGTH "musicxx.playlist.length"
+#define MUSICXX_BROADCAST_PLAYLIST_INDEX "musicxx.playlist.index"
+#define MUSICXX_BROADCAST_PLAYLIST_LOOP_MODE "musicxx.playlist.loopMode"
+#define MUSICXX_BROADCAST_PLAYLIST_AUTO_PLAY_MODE "musicxx.playlist.autoPlayMode"
+#define MUSICXX_BROADCAST_LYRIC_HAS_LYRIC "musicxx.lyric.hasLyric"
+#define MUSICXX_BROADCAST_LYRIC_OFFSET_MS "musicxx.lyric.offsetMs"
+#define MUSICXX_BROADCAST_LYRIC_LINE "musicxx.lyric.line"
+#define MUSICXX_BROADCAST_ENV_WINDOW_WIDTH "musicxx.env.windowWidth"
+#define MUSICXX_BROADCAST_ENV_WINDOW_HEIGHT "musicxx.env.windowHeight"
+#define MUSICXX_BROADCAST_ENV_DPI "musicxx.env.dpi"
+#define MUSICXX_BROADCAST_ENV_IS_DESKTOP "musicxx.env.isDesktop"
+#define MUSICXX_BROADCAST_ENV_IS_MOBILE "musicxx.env.isMobile"
+#define MUSICXX_BROADCAST_SPECTRUM_AVAILABLE "musicxx.spectrum.available"
+#define MUSICXX_BROADCAST_SPECTRUM_LEVEL "musicxx.spectrum.level"
 
 /* ==================== 已知声明表 ==================== */
 
@@ -398,6 +430,38 @@ static const MusicxxBroadcastDecl musicxxBroadcastDecls[] = {
     {"musicxx.state.env", 1, 0, 1, 1, 0},
     {"musicxx.state.uiSlots", 1, 0, 1, 1, 0},
     {"musicxx.state.spectrum", 1, 0, 1, 1, 0},
+    {"musicxx.app.version", 1, 0, 1, 0, 0},
+    {"musicxx.app.lang", 1, 0, 1, 0, 0},
+    {"musicxx.app.platform", 1, 0, 1, 0, 0},
+    {"musicxx.theme.night", 1, 0, 1, 0, 0},
+    {"musicxx.player.state", 1, 0, 1, 0, 0},
+    {"musicxx.player.playing", 1, 0, 1, 0, 0},
+    {"musicxx.player.positionMs", 1, 0, 1, 0, 0},
+    {"musicxx.player.durationMs", 1, 0, 1, 0, 0},
+    {"musicxx.song.hasSong", 1, 0, 1, 0, 0},
+    {"musicxx.song.sid", 1, 0, 1, 0, 0},
+    {"musicxx.song.name", 1, 0, 1, 0, 0},
+    {"musicxx.song.artist", 1, 0, 1, 0, 0},
+    {"musicxx.song.album", 1, 0, 1, 0, 0},
+    {"musicxx.song.subtitle", 1, 0, 1, 0, 0},
+    {"musicxx.song.durationMs", 1, 0, 1, 0, 0},
+    {"musicxx.song.srcKey", 1, 0, 1, 0, 0},
+    {"musicxx.song.favorite", 1, 0, 1, 0, 0},
+    {"musicxx.song.hasCover", 1, 0, 1, 0, 0},
+    {"musicxx.playlist.length", 1, 0, 1, 0, 0},
+    {"musicxx.playlist.index", 1, 0, 1, 0, 0},
+    {"musicxx.playlist.loopMode", 1, 0, 1, 0, 0},
+    {"musicxx.playlist.autoPlayMode", 1, 0, 1, 0, 0},
+    {"musicxx.lyric.hasLyric", 1, 0, 1, 0, 0},
+    {"musicxx.lyric.offsetMs", 1, 0, 1, 0, 0},
+    {"musicxx.lyric.line", 1, 0, 1, 0, 0},
+    {"musicxx.env.windowWidth", 1, 0, 1, 0, 0},
+    {"musicxx.env.windowHeight", 1, 0, 1, 0, 0},
+    {"musicxx.env.dpi", 1, 0, 1, 0, 0},
+    {"musicxx.env.isDesktop", 1, 0, 1, 0, 0},
+    {"musicxx.env.isMobile", 1, 0, 1, 0, 0},
+    {"musicxx.spectrum.available", 1, 0, 1, 0, 0},
+    {"musicxx.spectrum.level", 1, 0, 1, 0, 0},
 };
 
 /// 已知广播条目数

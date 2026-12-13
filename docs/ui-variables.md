@@ -3,23 +3,26 @@
 > 本文件由 `tools/gen_contract.dart` 生成，定义来源 `tools/ui_variables.def.json`。
 
 变量可以写在界面的任何值位置：`{"var": "音乐歌曲名变量"}` 或字符串里的 `{变量 id}`。
-内容注册时在 `deps` 里声明用到的变量，主程序只订阅这些：变化时先重新绑定（立刻看到新值），
+内容注册时在 `inputs` 里声明用到的变量，主程序只订阅这些：变化时先重新绑定（立刻看到新值），
 再让插件重新生成一次结构（串行，只保留最新一次）。
 
 三种前缀：
 
 | 前缀 | 来源 | 可用范围 |
 |---|---|---|
-| `musicxx.` | 主程序状态 | 任何槽位 |
-| `scope:musicxx.` | 主程序状态 | 只在自己的槽位（以及嵌在里面的嵌套槽位） |
+| `musicxx.` | 主程序广播频道（`cache: latest`） | 任何槽位 |
+| `scope:musicxx.` | 槽位作用域（主程序填入） | 只在自己的槽位（以及嵌在里面的嵌套槽位） |
 | `plugin.` | 插件广播频道 | 任何槽位（可以跨插件） |
+
+全局变量都是广播频道（频道 id 就是变量 id，`cache: latest`）：主程序在状态变化时发布，
+读当前值 = 读频道缓存，订阅即拿到当前值。不需要另记一套取值方法。
 
 ## 全局变量
 
 | 变量 id | 类型 | 说明 |
 |---|---|---|
 | `musicxx.app.foreground` | `bool` | 应用是否在前台 |
-| `musicxx.app.lifecycle` | `string` | 应用生命周期状态（ground / background 等） |
+| `musicxx.app.lifecycle` | `string` | 前台 / 后台（foreground / background，订阅即拿当前值） |
 | `musicxx.app.version` | `string` | 应用版本号 |
 | `musicxx.app.lang` | `string` | 界面语言（zh_Hans / en_US …） |
 | `musicxx.app.platform` | `string` | 运行平台（windows / android / ios / linux / macos） |

@@ -44,10 +44,17 @@ const String broadcastDocOut = 'docs/plugin-broadcasts.md';
 /* ==================== 对外入口 ==================== */
 
 /// 生成全部产物（path → 内容），并做完整校验
+///
+/// 广播声明 = `capabilities.def.json` 的 `broadcasts` + `ui_variables.def.json` 的全局变量
+/// （界面变量就是广播频道，声明由定义文件生成，不再手写第二份）。
 Map<String, String> buildCapabilityContract({
   String defPath = capabilitiesDefPath,
+  String uiVariablesPath = 'tools/ui_variables.def.json',
 }) {
-  final CapabilityContract contract = loadContract(defPath);
+  final CapabilityContract contract = withUiVariableBroadcasts(
+    loadContract(defPath),
+    uiVariablesPath,
+  );
   return <String, String>{
     capabilityDartOut: generateDartIds(contract),
     capabilityCppOut: generateCppIds(contract),
