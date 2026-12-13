@@ -409,9 +409,10 @@ var featurePointImpls = new Map();
   musicxx.broadcast = {
     /// 声明 / 覆盖自己的一个频道; 返回 true (失败抛错, 原因写在异常里)
     ///
-    /// `declare({id, cache, publish, pushOnSubscribe, coalesce, title, depict})`
+    /// `declare({id, cache, publish, pushOnSubscribe, coalesce, title, subtitle})`
     /// - `cache`: `none`(默认, 只有事件)/ `latest`(有当前值, 订阅即推);
     /// - `publish`: `owner`(默认, 只有自己能发)/ `anyone`(共享频道, 谁都能发);
+    /// - `subtitle` 是一句话说明（旧名 `depict` 仍能读）；
     /// - 运行期重复声明同一个 id 会覆盖属性, 当前值仍然保留 (要刷新就用 `publish`)。
     declare: function (spec) {
       if (!spec || typeof spec !== "object") {
@@ -427,7 +428,10 @@ var featurePointImpls = new Map();
         coalesce: spec.coalesce === true,
         scope: spec.scope === "system" ? "system" : "app",
         title: typeof spec.title === "string" ? spec.title : "",
-        depict: typeof spec.depict === "string" ? spec.depict : ""
+        subtitle: (typeof spec.subtitle === "string") ? spec.subtitle
+          : ((typeof spec.depict === "string") ? spec.depict : ""),
+        depict: (typeof spec.subtitle === "string") ? spec.subtitle
+          : ((typeof spec.depict === "string") ? spec.depict : "")
       };
       declaredBroadcasts.set(broadcastShortKey(full), decl);
       ext.declareBroadcast(safeJson(decl));
@@ -1453,7 +1457,8 @@ var featurePointImpls = new Map();
     },
     /// 声明一个**自己的**能力（`id` 必须形如 `plugin.<自己的插件 id>.<名字>`）
     ///
-    /// - `define({id, title, depict, args, result})` 或 `define(id, {title, ...})`；
+    /// - `define({id, title, subtitle, args, result})` 或 `define(id, {title, ...})`；
+    ///   `subtitle` 是一句话说明（旧名 `depict` 仍能读）；
     /// - 同一 id 重复声明 = 覆盖（最后一次生效）；
     /// - 声明跟着插件生命周期走：禁用 / 卸载会自动撤销，重新启用时脚本会再声明一遍；
     /// - 声明之后用 `provide(id, fn)` 给出实现，别的插件与应用就能用
@@ -1471,7 +1476,12 @@ var featurePointImpls = new Map();
       return appCall("musicxx.feature.point.define", {
         id: String(full.id),
         title: full.title === undefined ? "" : String(full.title),
-        depict: full.depict === undefined ? "" : String(full.depict),
+        subtitle: full.subtitle === undefined
+          ? (full.depict === undefined ? "" : String(full.depict))
+          : String(full.subtitle),
+        depict: full.subtitle === undefined
+          ? (full.depict === undefined ? "" : String(full.depict))
+          : String(full.subtitle),
         args: full.args === undefined ? "" : String(full.args),
         result: full.result === undefined ? "" : String(full.result)
       });

@@ -744,25 +744,28 @@ public:
     /// `generate` 是 C 函数指针 (签名见 `plugin_api.h`): 拿到 context 后经 `notify`
     /// 恰好一次交回 `{"json":…,"data":…}`。它可以同步完成, 也可以先返回、稍后再补
     /// (例如协程里 `co_await` 一次网络请求) —— 主程序不会为了等它停下帧。
+    ///
+    /// 形参用新名: `subtitle` 是一句话说明, `inputsJson` 是生成时要读的值 id 列表。
+    /// C 结构里的字段仍叫 `depict` / `deps_json` (旧名不改, 旧插件不用重编)。
     template<typename GenerateFn>
     asio::awaitable<void> uiContentRegister(
         const char* contentId, const char* slot, GenerateFn generate,
-        std::string_view title = {}, std::string_view depict = {},
-        std::string_view routesJson = {}, std::string_view depsJson = "[]",
+        std::string_view title = {}, std::string_view subtitle = {},
+        std::string_view routesJson = {}, std::string_view inputsJson = "[]",
         int32_t order = 0, int32_t minIntervalMs = 0) {
         std::string id = contentId ? contentId : "";
         std::string slotName = slot ? slot : "";
         std::string titleText{title};
-        std::string depictText{depict};
+        std::string subtitleText{subtitle};
         // 空串不能当“没给”: 主程序按 `data != nullptr` 判定有没有给值, 空串会被
         // 当成 "" 去解析 JSON 而失败。routes / deps 缺省都是空数组。
         std::string routes = routesJson.empty() ? std::string{"[]"}
                                                 : std::string{routesJson};
-        std::string deps = depsJson.empty() ? std::string{"[]"}
-                                            : std::string{depsJson};
+        std::string deps = inputsJson.empty() ? std::string{"[]"}
+                                            : std::string{inputsJson};
         auto generatePtr = +generate;
         co_await tableVoid(
-            [this, id, slotName, titleText, depictText, routes, deps, order,
+            [this, id, slotName, titleText, subtitleText, routes, deps, order,
              minIntervalMs, generatePtr](PluginxxOperatorCallback cb, void* ud,
                                           PluginxxString* err) {
                 MusicxxPluginUIContentSpec spec{};
@@ -771,7 +774,7 @@ public:
                 spec.id = pluginxxView(id);
                 spec.slot = pluginxxView(slotName);
                 spec.title = pluginxxView(titleText);
-                spec.depict = pluginxxView(depictText);
+                spec.depict = pluginxxView(subtitleText);
                 spec.routes_json = pluginxxView(routes);
                 spec.deps_json = pluginxxView(deps);
                 spec.order = order;
