@@ -104,17 +104,17 @@ function refreshSlotConfig() {
 /// 两个页面都是 `musicxx.ui.page` 上的**内容**
 ///
 /// 地址 `ext://<插件 id>/<内容 id>` 里的最后一段就是内容 id：主程序先在那个槽位上找到这份内容，
-/// 再让它生成一棵块树。`routes` / `deps` 都写在注册里，内容不用知道自己是第几页。
+/// 再让它生成一棵块树。`routes` / `inputs` 都写在注册里，内容不用知道自己是第几页。
 function registerPages() {
     musicxx.ui.content.register({
         id: HOME_VIEW_ID,
         slot: "musicxx.ui.page",
         title: PLUGIN_TITLE,
-        depict: "播放页插入块 / 控制栏替换 / 音频动效的说明",
+        subtitle: "播放页插入块 / 控制栏替换 / 音频动效的说明",
     }, function () {
         return cardView({
             view: HOME_VIEW_ID,
-            // 页面参数（`scope:musicxx.page.args`）以后要用的话写进 deps 再取，这里用不到
+            // 页面参数（`scope:musicxx.page.args`）以后要用的话写进 inputs 再取，这里用不到
         });
     });
     musicxx.ui.content.register({
@@ -225,7 +225,7 @@ musicxx.ui.content.register({
     id: SLOT_NAME_VISUALIZER,
     slot: SLOT_VISUALIZER,
     title: "示例频谱柱",
-    depict: "4 根柱子跟着低频带起伏，底部光晕随响度呼吸（插件着色器绘制）",
+    subtitle: "4 根柱子跟着低频带起伏，底部光晕随响度呼吸（插件着色器绘制）",
     order: 10,
 }, function () {
     return visualizerEntryData();

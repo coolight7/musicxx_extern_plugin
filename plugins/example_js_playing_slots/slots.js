@@ -12,7 +12,7 @@
 ///
 /// 内容在注册时只给"名字 + 生成函数"，主程序要用这份内容时才调生成函数（见本文件里
 /// 每个 `musicxx.ui.content.register` 的第二个参数）。插在页面上的那一份**没有参数**，
-/// 靠 `deps` 声明用到的变量：变量变化时主程序先重新绑定，再让生成函数重出一份。
+/// 靠 `inputs` 声明用到的变量：变量变化时主程序先重新绑定，再让生成函数重出一份。
 ///
 /// 本文件只写"注册内容"与生成函数，视图在 views.js，顶层调用在 plugin.js。
 
@@ -116,13 +116,14 @@ function applyLyricTip(enabled) {
 /// [applyLyricTip] 管（开 = 注册，关 = 注销）。
 function registerInsertSlots(lyricTipEnabled) {
     applyLyricTip(lyricTipEnabled);
-    // 生成函数拿到的是声明过的依赖变量（这里的键就是 deps 里的 id）
+    // 生成函数拿到的是声明过的输入变量（这里的键就是 inputs 里的 id）；
+    // 界里用 `$bind` 取的名字也要在这里声明，否则变量变了不会重出内容。
     musicxx.ui.content.register({
         id: SLOT_NAME_SONGLIST_HEADER,
         slot: SLOT_SONGLIST_HEADER,
         title: "播放列表页顶部",
         order: 10,
-        deps: ["musicxx.song.name"],
+        inputs: ["musicxx.song.name", "musicxx.song.artist"],
     }, function (ctx) {
         return songlistHeaderView(contentArgs(ctx));
     });
@@ -166,7 +167,7 @@ function registerButtonSlots() {
         slot: SLOT_CONTROL_BAR_FAVORITE,
         title: "收藏按钮",
         order: 10,
-        deps: ["musicxx.song.favorite"],
+        inputs: ["musicxx.song.favorite"],
     }, function (ctx) {
         return favoriteButtonView(contentArgs(ctx));
     });
@@ -191,7 +192,7 @@ function registerWholeBar() {
         slot: SLOT_CONTROL_BAR,
         title: "整条控制栏",
         order: 10,
-        deps: [
+        inputs: [
             "musicxx.player.playing",
             "musicxx.song.hasSong",
             "musicxx.song.favorite",
@@ -255,7 +256,7 @@ function registerPageBackground() {
         id: SLOT_NAME_PAGE_BACKGROUND,
         slot: SLOT_PAGE_BACKGROUND,
         title: PLUGIN_TITLE + " · 歌曲页面封面背景",
-        depict: "歌单封面贴着屏幕边缘占 70%，其余渐变到这张图的主色调" +
+        subtitle: "歌单封面贴着屏幕边缘占 70%，其余渐变到这张图的主色调" +
             "（横屏贴左/上/下，竖屏贴上/左/右）；亮度按封面主色与主题自动调到文字看得清",
         // 适用页面只能在注册时给：内容还没生成，主程序要先按路由挑这一份
         routes: ["/songs"],

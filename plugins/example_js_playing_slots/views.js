@@ -68,6 +68,8 @@ function lyricTipStateText() {
 /// 播放列表页的列表内 header：当前歌曲 + 「打开更多菜单」
 ///
 /// `header` 在列表的滚动内容里（`top` / `bottom` 才是固定区域），所以这里可以放一行内容。
+/// 第二行演示**属性表达式**（`{"$bind": …}`）：它不用等生成函数重跑，主程序在构建前
+/// 自己算一次并写回 `text`（写法见描述层的「值位置」文档）。
 function songlistHeaderView(args) {
     const env = viewEnv(args);
     return {
@@ -80,10 +82,30 @@ function songlistHeaderView(args) {
                     {
                         kind: "Expanded",
                         child: {
-                            kind: "Text",
-                            text: "当前播放：" + currentSongTitle(args) + "（来自插件的列表 header）",
-                            type: "caption",
-                            color: "hint",
+                            kind: "Column",
+                            gap: 2,
+                            children: [
+                                {
+                                    kind: "Text",
+                                    text: "当前播放：" + currentSongTitle(args) + "（来自插件的列表 header）",
+                                    type: "caption",
+                                    color: "hint",
+                                },
+                                {
+                                    kind: "Text",
+                                    type: "caption",
+                                    color: "hint",
+                                    // 表达式里的变量 id 本身带点，按点逐层取：
+                                    // `musicxx.song.name` 就是这条广播的当前值。
+                                    // 两个都取不到时用 default（不写就是空串 / 这个键不要）。
+                                    text: {
+                                        "$bind": {
+                                            expr: 'musicxx.song.name + " - " + musicxx.song.artist',
+                                            default: "（没有在播的歌）",
+                                        },
+                                    },
+                                },
+                            ],
                         },
                     },
                     {
