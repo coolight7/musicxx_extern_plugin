@@ -48,7 +48,11 @@ JS 用 `musicxx.ui.content.register` / `musicxx.capability.register`），**字�
 |---|---|---|
 | 字面量 | `"标题"` / `40` / `"#ff8800"` / `true` | 直接用 |
 | 变量绑定 | `{"var": "musicxx.song.name"}` / `"第 {musicxx.playlist.index} 首"` | 解析前替换一次；清单见 [ui-variables.md](ui-variables.md) |
+| 属性表达式 | `{"$bind": "musicxx.song.name + \" - \" + musicxx.song.artist"}` | 解析前算一次，可写四则 / 比较 / 逻辑与函数（`len` / `lookup` / `coalesce` / `str` / `num` / `contains` / `has`）；取不到值时用 `default` |
 | 值表达式 | `{"kind":"smooth","attackMs":20,"releaseMs":260,"of":{"kind":"source","name":"musicxx.spectrum.level"}}` | 每帧求值（尺寸 / 颜色 / 进度 / 文本都能"算"），见 §2.3.1 |
+
+变量 id 本身带点，而表达式里的 `.` 是取成员：`$bind` 里写 `musicxx.song.name` 就能直接
+读到那个值。`$bind` 引用的变量也要写进 `inputs`，否则变量变化时主程序不会重出这份内容。
 
 变量有三种前缀，**能用在哪里由前缀决定**：
 
@@ -985,7 +989,7 @@ const kit = pluginxx.ui.kit;
 kit.listRow({ title: "切歌次数", trailing: "3" }, env);
 kit.dirListView({ path: "/Music", items: entries, itemAction: "browse", multi: true }, env);
 kit.adaptLayout({ columnBody: portrait, rowBody: landscape }, env);
-kit.settingRow({ title: "背景动画速率", depict: "改完立即生效", value: "1x" }, env);
+kit.settingRow({ title: "背景动画速率", subtitle: "改完立即生效", value: "1x" }, env);
 kit.switchRow({ id: "skipAds", title: "跳过广告曲目", value: true, action: "setSkipAds" }, env);
 kit.button({ label: "刷新本页", variant: "full", highlight: true, action: "card" }, env);
 ```
