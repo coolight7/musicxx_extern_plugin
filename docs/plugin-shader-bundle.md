@@ -413,7 +413,7 @@ void main() {
   插件按这个尺寸画；`animate: false` 时只出一帧；
 - 没有额外 uniform 成员：通用成员（`uParams` / `uEnv`）够描述"画在多大的一块里"，
   颜色 / 环境量用 `args` 里的来源按需声明（与块一致）；
-- 候选的名字与说明在**注册时**给（`title` / `depict` / `order`），用户选中之前就要列在设置里；
+- 候选的名字与说明在**注册时**给（`title` / `subtitle` / `order`），用户选中之前就要列在设置里；
 - 槽位状态广播：`musicxx.state.uiSlots["player.icon"]`（`itemId` = 现在谁在画、
   `visible` / `width` / `height` 由挂载点上报）。插件可以据此知道"是不是自己在画"，
   例如"背景是自己时才接管歌曲图"这种跟随（`plugins/example_js_playing_bg` 就是这么做的：它的六种
@@ -446,7 +446,7 @@ musicxx.ui.content.register({
     id: "iconHeat",
     slot: "musicxx.ui.playing.icon.image",
     title: "热浪",                 // 候选列表里的名字（用户选中之前就要显示）
-    depict: "图片被热气流轻微扭曲",
+    subtitle: "图片被热气流轻微扭曲",
     order: 50,
 }, function () {
     return {
@@ -536,7 +536,7 @@ musicxx.ui.content.register({
 
 // 注册时给名字与适用页面：
 // musicxx.ui.content.register({ id: "pageBg", slot: "musicxx.ui.page.background",
-//     title: "纸张纹理", depict: "浅色、静态", routes: ["/songs", "/setting/theme"] }, generate);
+//     title: "纸张纹理", subtitle: "浅色、静态", routes: ["/songs", "/setting/theme"] }, generate);
 ```
 
 - **哪些页面算普通页面**：走主程序页面外壳（`PageBase` / 首页标签页 / 问候页 / 登录页）的页面。
@@ -886,7 +886,7 @@ UI 项（`musicxx.ui.playing.background` / `page.background`）自己是块树�
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `title` | 必填（注册时给） | 设置列表里的样式名（普通页面背景只用于调试信息与插件详情） |
-| `depict` | `""` | 副标题（写 `subtitle` 也可以，且优先） |
+| `subtitle` | `""` | 副标题（旧名 `depict` 仍能读） |
 | `routes` | 不声明 | **只对普通页面背景**：适用的页面路由 id；不写或空数组 = 所有普通页面 |
 | `json` / 生成函数的返回值 | 必填 | 块树：一棵块 / 块数组 / 完整文档（写着色器就是里面的 `musicxx.Shader` 块） |
 
@@ -985,7 +985,7 @@ await musicxx.capability.call("musicxx.ui.playing.foreground.set", { clear: true
 // 有哪些可选样式（含内置项）
 const r = await musicxx.ui.slot.list({ slot: "player.background" });
 // r.slots[0] = { slot, title, selectedId, items: [
-//     { id, title, depict?, source:"builtin"|"plugin", plugin?, available, reason?, selected } ] }
+//     { id, title, subtitle?, source:"builtin"|"plugin", plugin?, available, reason?, selected } ] }
 
 // 一键使用（也可以切到内置样式）
 await musicxx.capability.call("musicxx.ui.slot.set", { slot: "player.background", id: "plugin.my_plugin.bg" });
@@ -1076,7 +1076,7 @@ function bgView() {
 // 背景是 `musicxx.ui.playing.background` 上的一份内容（生成函数每次按当前倍率拼块）
 musicxx.ui.content.register({
     id: "bg", slot: "musicxx.ui.playing.background",
-    title: "流光背景", depict: "跟随封面配色的动态背景",
+    title: "流光背景", subtitle: "跟随封面配色的动态背景",
 }, bgView);
 
 function applyRate(rate) {

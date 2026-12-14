@@ -112,7 +112,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '播放页',
     position: '整页背景（用户选择生效）',
     inList: true,
-    doc: '候选样式，靠 content 给出界面。声明项 data = {title, depict?}；界面内容注册在同一个槽位上。',
+    doc: '候选样式，靠 content 给出界面。声明项 data = {title, subtitle?}；界面内容注册在同一个槽位上。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.playing.icon',
@@ -121,7 +121,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '播放页',
     position: '歌曲图 / 视频（用户选择生效）',
     inList: true,
-    doc: '候选样式，靠 content 给出界面。声明项 data = {title, depict?}；界面内容注册在同一个槽位上。',
+    doc: '候选样式，靠 content 给出界面。声明项 data = {title, subtitle?}；界面内容注册在同一个槽位上。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.playing.icon.image',
@@ -130,7 +130,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '播放页',
     position: '歌曲图里的图片内容（用户选择生效）',
     inList: true,
-    doc: '只替换歌曲图里的图片内容：点击播放 / 暂停、拖动切歌、形状裁剪、描边与加载提示仍由应用画。声明项 data = {title, depict?}；界面内容注册在同一个槽位上。',
+    doc: '只替换歌曲图里的图片内容：点击播放 / 暂停、拖动切歌、形状裁剪、描边与加载提示仍由应用画。声明项 data = {title, subtitle?}；界面内容注册在同一个槽位上。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.playing.visualizer',
@@ -139,7 +139,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '播放页',
     position: '动效区（用户选择生效）',
     inList: true,
-    doc: '候选样式，靠 content 给出界面。声明项 data = {title, depict?}；界面内容注册在同一个槽位上。',
+    doc: '候选样式，靠 content 给出界面。声明项 data = {title, subtitle?}；界面内容注册在同一个槽位上。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.page.background',
@@ -148,7 +148,7 @@ const List<MusicxxUiSlotSpec_c> kMusicxxUiSlots = <MusicxxUiSlotSpec_c>[
     page: '所有普通页面',
     position: '整页背景（按路由自动生效）',
     inList: true,
-    doc: '声明项 data = {title, depict?, routes?}；界面内容注册在同一个槽位上，按 routes 与注册顺序生效。',
+    doc: '声明项 data = {title, subtitle?, routes?}；界面内容注册在同一个槽位上，按 routes 与注册顺序生效。',
   ),
   MusicxxUiSlotSpec_c(
     id: 'musicxx.ui.playing.controlBar',

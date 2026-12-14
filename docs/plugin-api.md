@@ -701,7 +701,7 @@ if (found.count > 0) {
 |---|---|---|---|
 | `musicxx.ui.toast` | `{text}`；`{kind:"error"}` 走错误样式 | `{ok:true}` | 轻提示，**固定记一条插件日志** |
 | `musicxx.ui.dialog` | `{title?, content?, blocks?, textConfirm?, textCancel?}` | `{ok:true, confirmed:bool}` | 需要用户确认的操作。`content` 是纯文本，`blocks` 是富内容（页面块数组；两个都给时文本在上）。标题不加插件前缀（面向普通用户）；取消 / 关闭一律回 `confirmed:false` |
-| `musicxx.ui.overlay.show` | `{id, args?, title?, depict?, textConfirm?, textCancel?, size?, dismissible?}` / `{preset:"picker", options, value?}` | `{ok, reason, value?}` / `{ok, selected}` / `{ok, cancelled:true}` | 打开一层浮层（sheet），**等用户关掉它**。内容是插件注册在 `musicxx.ui.overlay` 上的那一份（`id` = 内容 id），主程序只读缓存，不在打开时等插件。参数与返回见 §3.2.4.1 |
+| `musicxx.ui.overlay.show` | `{id, args?, title?, subtitle?, textConfirm?, textCancel?, size?, dismissible?}` / `{preset:"picker", options, value?}` | `{ok, reason, value?}` / `{ok, selected}` / `{ok, cancelled:true}` | 打开一层浮层（sheet），**等用户关掉它**。内容是插件注册在 `musicxx.ui.overlay` 上的那一份（`id` = 内容 id），主程序只读缓存，不在打开时等插件。副标题用 `subtitle`（旧名 `depict` 仍能读）。参数与返回见 §3.2.4.1 |
 | `musicxx.ui.overlay.close` | `{id?, value?, reason?}` | `{ok:true, closed:bool}` | 关这个插件**最上面那一层**浮层（给了 `id` 就关最上面那个名字对得上的层）；`value` / `reason` 原样交给等结果的调用方 |
 | `musicxx.ui.openRoute` | `{route, arguments?}` | `{ok:true}` 或 `{ok:false,error}` | 打开插件页面或官方页面，规则见下 |
 | `musicxx.ui.playing.openMenu` | 无 | `{ok:true}` | 打开播放页的「更多」菜单（与底部控制栏的菜单按钮、右上角的「更多」快捷功能同一份内容）。打开后立即返回，不等用户关掉 |
@@ -750,7 +750,7 @@ const std::string answer = co_await capabilityCallWithTimeout(
 |---|---|---|
 | `preset` | string | `custom`（缺省，内容 = `blocks`）/ `picker`（选择列表，见下） |
 | `id` | string | 可选：给这层浮层一个名字，`overlay.close` 可以点名关它 |
-| `title` / `depict` | string | 标题 / 副标题 |
+| `title` / `subtitle` | string | 标题 / 副标题（副标题旧名 `depict` 仍能读） |
 | `blocks` | array | `preset: custom` 的内容（页面块数组，可以放按钮 / 控件 / 列表） |
 | `options` | array | `preset: picker` 的候选项：`[{value, title, describe?, selected?}]`（`describe` 可多行）；也可以直接写字符串数组（每项的值与标题都是这个字符串） |
 | `value` | any | `preset: picker` 的当前值（对应候选项打上选中标记） |
@@ -1264,7 +1264,7 @@ netSubscribe([](std::string_view event) { /* kind == "http.request" … */ });
 > 走的是应用实现（命令面统一行为，不跑前后链）。只想观察“现在换成了哪个”不用管这个区别：
 > `musicxx.state.uiSlots` 每次选择变化都会重发（见 [plugin-broadcasts.md](plugin-broadcasts.md)）。
 
-条目字段：`{id, title, depict?, source, plugin?, available, reason?, selected}`。
+条目字段：`{id, title, subtitle?, source, plugin?, available, reason?, selected}`。
 不给 `slot` 时用默认槽位（当前是 `player.background`，播放页背景）；槽位名还有 `player.icon`（播放页歌曲图）
 与 `player.visualizer`（播放页音频动效）。
 槽位与样式声明的完整说明见 [plugin-shader-bundle.md](plugin-shader-bundle.md)。
@@ -1602,7 +1602,7 @@ musicxx-cli capability call musicxx.media.palette.analyse --args '{"path":"D:/co
 |---|---|---|
 | `musicxx.feature.point.list` | `{id?, provided?}` | `{ok:true, points:[{id, title, type, depict, available, callable, callDoc, callStat, rows:[{type, layer, owner, name, priority, enabled, effective, note}], stages:[{owner, name, layer, priority, enabled, before, after, runs, cancels, drops, errors}], broadcasts:[…], lastCanceledBy?, lastDroppedBy?, lastRewrittenBy?, stageReentries?}]}` |
 | `musicxx.feature.point.call` | `{id, args?, refresh?}` | `{ok, id, value, by, identity, fromCache, ms, canceledBy?, droppedBy?}` 或 `{ok:false, error, message}` |
-| `musicxx.feature.point.define` | `{id, title?, depict?, args?, result?}` | `{ok:true, id}` 或 `{ok:false, error}` |
+| `musicxx.feature.point.define` | `{id, title?, subtitle?, args?, result?}`（旧名 `depict?` 仍能读） | `{ok:true, id}` 或 `{ok:false, error}` |
 | `musicxx.feature.point.undefine` | `{id}` | `{ok, removed}` |
 
 - `rows` 里的每一行是"这个功能埋点的一个实现"：`layer` = `extern`（外置插件实现）/ `builtin`（内置插件）/
@@ -1681,7 +1681,7 @@ musicxx.stats.reportMetric("hitCount", hits);       // 便捷封装，不 await 
 
 | 能力 | 参数 | 返回 |
 |---|---|---|
-| `musicxx.source.define` | `{id, title?, tag?, depict?, srcDoc?}` | `{ok:true, id}` 或 `{ok:false, error}` |
+| `musicxx.source.define` | `{id, title?, tag?, subtitle?, srcDoc?}`（旧名 `depict?` 仍能读） | `{ok:true, id}` 或 `{ok:false, error}` |
 | `musicxx.source.undefine` | `{id, view?}` | `{ok, removed}`；给了 `view` 就只撤那一个分类（音源类型与 `[标签]` 不变）；不给 `view` 时连类型声明一起撤，返回里另带 `browseRemoved`（撤掉几个浏览分类） |
 | `musicxx.source.list` | 无 | `{ok:true, sources:[{id, title, tag, depict, srcDoc, plugin, declaredBy}], browse:[…], resolveChain:[…]}` |
 | `musicxx.source.browse` | `id`(必填)、`view?`(分类 id，缺省 `default`)、`title?`、`order?`、`root?`、`icon?`、`pageSize?`、`sort?`、`indexBar?`、`write?`、`search?`、`addFolderSongs?`、`download?`、`capabilities?` | `{ok:true, type, view, title, root}`：声明这个类型**可浏览并挑歌**（一个类型可以有多个分类 `view`），参数与规则见 §3.3 |
@@ -1690,7 +1690,7 @@ musicxx.stats.reportMetric("hitCount", hits);       // 便捷封装，不 await 
   报错**：音源能不能播，看的是你有没有注册 `musicxx.player.source.resolve` 的处理器，不是有没有声明。
 - `tag` 是**列表标签里的短名**（上限 12 个字/字符，超出截断）：歌单、下载列表的歌曲行显示成 `[FTP]`
   这种方括号标签。不写就用 `title`，再没有就用类型 id 的最后一段；**没声明**（插件没装 / 停用）
-  时也会显示类型名，只是名字没那么好看。`title` / `depict` / `srcDoc` 也有长度上限（120 / 400 / 1000，超出截断）。
+  时也会显示类型名，只是名字没那么好看。`title` / `subtitle` / `srcDoc` 也有长度上限（120 / 400 / 1000，超出截断）。
 - 声明跟着插件生命周期走（停用 / 卸载 / 关『拟声++』自动撤销），不写入磁盘；重新启用时脚本会再声明一遍。
 - `musicxx.source.list` 的 `resolveChain` 与 `musicxx.feature.point.list` 里看
   `musicxx.player.source.resolve` 是同一份数据（命令行 `source.list`、MCP `ListMediaSources` 也读它）。
@@ -2211,7 +2211,7 @@ const std::string result = co_await capabilityCall("plugin.other_plugin.probe", 
 musicxx.capability.define({
     id: "plugin." + musicxx.pluginId + ".beat",
     title: "节拍检测",
-    depict: "按 BPM 与拍号算出若干拍的时刻",
+    subtitle: "按 BPM 与拍号算出若干拍的时刻",
     args: "bpm（每分钟拍数，缺省 120）、beats（要几拍，缺省 4）",
     result: "{bpm, beats: [ms, ...], confident}"
 });
