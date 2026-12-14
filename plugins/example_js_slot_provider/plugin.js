@@ -17,13 +17,13 @@ musicxx.ui.slot.define({ id: SLOT_NAME, kind: "insert" });
 /// 2) 往自己的槽位里放一份内容
 ///
 /// `scope:musicxx.slot.args` 是外层 `UISlot.args` 传进来的参数：只有嵌在别人的界面里时才有值。
-/// 声明成 deps 之后，参数变了（外层换了一份内容）会让这份内容重新生成。
+/// 声明成 inputs 之后，参数变了（外层换了一份内容）会让这份内容重新生成。
 musicxx.ui.content.register({
     id: "hint",
     slot: SLOT_ID,
     title: "提供方的一段话",
-    depict: "声明自己槽位的插件放进去的内容，外层用 UISlot.args 控制紧凑模式",
-    deps: ["scope:musicxx.slot.args"],
+    subtitle: "声明自己槽位的插件放进去的内容，外层用 UISlot.args 控制紧凑模式",
+    inputs: ["scope:musicxx.slot.args"],
 }, function (ctx) {
     const args = (ctx && ctx["scope:musicxx.slot.args"]) || {};
     const compact = args.compact === true;

@@ -464,7 +464,7 @@ musicxx.broadcast.declare({
     cache: "latest",
     publish: "owner",
     title: "示例问候语",
-    depict: "演示用: 订阅它就能收到本插件发布的问候语"
+    subtitle: "演示用: 订阅它就能收到本插件发布的问候语"
 });
 musicxx.broadcast.publish(GREETING_TOPIC, "example_js 已加载");
 
@@ -475,7 +475,7 @@ musicxx.broadcast.declare({
     cache: "none",
     publish: "owner",
     title: "示例流",
-    depict: "演示用: 属主结束这条流时, 订阅方会收到结束回调"
+    subtitle: "演示用: 属主结束这条流时, 订阅方会收到结束回调"
 });
 musicxx.broadcast.subscribe(STREAM_TOPIC, function () {
     streamEndState.values += 1;
@@ -751,7 +751,7 @@ musicxx.capability.register("card", function (args) {
 musicxx.capability.define({
     id: "plugin." + musicxx.pluginId + ".beat",
     title: "节拍检测（示例）",
-    depict: "按 BPM 与拍号算出若干拍的时刻（示例：不读音频，只做算式）",
+    subtitle: "按 BPM 与拍号算出若干拍的时刻（示例：不读音频，只做算式）",
     args: "bpm（每分钟拍数，缺省 120）、beats（要几拍，缺省 4）",
     result: "{bpm, beats: [ms, ...], confident}",
 });

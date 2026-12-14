@@ -53,8 +53,8 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       control.action = params.action;
     }
     var children = [{ kind: "Text", text: params.title }];
-    if (params.depict) {
-      children.push({ kind: "Text", text: params.depict, type: "caption", color: "hint" });
+    if (params.subtitle) {
+      children.push({ kind: "Text", text: params.subtitle, type: "caption", color: "hint" });
     }
     children.push(control);
     return {
@@ -86,8 +86,8 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       });
     }
     var children = [{ kind: "Text", text: params.title }];
-    if (params.depict) {
-      children.push({ kind: "Text", text: params.depict, type: "caption", color: "hint" });
+    if (params.subtitle) {
+      children.push({ kind: "Text", text: params.subtitle, type: "caption", color: "hint" });
     }
     children.push({ kind: "Row", gap: 12, children: buttons });
     return {
@@ -117,7 +117,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "host",
         control: "text",
         title: "服务器地址",
-        depict: "IP 或域名，例如 192.168.1.20",
+        subtitle: "IP 或域名，例如 192.168.1.20",
         value: draft.host,
         action: { kind: "call", name: "accounts", args: { op: "field" } }
       }, env),
@@ -125,7 +125,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "port",
         control: "number",
         title: "端口",
-        depict: "FTP 默认 21",
+        subtitle: "FTP 默认 21",
         value: draft.port,
         integer: true,
         min: 1,
@@ -136,7 +136,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "user",
         control: "text",
         title: "用户名",
-        depict: "留空表示匿名登录（anonymous）",
+        subtitle: "留空表示匿名登录（anonymous）",
         value: draft.user,
         action: { kind: "call", name: "accounts", args: { op: "field" } }
       }, env),
@@ -144,7 +144,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "password",
         control: "password",
         title: "密码",
-        depict: hasSavedPassword ? "留空表示不修改已保存的密码" : "匿名登录时可以留空",
+        subtitle: hasSavedPassword ? "留空表示不修改已保存的密码" : "匿名登录时可以留空",
         value: "",
         action: { kind: "call", name: "accounts", args: { op: "field" } }
       }, env),
@@ -152,13 +152,13 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "rootPath",
         control: "text",
         title: "根路径",
-        depict: "浏览从这里开始，例如 /Music",
+        subtitle: "浏览从这里开始，例如 /Music",
         value: draft.rootPath,
         action: { kind: "call", name: "accounts", args: { op: "field" } }
       }, env),
       choiceRow({
         title: "文件名编码",
-        depict: "服务器上的中文名乱码时换成 GBK",
+        subtitle: "服务器上的中文名乱码时换成 GBK",
         value: draft.encoding,
         capability: "accounts",
         options: [
@@ -173,7 +173,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
         id: "timeoutSec",
         control: "number",
         title: "超时（秒）",
-        depict: "连接与命令应答的超时，1 ~ 120",
+        subtitle: "连接与命令应答的超时，1 ~ 120",
         value: draft.timeoutSec,
         integer: true,
         min: 1,
@@ -298,7 +298,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       id: "testServerEnabled",
       control: "switch",
       title: "启动测试服务端",
-      depict: server.busy ? "正在处理…" : "打开后立即启动；关掉就停（端口也会释放）",
+      subtitle: server.busy ? "正在处理…" : "打开后立即启动；关掉就停（端口也会释放）",
       value: !!server.running,
       action: { kind: "call", name: "accounts", args: { op: "serverSwitch" } }
     }, env));
@@ -306,7 +306,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       id: "testServerRoot",
       control: "text",
       title: "挂载的目录",
-      depict: "本机上真实存在的目录，例如 D:/Music",
+      subtitle: "本机上真实存在的目录，例如 D:/Music",
       value: server.rootPath,
       action: { kind: "call", name: "accounts", args: { op: "serverField" } }
     }, env));
@@ -314,7 +314,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       id: "testServerPort",
       control: "number",
       title: "端口",
-      depict: "缺省 2121；被占用时启动会报错，填 0 让系统分配",
+      subtitle: "缺省 2121；被占用时启动会报错，填 0 让系统分配",
       value: server.port,
       integer: true,
       min: 1,
@@ -325,7 +325,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       id: "testServerUser",
       control: "text",
       title: "用户名",
-      depict: "拉账号时用这个用户名登录",
+      subtitle: "拉账号时用这个用户名登录",
       value: server.user,
       action: { kind: "call", name: "accounts", args: { op: "serverField" } }
     }, env));
@@ -333,7 +333,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       id: "testServerPassword",
       control: "password",
       title: "密码",
-      depict: server.passwordSet ? "已设置（不回显）；留空不改" : "",
+      subtitle: server.passwordSet ? "已设置（不回显）；留空不改" : "",
       value: "",
       action: { kind: "call", name: "accounts", args: { op: "serverField" } }
     }, env));

@@ -649,7 +649,7 @@ musicxx.ui.content.register({
     id: "accounts",
     slot: "musicxx.ui.page",
     title: "FTP 账号",
-    depict: "保存 / 测试 FTP 账号；测试通过后这个源就能在添加歌曲里用",
+    subtitle: "保存 / 测试 FTP 账号；测试通过后这个源就能在添加歌曲里用",
 }, function () {
     return accountsAnswer(FtpSource.viewEnv(null)).view;
 });
@@ -761,7 +761,7 @@ musicxx.capability.call("musicxx.source.define", {
     title: "FTP 文件",
     // 列表标签里的短名：歌单里显示成 `[FTP]`（不写就用 title）
     tag: "FTP",
-    depict: "地址里写「账号指纹/路径」，播放时由插件把文件转成本机 http 地址",
+    subtitle: "地址里写「账号指纹/路径」，播放时由插件把文件转成本机 http 地址",
     srcDoc: "3f9c1d7b/Music/Album/a.flac"
 }).then(function (result) {
     if (!result || result.ok !== true) {

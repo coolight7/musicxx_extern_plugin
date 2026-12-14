@@ -231,7 +231,7 @@ function cardView(args) {
         kit.inputRow({
             id: "fontPreviewInput",
             title: "输入框字体预览",
-            depict: "在这里输入文字，看输入框与提示文字用的字体",
+            subtitle: "在这里输入文字，看输入框与提示文字用的字体",
             value: "",
         }, env),
     );

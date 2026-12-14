@@ -63,14 +63,14 @@ ICON_IMAGE_SHORT[ICON_IMAGE_OIL] = "油画";
 ICON_IMAGE_SHORT[ICON_IMAGE_PIXEL] = "像素";
 ICON_IMAGE_SHORT[ICON_IMAGE_RAIN] = "雨幕";
 
-const ICON_IMAGE_DEPICTS = {};
-ICON_IMAGE_DEPICTS[ICON_IMAGE_HEAT] =
+const ICON_IMAGE_SUBTITLES = {};
+ICON_IMAGE_SUBTITLES[ICON_IMAGE_HEAT] =
     "当前歌曲图上叠一层向上升起的热气流扰动与轻微色散（着色器画，幅度可调）";
-ICON_IMAGE_DEPICTS[ICON_IMAGE_OIL] =
+ICON_IMAGE_SUBTITLES[ICON_IMAGE_OIL] =
     "按四个方向取局部色块最平滑的一块（Kuwahara 式），再提彩色、压色阶，像一层层颜料";
-ICON_IMAGE_DEPICTS[ICON_IMAGE_PIXEL] =
+ICON_IMAGE_SUBTITLES[ICON_IMAGE_PIXEL] =
     "按短边切成小方块、每块只取一次颜色并压到几档色阶，像老掌机的像素画";
-ICON_IMAGE_DEPICTS[ICON_IMAGE_RAIN] =
+ICON_IMAGE_SUBTITLES[ICON_IMAGE_RAIN] =
     "把歌曲图当作窗外的景色：玻璃被水汽打糊（模糊不均匀，水珠里反而看得清），" +
     "上面挂着大小不一的水珠（也在很慢地往下渗），几颗水珠拖着细水痕往下滑" +
     "（大多接近竖直，有快有慢），还有几道停在玻璃上的水路一直在折着画面";
@@ -104,7 +104,7 @@ function iconImageFogTexture() {
 function iconHeatData() {
     return {
         title: ICON_IMAGE_TITLES[ICON_IMAGE_HEAT],
-        depict: ICON_IMAGE_DEPICTS[ICON_IMAGE_HEAT],
+        subtitle: ICON_IMAGE_SUBTITLES[ICON_IMAGE_HEAT],
         view: backgroundView("shader/icon_heat.shaderbundle", {
             uCover: iconImageCoverTexture(true),
             uStrength: { kind: "const", value: 1 },
@@ -120,7 +120,7 @@ function iconHeatData() {
 function iconOilData() {
     return {
         title: ICON_IMAGE_TITLES[ICON_IMAGE_OIL],
-        depict: ICON_IMAGE_DEPICTS[ICON_IMAGE_OIL],
+        subtitle: ICON_IMAGE_SUBTITLES[ICON_IMAGE_OIL],
         view: backgroundView("shader/icon_oil.shaderbundle", {
             uCover: iconImageCoverTexture(true),
         }, {
@@ -139,7 +139,7 @@ function iconOilData() {
 function iconPixelData() {
     return {
         title: ICON_IMAGE_TITLES[ICON_IMAGE_PIXEL],
-        depict: ICON_IMAGE_DEPICTS[ICON_IMAGE_PIXEL],
+        subtitle: ICON_IMAGE_SUBTITLES[ICON_IMAGE_PIXEL],
         view: backgroundView("shader/icon_pixel.shaderbundle", {
             // 像素风要硬边：最近邻取样
             uCover: iconImageCoverTexture(false),
@@ -167,7 +167,7 @@ function iconPixelData() {
 function iconRainData() {
     return {
         title: ICON_IMAGE_TITLES[ICON_IMAGE_RAIN],
-        depict: ICON_IMAGE_DEPICTS[ICON_IMAGE_RAIN],
+        subtitle: ICON_IMAGE_SUBTITLES[ICON_IMAGE_RAIN],
         view: backgroundView("shader/icon_rain.shaderbundle", {
             uCover: iconImageCoverTexture(true),
             // 同一张图预先模糊过的版本："一片水汽"的底色（不是每帧算模糊）
@@ -197,7 +197,7 @@ function registerIconImageContent(entry) {
         id: entry.name,
         slot: ICON_IMAGE_SLOT_TYPE,
         title: data.title,
-        depict: data.depict,
+        subtitle: data.subtitle,
         order: entry.order,
     }, function () {
         return entry.data().view;

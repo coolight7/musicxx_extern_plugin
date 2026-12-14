@@ -82,17 +82,17 @@ inline pluginxx::ui::Json kitTemplate(const std::string_view name) {
         {"adaptLayout",
          R"KIT({"variants":[{"requires":["musicxx.AdaptLayout"],"template":{"kind":"musicxx.AdaptLayout","columnBody":"$columnBody","rowBody":"$rowBody","columnSecondBody":"$columnSecondBody","rowSecondBody":"$rowSecondBody","rowBodyRatio":"$rowBodyRatio","columnBodyRatio":"$columnBodyRatio","enableAnimations":"$enableAnimations"}},{"template":{"kind":"Column","children":"$rowBody"}}],"params":{"columnBody":null,"rowBody":null,"columnSecondBody":null,"rowSecondBody":null,"rowBodyRatio":0.5,"columnBodyRatio":0.5,"enableAnimations":false}})KIT"},
         {"settingRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"action":"$action","child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"depict","kind":"Text","text":"$depict","type":"caption","color":"hint"}]}},{"$require":"value","kind":"Text","text":"$value","type":"caption","color":"hint"}]}}}],"params":{"title":null,"depict":null,"value":null,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"action":"$action","child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"}]}},{"$require":"value","kind":"Text","text":"$value","type":"caption","color":"hint"}]}}}],"params":{"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
         {"switchRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"depict","kind":"Text","text":"$depict","type":"caption","color":"hint"}]}},{"kind":"Control","control":"switch","id":"$id","value":"$value","action":"$action"}]}}}],"params":{"id":null,"title":null,"depict":null,"value":null,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"}]}},{"kind":"Control","control":"switch","id":"$id","value":"$value","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
         {"inputRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"depict","kind":"Text","text":"$depict","type":"caption","color":"hint"},{"kind":"Control","control":"text","id":"$id","value":"$value","multiline":"$multiline","action":"$action"}]}}}],"params":{"id":null,"title":null,"depict":null,"value":null,"multiline":false,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"},{"kind":"Control","control":"text","id":"$id","value":"$value","multiline":"$multiline","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"multiline":false,"action":null}})KIT"},
         {"passwordRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"depict","kind":"Text","text":"$depict","type":"caption","color":"hint"},{"kind":"Control","control":"password","id":"$id","value":"$value","action":"$action"}]}}}],"params":{"id":null,"title":null,"depict":null,"value":null,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"},{"kind":"Control","control":"password","id":"$id","value":"$value","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
         {"selectRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"depict","kind":"Text","text":"$depict","type":"caption","color":"hint"},{"kind":"Control","control":"select","id":"$id","value":"$value","options":"$options","action":"$action"}]}}}],"params":{"id":null,"title":null,"depict":null,"value":null,"options":null,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"},{"kind":"Control","control":"select","id":"$id","value":"$value","options":"$options","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"options":null,"action":null}})KIT"},
         {"overlayRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"inset","padding":{"horizontal":12,"vertical":8},"action":{"kind":"call","name":"musicxx.ui.overlay.show","args":{"title":"$title","depict":"$depict","blocks":"$blocks","textConfirm":"$textConfirm"}},"child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","children":[{"kind":"Text","text":"$label"},{"$require":"value","kind":"Text","text":"$value","type":"caption","color":"hint"}]}}]}}}],"params":{"label":null,"value":null,"title":null,"depict":null,"blocks":null,"textConfirm":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"inset","padding":{"horizontal":12,"vertical":8},"action":{"kind":"call","name":"musicxx.ui.overlay.show","args":{"title":"$title","subtitle":"$subtitle","depict":"$subtitle","blocks":"$blocks","textConfirm":"$textConfirm"}},"child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","children":[{"kind":"Text","text":"$label"},{"$require":"value","kind":"Text","text":"$value","type":"caption","color":"hint"}]}}]}}}],"params":{"label":null,"value":null,"title":null,"subtitle":null,"blocks":null,"textConfirm":null}})KIT"},
         {"shaderBlock",
          R"KIT({"variants":[{"requires":["musicxx.Shader"],"template":{"kind":"musicxx.Shader","bundle":"$bundle","args":"$args","speed":"$speed","maxFps":"$maxFps","animate":"$animate","resolutionScale":"$resolutionScale"}},{"template":{"kind":"Text","text":"（这个客户端不支持插件着色器）","type":"caption","color":"hint"}}],"params":{"bundle":null,"args":null,"speed":1,"maxFps":null,"animate":true,"resolutionScale":1}})KIT"},
         {"coverRow",
@@ -356,7 +356,7 @@ inline pluginxx::ui::Item adaptLayout(
 }
 
 /// 设置行：标题 + 说明 + 右侧当前值（整行可点且不带底色，右侧值用说明字号）
-/// 参数：title(text, 必填)、depict(text)、value(text)、action(action)
+/// 参数：title(text, 必填)、subtitle(text)、value(text)、action(action)
 inline pluginxx::ui::Item settingRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
@@ -365,7 +365,7 @@ inline pluginxx::ui::Item settingRow(
 }
 
 /// 开关行：标题 + 说明 + 右侧开关（不带底色，值变化即派发动作、参数带 id 与当前值）
-/// 参数：id(string, 必填)、title(text, 必填)、depict(text)、value(json)、action(action)
+/// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、action(action)
 inline pluginxx::ui::Item switchRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
@@ -374,7 +374,7 @@ inline pluginxx::ui::Item switchRow(
 }
 
 /// 输入行：标题 + 说明 + 输入框（不带底色，输入完成即派发动作）
-/// 参数：id(string, 必填)、title(text, 必填)、depict(text)、value(json)、multiline(bool, 默认 false)、action(action)
+/// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、multiline(bool, 默认 false)、action(action)
 inline pluginxx::ui::Item inputRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
@@ -383,7 +383,7 @@ inline pluginxx::ui::Item inputRow(
 }
 
 /// 密码输入行：标题 + 说明 + 遮住的输入框（带眼睛按钮，输入完成即派发动作）
-/// 参数：id(string, 必填)、title(text, 必填)、depict(text)、value(json)、action(action)
+/// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、action(action)
 inline pluginxx::ui::Item passwordRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
@@ -392,7 +392,7 @@ inline pluginxx::ui::Item passwordRow(
 }
 
 /// 下拉选择行：标题 + 说明 + 下拉框（选中即派发动作；候选项只有一行标题时用它）
-/// 参数：id(string, 必填)、title(text, 必填)、depict(text)、value(json)、options(options, 必填)、action(action)
+/// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、options(options, 必填)、action(action)
 inline pluginxx::ui::Item selectRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
@@ -401,7 +401,7 @@ inline pluginxx::ui::Item selectRow(
 }
 
 /// 点击打开浮层的行（零代码：动作就是官方能力 musicxx.ui.overlay.show）
-/// 参数：label(text, 必填)、value(text)、title(text)、depict(text)、blocks(items, 必填)、textConfirm(text)
+/// 参数：label(text, 必填)、value(text)、title(text)、subtitle(text)、blocks(items, 必填)、textConfirm(text)
 inline pluginxx::ui::Item overlayRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr

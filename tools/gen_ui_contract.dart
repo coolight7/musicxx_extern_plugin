@@ -552,8 +552,8 @@ String _docSlots(List<Map<String, Object?>> slots) {
   out.writeln(
     '    title: "示例行",                    // 给人看的名字, 可选样式槽位的候选列表用它',
   );
-  out.writeln('    depict: "插在播放列表顶部",          // 一句话说明 (可省)');
-  out.writeln('    deps: ["musicxx.song.name"],        // 只订阅用到的变量');
+  out.writeln('    subtitle: "插在播放列表顶部",        // 一句话说明 (可省)');
+  out.writeln('    inputs: ["musicxx.song.name"],      // 只订阅用到的变量 (旧名 deps 仍能读)');
   out.writeln('    order: 10,');
   out.writeln('}, function (ctx) {');
   out.writeln('    return { json: { blocks: [ /* … */ ] } };');

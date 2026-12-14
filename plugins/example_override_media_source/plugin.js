@@ -513,7 +513,7 @@ function declareSourceTypes() {
     musicxx.capability.call("musicxx.source.define", {
         id: TYPE_PLUGIN_BILI,
         title: "B 站（插件解析）",
-        depict: "地址里写 BV 号，插件自己查 B 站接口换播放地址与请求头",
+        subtitle: "地址里写 BV 号，插件自己查 B 站接口换播放地址与请求头",
         srcDoc: "BV1GJ411x7h7",
     }).then(function (result) {
         if (!result || result.ok !== true) {
@@ -525,7 +525,7 @@ function declareSourceTypes() {
     musicxx.capability.call("musicxx.source.define", {
         id: TYPE_PROXY_LOCAL,
         title: "本地文件（HTTP 代理）",
-        depict: "地址里写本地文件路径，插件把它挂到自己的 HTTP 服务上，播放器拿到一个 http 地址",
+        subtitle: "地址里写本地文件路径，插件把它挂到自己的 HTTP 服务上，播放器拿到一个 http 地址",
         srcDoc: "D:/music/a.mp3 或 file:///D:/music/a.mp3",
     }).then(function (result) {
         if (!result || result.ok !== true) {
@@ -589,7 +589,7 @@ function settingsView(args, override) {
             kit.switchRow({
                 id: "overrideBili",
                 title: "覆盖内置 Bili 解析",
-                depict: "用 BV 号查 B 站接口，回答音频直链 + Referer/Origin/UA；多 P 视频自动交回主程序",
+                subtitle: "用 BV 号查 B 站接口，回答音频直链 + Referer/Origin/UA；多 P 视频自动交回主程序",
                 value: overrideBili,
                 action: "setSwitch",
             }, env),
@@ -602,7 +602,7 @@ function settingsView(args, override) {
             kit.switchRow({
                 id: "pluginBiliEnabled",
                 title: "自定义音源 plugin_bili",
-                depict: "地址写 plugin.<插件 id>.plugin_bili://<BV 号>，播放时同样换成直链（关掉后该来源解析失败）",
+                subtitle: "地址写 plugin.<插件 id>.plugin_bili://<BV 号>，播放时同样换成直链（关掉后该来源解析失败）",
                 value: pluginBili,
                 action: "setSwitch",
             }, env),
@@ -615,7 +615,7 @@ function settingsView(args, override) {
             kit.switchRow({
                 id: "proxyLocalEnabled",
                 title: "本地文件走 HTTP（plugin_proxy_local）",
-                depict: "地址写 plugin.<插件 id>.plugin_proxy_local://<本地路径>，播放时由插件框架的 HTTP 服务把文件流给播放器（支持 Range）",
+                subtitle: "地址写 plugin.<插件 id>.plugin_proxy_local://<本地路径>，播放时由插件框架的 HTTP 服务把文件流给播放器（支持 Range）",
                 value: proxyLocal,
                 action: "setSwitch",
             }, env),

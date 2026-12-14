@@ -253,7 +253,7 @@
       "doc": "设置行：标题 + 说明 + 右侧当前值（整行可点且不带底色，右侧值用说明字号）",
       "params": [
         { "name": "title", "type": "text", "required": true },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "value", "type": "text" },
         { "name": "action", "type": "action" }
       ],
@@ -276,7 +276,7 @@
                     "gap": 2,
                     "children": [
                       { "kind": "Text", "text": "$title" },
-                      { "$require": "depict", "kind": "Text", "text": "$depict", "type": "caption", "color": "hint" }
+                      { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" }
                     ]
                   }
                 },
@@ -293,7 +293,7 @@
       "params": [
         { "name": "id", "type": "string", "required": true },
         { "name": "title", "type": "text", "required": true },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "value", "type": "json" },
         { "name": "action", "type": "action" }
       ],
@@ -315,7 +315,7 @@
                     "gap": 2,
                     "children": [
                       { "kind": "Text", "text": "$title" },
-                      { "$require": "depict", "kind": "Text", "text": "$depict", "type": "caption", "color": "hint" }
+                      { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" }
                     ]
                   }
                 },
@@ -338,7 +338,7 @@
       "params": [
         { "name": "id", "type": "string", "required": true },
         { "name": "title", "type": "text", "required": true },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "value", "type": "json" },
         { "name": "multiline", "type": "bool", "default": false },
         { "name": "action", "type": "action" }
@@ -354,7 +354,7 @@
               "gap": 6,
               "children": [
                 { "kind": "Text", "text": "$title" },
-                { "$require": "depict", "kind": "Text", "text": "$depict", "type": "caption", "color": "hint" },
+                { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" },
                 {
                   "kind": "Control",
                   "control": "text",
@@ -375,7 +375,7 @@
       "params": [
         { "name": "id", "type": "string", "required": true },
         { "name": "title", "type": "text", "required": true },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "value", "type": "json" },
         { "name": "action", "type": "action" }
       ],
@@ -390,7 +390,7 @@
               "gap": 6,
               "children": [
                 { "kind": "Text", "text": "$title" },
-                { "$require": "depict", "kind": "Text", "text": "$depict", "type": "caption", "color": "hint" },
+                { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" },
                 {
                   "kind": "Control",
                   "control": "password",
@@ -410,7 +410,7 @@
       "params": [
         { "name": "id", "type": "string", "required": true },
         { "name": "title", "type": "text", "required": true },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "value", "type": "json" },
         { "name": "options", "type": "options", "required": true },
         { "name": "action", "type": "action" }
@@ -426,7 +426,7 @@
               "gap": 6,
               "children": [
                 { "kind": "Text", "text": "$title" },
-                { "$require": "depict", "kind": "Text", "text": "$depict", "type": "caption", "color": "hint" },
+                { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" },
                 {
                   "kind": "Control",
                   "control": "select",
@@ -448,7 +448,7 @@
         { "name": "label", "type": "text", "required": true },
         { "name": "value", "type": "text" },
         { "name": "title", "type": "text" },
-        { "name": "depict", "type": "text" },
+        { "name": "subtitle", "type": "text" },
         { "name": "blocks", "type": "items", "required": true },
         { "name": "textConfirm", "type": "text" }
       ],
@@ -463,7 +463,8 @@
               "name": "musicxx.ui.overlay.show",
               "args": {
                 "title": "$title",
-                "depict": "$depict",
+                "subtitle": "$subtitle",
+                "depict": "$subtitle",
                 "blocks": "$blocks",
                 "textConfirm": "$textConfirm"
               }

@@ -224,7 +224,7 @@ musicxx.capability.register("drive.list", function (args) {
   **第二行是它在 FTP 上的路径**（同名文件能分清）；
 - 行高、字重、封面与内置歌曲列表一致（都由主程序画）；完整文件名放在 `data.song.fileName`，
   播放、缓存、下载按它走，**不要去掉后缀**；
-- 注册在槽位 `musicxx.ui.search.type` 上（`search.js`），`deps` 只用
+- 注册在槽位 `musicxx.ui.search.type` 上（`search.js`），`inputs` 只用
   `scope:musicxx.search.keyword` / `scope:musicxx.search.request` / `.type`；
 - **打字不触发搜索**，点了搜索才搜；同一个词再点一次也会重搜；
 - 生成函数不等网络：搜完调 `musicxx.ui.slot.update` 让主程序再问一次

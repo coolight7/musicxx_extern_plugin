@@ -428,7 +428,7 @@ function registerPages() {
         id: HOME_VIEW_ID,
         slot: "musicxx.ui.page",
         title: PLUGIN_TITLE,
-        depict: "六种背景样式与歌曲图接管的说明",
+        subtitle: "六种背景样式与歌曲图接管的说明",
     }, function () {
         return cardView({ view: HOME_VIEW_ID });
     });

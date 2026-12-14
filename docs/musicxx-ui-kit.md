@@ -32,12 +32,12 @@
 | `varValue` | `name`* `fallback` `unit` | 把某个变量绑定成值（`{"var": …}`），可用在尺寸 / 进度 / 开关等值位置 |
 | `dirListView` | `path` `items`* `multi`=false `showPath`=true `pathAction` `itemAction` `selectAction` `refreshAction` `loadMoreAction` `height` `emptyText` | 目录列表：一层目录的条目 + 顶部路径栏（栏里的「上一级」按钮）+ 可选的多选勾选框，可以下拉刷新与滚到底加载更多；进入目录与勾选态都由插件自己维护（不认识它的客户端退回普通列表；行样式由客户端定） |
 | `adaptLayout` | `columnBody`* `rowBody`* `columnSecondBody` `rowSecondBody` `rowBodyRatio`=0.5 `columnBodyRatio`=0.5 `enableAnimations`=false | 按窗口宽高比切换两套内容：竖屏（宽高比 < 1）用 columnBody、横屏用 rowBody；给了第二套就按比例分两栅；不认识它的客户端用 rowBody |
-| `settingRow` | `title`* `depict` `value` `action` | 设置行：标题 + 说明 + 右侧当前值（整行可点且不带底色，右侧值用说明字号） |
-| `switchRow` | `id`* `title`* `depict` `value` `action` | 开关行：标题 + 说明 + 右侧开关（不带底色，值变化即派发动作、参数带 id 与当前值） |
-| `inputRow` | `id`* `title`* `depict` `value` `multiline`=false `action` | 输入行：标题 + 说明 + 输入框（不带底色，输入完成即派发动作） |
-| `passwordRow` | `id`* `title`* `depict` `value` `action` | 密码输入行：标题 + 说明 + 遮住的输入框（带眼睛按钮，输入完成即派发动作） |
-| `selectRow` | `id`* `title`* `depict` `value` `options`* `action` | 下拉选择行：标题 + 说明 + 下拉框（选中即派发动作；候选项只有一行标题时用它） |
-| `overlayRow` | `label`* `value` `title` `depict` `blocks`* `textConfirm` | 点击打开浮层的行（零代码：动作就是官方能力 musicxx.ui.overlay.show） |
+| `settingRow` | `title`* `subtitle` `value` `action` | 设置行：标题 + 说明 + 右侧当前值（整行可点且不带底色，右侧值用说明字号） |
+| `switchRow` | `id`* `title`* `subtitle` `value` `action` | 开关行：标题 + 说明 + 右侧开关（不带底色，值变化即派发动作、参数带 id 与当前值） |
+| `inputRow` | `id`* `title`* `subtitle` `value` `multiline`=false `action` | 输入行：标题 + 说明 + 输入框（不带底色，输入完成即派发动作） |
+| `passwordRow` | `id`* `title`* `subtitle` `value` `action` | 密码输入行：标题 + 说明 + 遮住的输入框（带眼睛按钮，输入完成即派发动作） |
+| `selectRow` | `id`* `title`* `subtitle` `value` `options`* `action` | 下拉选择行：标题 + 说明 + 下拉框（选中即派发动作；候选项只有一行标题时用它） |
+| `overlayRow` | `label`* `value` `title` `subtitle` `blocks`* `textConfirm` | 点击打开浮层的行（零代码：动作就是官方能力 musicxx.ui.overlay.show） |
 | `shaderBlock` | `bundle`* `args` `speed`=1 `maxFps` `animate`=true `resolutionScale`=1 | 插件着色器块（musicxx 专属组件；终端之类不认识它的客户端会跳过） |
 | `coverRow` | `cover`* `title`* `subtitle` `trailing` `size`=40 `action` | 带封面的行：封面 + 标题 + 副标题 + 可选右侧状态（不带底色；取不到图片时显示标题） |
 | `animScope` | `values`* `maxFps` `child`* | 动画作用域：声明通道表（名字 → 值表达式）并逐帧驱动子树（musicxx.AnimatedBuilder） |

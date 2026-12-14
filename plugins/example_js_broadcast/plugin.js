@@ -17,7 +17,7 @@ musicxx.broadcast.declare({
   id: "tip.start",
   cache: "latest",
   title: "开场提示",
-  depict: "为真时播放页显示一句开场提示",
+  subtitle: "为真时播放页显示一句开场提示",
 });
 musicxx.broadcast.publish("tip.start", false);
 

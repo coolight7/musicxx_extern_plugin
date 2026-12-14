@@ -56,7 +56,7 @@ musicxx-cli call probe --plugin example_js_playing_bg
 ```js
 {
     title: "示例播放页背景 · 模糊",
-    depict: "封面高斯模糊后放大铺满屏幕…",
+    subtitle: "封面高斯模糊后放大铺满屏幕…",
     view: {
         kind: "musicxx.Shader",               // 根块直接写着色器就铺满整页（不用包 Expanded）
         bundle: "shader/heat.shaderbundle",
@@ -82,7 +82,7 @@ musicxx-cli call probe --plugin example_js_playing_bg
 | 文件 | 只做什么 |
 |---|---|
 | `pluginxx_ui_kit.js` / `musicxx_ui_kit.js` | 界面 kit（`pwsh tools/sync_ui_kit.ps1` 复制，不要手改） |
-| `backgrounds.js` | 六个样式的声明数据（`title` / `depict` / `view` 块树，块里的 `args` 带封面纹理与块速度）、样式与 UI 项 id 的对照表、注册函数 |
+| `backgrounds.js` | 六个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理与块速度）、样式与 UI 项 id 的对照表、注册函数 |
 | `icons.js` | 歌曲图内容的四种效果（`iconHeat` / `iconOil` / `iconPixel` / `iconRain`）的声明与注册函数、设置页用的状态文字 |
 | `palette.js` | 封面取色：六种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
 | `views.js` | 说明页 / 设置页 / 频谱页的视图（含「歌曲图内容」那一栏），以及频谱动作的异步状态 |

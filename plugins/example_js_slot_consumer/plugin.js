@@ -3,7 +3,7 @@
 /// `UISlot` 块只做一件事：在这个位置上显示另一个槽位的内容。
 ///
 /// - `slot`：要嵌的槽位（应用已有的位置，或插件声明的 `plugin.<插件 id>.ui.<名字>`）；
-/// - `args`：传给那份内容的参数，在它那边是变量 `scope:musicxx.slot.args`（`deps` 里声明才会重生成）；
+/// - `args`：传给那份内容的参数，在它那边是变量 `scope:musicxx.slot.args`（`inputs` 里声明才会重生成）；
 /// - `fallback`：槽位被撤销 / 里面没有内容 / 对方插件没装时画这个（不写就留空）。
 ///
 /// 嵌套深度上限 4；自己嵌自己会按"循环"处理画 `fallback`。配套示例是
@@ -17,7 +17,7 @@ musicxx.ui.content.register({
     id: "nested",
     slot: "musicxx.ui.playing.lyric.bottom",
     title: "歌词页底部的嵌套槽位",
-    depict: "这块里再嵌别的插件声明的槽位（UISlot）",
+    subtitle: "这块里再嵌别的插件声明的槽位（UISlot）",
     order: 20,
 }, function () {
     return {

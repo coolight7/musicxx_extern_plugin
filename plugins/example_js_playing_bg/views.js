@@ -136,7 +136,7 @@ function iconStateText() {
 ///
 /// 两侧都放进 `Expanded`（左 3 右 2），文字各自在给定宽度里换行 —— 不论状态文字多长
 /// 都不会溢出（`kit.listRow` 的右侧文本没有宽度约束，长文本会把整行撑出可见区域）。
-function infoRow(title, depict, value) {
+function infoRow(title, subtitle, value) {
     const left = {
         kind: "Expanded",
         flex: 3,
@@ -145,7 +145,7 @@ function infoRow(title, depict, value) {
             gap: 2,
             children: [
                 { kind: "Text", text: title },
-                { kind: "Text", text: depict, type: "caption", color: "hint" },
+                { kind: "Text", text: subtitle, type: "caption", color: "hint" },
             ],
         },
     };
@@ -185,7 +185,7 @@ function infoRow(title, depict, value) {
 /// 宽度取 `XXSwitchBool` 自己的尺寸（190×100 设计像素，是定宽控件）。
 const SWITCH_BOX_WIDTH = 190;
 
-function switchControl(id, title, depict, value) {
+function switchControl(id, title, subtitle, value) {
     return {
         kind: "Block",
         variant: "plain",
@@ -203,7 +203,7 @@ function switchControl(id, title, depict, value) {
                         gap: 2,
                         children: [
                             { kind: "Text", text: title },
-                            { kind: "Text", text: depict, type: "caption", color: "hint" },
+                            { kind: "Text", text: subtitle, type: "caption", color: "hint" },
                         ],
                     },
                 },
@@ -469,7 +469,7 @@ function settingsView(args) {
                         })),
                     kit.settingRow({
                         title: "背景动画速率",
-                        depict: "『晶格』『光圈』『插件纹理铺底』的时间推进速度" +
+                        subtitle: "『晶格』『光圈』『插件纹理铺底』的时间推进速度" +
                             "（1x = 基准速度 1，可选 0.5x / 1x / 2x），改完立即生效",
                         value: bgRateText(configuredBgRateValue()),
                     }, env),
@@ -481,12 +481,12 @@ function settingsView(args) {
                     }, env),
                     kit.settingRow({
                         title: "插件纹理",
-                        depict: "把当前歌曲封面绑成纹理（『" + STYLE_TITLES[STYLE_BOUND] + "』的底层就是它）",
+                        subtitle: "把当前歌曲封面绑成纹理（『" + STYLE_TITLES[STYLE_BOUND] + "』的底层就是它）",
                         value: boundImageState,
                     }, env),
                     kit.settingRow({
                         title: "封面变化通知",
-                        depict: "注册处理器后收到 `musicxx.media.cover.changed`（只在封面真的换了时派发；" +
+                        subtitle: "注册处理器后收到 `musicxx.media.cover.changed`（只在封面真的换了时派发；" +
                             "载荷里没有图片字节）。取色预热也用这条频道",
                         value: coverHookBound ? "已绑定" : "已移除",
                     }, env),
@@ -568,14 +568,14 @@ function cardView(args) {
                     "不分析封面，零成本）。背景就是一棵块树，想叠文字 / 图片就多放几个块。",
             }, env),
             kit.hint({
-                text: "• 封面类三种 —— 『" + STYLE_TITLES[STYLE_BLUR] + "』：" + STYLE_DEPICTS[STYLE_BLUR] +
-                    "；『" + STYLE_TITLES[STYLE_CARD] + "』：" + STYLE_DEPICTS[STYLE_CARD] +
-                    "；『" + STYLE_TITLES[STYLE_VINYL] + "』：" + STYLE_DEPICTS[STYLE_VINYL] + "。",
+                text: "• 封面类三种 —— 『" + STYLE_TITLES[STYLE_BLUR] + "』：" + STYLE_SUBTITLES[STYLE_BLUR] +
+                    "；『" + STYLE_TITLES[STYLE_CARD] + "』：" + STYLE_SUBTITLES[STYLE_CARD] +
+                    "；『" + STYLE_TITLES[STYLE_VINYL] + "』：" + STYLE_SUBTITLES[STYLE_VINYL] + "。",
             }, env),
             kit.hint({
-                text: "• 图案类三种 —— 『" + STYLE_TITLES[STYLE_LATTICE] + "』：" + STYLE_DEPICTS[STYLE_LATTICE] +
-                    "；『" + STYLE_TITLES[STYLE_RING] + "』：" + STYLE_DEPICTS[STYLE_RING] +
-                    "；『" + STYLE_TITLES[STYLE_BOUND] + "』：" + STYLE_DEPICTS[STYLE_BOUND] +
+                text: "• 图案类三种 —— 『" + STYLE_TITLES[STYLE_LATTICE] + "』：" + STYLE_SUBTITLES[STYLE_LATTICE] +
+                    "；『" + STYLE_TITLES[STYLE_RING] + "』：" + STYLE_SUBTITLES[STYLE_RING] +
+                    "；『" + STYLE_TITLES[STYLE_BOUND] + "』：" + STYLE_SUBTITLES[STYLE_BOUND] +
                     "。『晶格』与『插件纹理铺底』用同一个 bundle，区别就是底层纹理来自当前歌曲封面" +
                     "（`args` 里的 `musicxx.cover`）还是插件自己绑定的图片（`musicxx.image.<key>`）。",
             }, env),
@@ -586,10 +586,10 @@ function cardView(args) {
             }, env),
             kit.hint({
                 text: "• 歌曲图内容（渲染槽位 player.icon.image）：本插件另注册了四种效果——『" +
-                    ICON_IMAGE_TITLES[ICON_IMAGE_HEAT] + "』：" + ICON_IMAGE_DEPICTS[ICON_IMAGE_HEAT] +
-                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_OIL] + "』：" + ICON_IMAGE_DEPICTS[ICON_IMAGE_OIL] +
-                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_PIXEL] + "』：" + ICON_IMAGE_DEPICTS[ICON_IMAGE_PIXEL] +
-                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_RAIN] + "』：" + ICON_IMAGE_DEPICTS[ICON_IMAGE_RAIN] +
+                    ICON_IMAGE_TITLES[ICON_IMAGE_HEAT] + "』：" + ICON_IMAGE_SUBTITLES[ICON_IMAGE_HEAT] +
+                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_OIL] + "』：" + ICON_IMAGE_SUBTITLES[ICON_IMAGE_OIL] +
+                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_PIXEL] + "』：" + ICON_IMAGE_SUBTITLES[ICON_IMAGE_PIXEL] +
+                    "；『" + ICON_IMAGE_TITLES[ICON_IMAGE_RAIN] + "』：" + ICON_IMAGE_SUBTITLES[ICON_IMAGE_RAIN] +
                     "。它们只换歌曲图里那张图：盒子尺寸、形状裁剪、描边、加载提示、点击播放 / 暂停与" +
                     "拖动切歌都还是主程序画，所以选哪一种都不影响手感。",
             }, env),

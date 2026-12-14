@@ -596,7 +596,7 @@ public:
     /// 功能埋点声明信息 (可读字段)
     struct MusicxxPluginPointSpec {
         const char* title  = ""; ///< 展示名 (缺省用 id)
-        const char* depict = ""; ///< 一句话说明
+        const char* depict = ""; ///< 一句话说明 (载荷里 subtitle 与 depict 都写; 字段名不改, 旧插件不用重编)
         const char* args   = ""; ///< 参数说明
         const char* result = ""; ///< 结果说明
     };
@@ -607,6 +607,8 @@ public:
         utilxx_base::Json payload = utilxx_base::Json::object();
         payload["id"] = id ? id : "";
         payload["title"] = spec.title ? spec.title : "";
+        // 一句话说明: 新名 subtitle 与旧名 depict 都写 (应用按自己的名字读)
+        payload["subtitle"] = spec.depict ? spec.depict : "";
         payload["depict"] = spec.depict ? spec.depict : "";
         payload["args"] = spec.args ? spec.args : "";
         payload["result"] = spec.result ? spec.result : "";

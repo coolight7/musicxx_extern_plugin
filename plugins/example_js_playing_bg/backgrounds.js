@@ -6,7 +6,7 @@
 /// - 图案类：『晶格』（lattice）/『光圈』（ring）/『插件纹理铺底』（bound）—— 画面是着色器画的，
 ///   其中『晶格』与『插件纹理铺底』共用一个 bundle，区别在底层纹理从哪来。
 ///
-/// 每种样式的 `data` 只有 `title` / `depict` / `view` 三个字段：**背景是一棵块树**，
+/// 每种样式的 `data` 只有 `title` / `subtitle` / `view` 三个字段：**背景是一棵块树**，
 /// 着色器只是里面的一个 `musicxx.Shader` 块（`bundle` + `args` + 帧率 / 分辨率 / 速度），
 /// 纹理（封面 / 插件绑定的图片）写在块的 `args` 里。播放页前景（三色 + 是否用遮罩外观）
 /// 不写在 UI 项里：样式被选中后由 palette.js 调 `musicxx.ui.playing.foreground.set`。
@@ -99,19 +99,19 @@ STYLE_SHORT[STYLE_LATTICE] = "晶格";
 STYLE_SHORT[STYLE_RING] = "光圈";
 STYLE_SHORT[STYLE_BOUND] = "插件纹理";
 
-const STYLE_DEPICTS = {};
-STYLE_DEPICTS[STYLE_BLUR] =
+const STYLE_SUBTITLES = {};
+STYLE_SUBTITLES[STYLE_BLUR] =
     "封面高斯模糊后放大铺满屏幕、缓慢四处漂移；模糊程度 0~30、放大倍数 1~3 可调";
-STYLE_DEPICTS[STYLE_CARD] =
+STYLE_SUBTITLES[STYLE_CARD] =
     "封面主色做渐变底、清晰封面贴着屏幕边缘铺一片（自由边模糊、图片占比可调），按主题叠亮暗遮罩";
-STYLE_DEPICTS[STYLE_VINYL] =
+STYLE_SUBTITLES[STYLE_VINYL] =
     "封面主色铺底，中间一张黑胶唱片（音轨纹路 + 左上柔光），盘心是缓慢旋转的歌曲封面，" +
     "盘沿上方一支白色唱臂（转轴 + 折线臂管 + 一小段唱头壳，轻拟物淡阴影）压在盘面外圈；转速档位可调";
-STYLE_DEPICTS[STYLE_LATTICE] =
+STYLE_SUBTITLES[STYLE_LATTICE] =
     "跟随封面配色的晶格化动态背景（固定格子大小的随机点切块 + 模糊封面铺底，只随时间缓慢漂移）";
-STYLE_DEPICTS[STYLE_RING] =
+STYLE_SUBTITLES[STYLE_RING] =
     "64 个频点从正上方顺时针排成一圈，尖角跟着音乐向内/向外突出，相邻尖角用直线连成蛛网，圆心是圆形封面";
-STYLE_DEPICTS[STYLE_BOUND] =
+STYLE_SUBTITLES[STYLE_BOUND] =
     "与『晶格』同一个 bundle，但底层纹理是插件自己绑定的图片（先在设置页把当前封面绑成纹理）";
 
 /// 样式名（不是本插件的样式时返回空串）
@@ -270,7 +270,7 @@ function mappingColors() {
 function blurBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_BLUR],
-        depict: STYLE_DEPICTS[STYLE_BLUR],
+        subtitle: STYLE_SUBTITLES[STYLE_BLUR],
         view: backgroundView("shader/heat.shaderbundle", {
             uCover: coverTexture(BLUR_COVER_SIZE, configuredBlur()),
             uGlow: {
@@ -300,7 +300,7 @@ function blurBackgroundData() {
 function cardBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_CARD],
-        depict: STYLE_DEPICTS[STYLE_CARD],
+        subtitle: STYLE_SUBTITLES[STYLE_CARD],
         view: backgroundView("shader/card.shaderbundle", {
             // 封面卡片要是原图：不预模糊
             uCover: coverTexture(CARD_COVER_SIZE, 0),
@@ -343,7 +343,7 @@ function cardBackgroundData() {
 function vinylBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_VINYL],
-        depict: STYLE_DEPICTS[STYLE_VINYL],
+        subtitle: STYLE_SUBTITLES[STYLE_VINYL],
         view: backgroundView("shader/vinyl.shaderbundle", {
             // 盘心是圆裁的封面：纹理声明成正方形（圆内正好是它的内切圆）
             uCover: coverTexture(VINYL_COVER_SIZE, 0, true),
@@ -377,7 +377,7 @@ function vinylBackgroundData() {
 function latticeBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_LATTICE],
-        depict: STYLE_DEPICTS[STYLE_LATTICE],
+        subtitle: STYLE_SUBTITLES[STYLE_LATTICE],
         view: backgroundView("shader/bg.shaderbundle", Object.assign(mappingColors(), {
             "uCoverBack": coverTexture(LATTICE_COVER_SIZE, LATTICE_COVER_BLUR),
         }), {
@@ -394,7 +394,7 @@ function latticeBackgroundData() {
 function ringBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_RING],
-        depict: STYLE_DEPICTS[STYLE_RING],
+        subtitle: STYLE_SUBTITLES[STYLE_RING],
         view: backgroundView("shader/ring.shaderbundle", Object.assign(ringArgs(
             { kind: "source", name: "musicxx.icon.themeMapping.0" },
             { kind: "source", name: "musicxx.icon.themeMapping.1" },
@@ -419,7 +419,7 @@ function ringBackgroundData() {
 function boundBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_BOUND],
-        depict: STYLE_DEPICTS[STYLE_BOUND],
+        subtitle: STYLE_SUBTITLES[STYLE_BOUND],
         view: backgroundView("shader/bg.shaderbundle", Object.assign(mappingColors(), {
             "uCoverBack": imageTexture(BOUND_IMAGE_KEY),
         }), {
@@ -436,7 +436,7 @@ function boundBackgroundData() {
 function iconEntryData() {
     return {
         title: "隐藏歌曲图",
-        depict: "接管播放页中间的歌曲图：保留占位、不画内容；背景换回其它样式时自动交还",
+        subtitle: "接管播放页中间的歌曲图：保留占位、不画内容；背景换回其它样式时自动交还",
     };
 }
 
@@ -473,7 +473,7 @@ function registerBackgroundContent(entry) {
         id: entry.name,
         slot: "musicxx.ui.playing.background",
         title: data.title || entry.name,
-        depict: data.depict || "",
+        subtitle: data.subtitle || "",
         order: entry.order,
     }, function () {
         // 每次生成都重新取一遍：改参数（模糊程度 / 转速 / 倍率）之后让内容重出一份即可
@@ -508,7 +508,7 @@ function registerPluginEntries() {
         id: ITEM_NAME_ICON,
         slot: "musicxx.ui.playing.icon",
         title: icon.title,
-        depict: icon.depict,
+        subtitle: icon.subtitle,
         order: 40,
     }, iconContentView);
     musicxx.ui.item.register({

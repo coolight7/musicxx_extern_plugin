@@ -300,14 +300,14 @@ var FtpSearch = globalThis.FtpSearch || (globalThis.FtpSearch = {});
 /* ==================== 注册搜索类型 ==================== */
 
 /// 一份内容 = 一个搜索类型：`title` 是标签名，`order` 决定它排在内置类型之后的哪个位置。
-/// `deps` 里的两个变量缺一不可：少了哪个，点搜索时插件都收不到新关键词。
+/// `inputs` 里的两个变量缺一不可：少了哪个，点搜索时插件都收不到新关键词。
 musicxx.ui.content.register({
   id: "search",
   slot: "musicxx.ui.search.type",
   title: "FTP 音乐",
-  depict: "在 FTP 目录里按文件名搜索",
+  subtitle: "在 FTP 目录里按文件名搜索",
   order: 30,
-  deps: [
+  inputs: [
     "scope:musicxx.search.keyword",
     "scope:musicxx.search.request",
     "scope:musicxx.search.type"
