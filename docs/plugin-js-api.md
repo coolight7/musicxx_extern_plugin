@@ -939,7 +939,7 @@ musicxx.ui.content.register({
     id: "brandPlayBtn",
     slot: "musicxx.ui.playing.controlBar.playOrPause",
     title: "自己的播放按钮",
-    inputs: ["musicxx.player.playing", "musicxx.song.hasSong"],   // 要按状态变就声明要读的值
+    inputs: ["musicxx.player.playing", "musicxx.song.hasSong"],   // 生成函数要读的值（按状态换图标就把状态写进来）
 }, function (ctx) {
     return { blocks: [
         { kind: "Button", label: "", variant: "simple", icon: "resource/svg/play.svg",
@@ -1180,6 +1180,7 @@ musicxx.capability.register("toggleMySwitch", function () {
   拿到结果再 `musicxx.ui.content.push(id, {json: …})`；
 - `ctx` 里只有注册时 `inputs` 列过的变量（`musicxx.*` / `scope:musicxx.*` / `plugin.<自己>.*`）；
   变量变化时主程序只重新绑定值，**结构变了才重新调用生成函数**；
+  界面里 `$bind` / `{"var": …}` / 插值引用到的值由主程序自己订阅，不用写进 `inputs`；
 - **可选样式与页面背景的候选来自内容注册**：`musicxx.ui.playing.background` / `.icon` / `.icon.image` /
   `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `subtitle` / `order` / `routes` 在**注册时**给
   （用户选中之前就要在设置里看到名字）；

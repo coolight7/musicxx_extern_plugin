@@ -334,7 +334,7 @@ CapabilityContract withUiVariableBroadcasts(
         scope: 'app',
         type: type,
         options: const <String>[],
-        doc: '界面变量：写进内容的 `inputs` 就能读，订阅即拿到当前值。',
+        doc: '界面变量：生成函数要读就写进内容的 `inputs`；界面里 `\$bind` / `{"var": …}` 引用到的值主程序自己订阅。',
       ),
     );
   }

@@ -58,7 +58,7 @@ musicxx.ui.content.register({
     slot: "playing.songlist.top",       // 简称或全名
     title: "示例行",                    // 给人看的名字, 可选样式槽位的候选列表用它
     subtitle: "插在播放列表顶部",        // 一句话说明 (可省)
-    inputs: ["musicxx.song.name"],      // 只订阅用到的变量 (旧名 deps 仍能读)
+    inputs: ["musicxx.song.name"],      // 生成函数要读的变量 (旧名 deps 仍能读)
     order: 10,
 }, function (ctx) {
     return { json: { blocks: [ /* … */ ] } };

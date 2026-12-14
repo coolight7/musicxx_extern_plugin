@@ -52,7 +52,9 @@ JS 用 `musicxx.ui.content.register` / `musicxx.capability.register`），**字�
 | 值表达式 | `{"kind":"smooth","attackMs":20,"releaseMs":260,"of":{"kind":"source","name":"musicxx.spectrum.level"}}` | 每帧求值（尺寸 / 颜色 / 进度 / 文本都能"算"），见 §2.3.1 |
 
 变量 id 本身带点，而表达式里的 `.` 是取成员：`$bind` 里写 `musicxx.song.name` 就能直接
-读到那个值。`$bind` 引用的变量也要写进 `inputs`，否则变量变化时主程序不会重出这份内容。
+读到那个值。界面里引用到的值（`$bind`、`{"var": …}`、字符串插值）由主程序从生成结果里
+自己收集并订阅：值变了只重新求值，不重跑生成函数，所以**不用写进 `inputs`** ——
+`inputs` 只写生成函数自己要读的变量（见 §1.2）。
 
 变量有三种前缀，**能用在哪里由前缀决定**：
 
@@ -75,7 +77,7 @@ musicxx.ui.content.register({
     title: "播放列表页顶部",                      // 给人看的名字（可选样式槽位必须给）
     subtitle: "一行当前歌曲 + 打开更多菜单",       // 一句话说明（可选）
     order: 10,                                   // 同一槽位里的排序
-    inputs: ["musicxx.song.name"],                // 要读的变量（变化时重生成）
+    inputs: ["musicxx.song.name"],                // 生成函数要读的变量（变化时重生成）
     // routes: ["/songs"],                        // 只对普通页面背景有意义（注册时给）
     minIntervalMs: 0,                             // 重生成的最短间隔（0 = 不限）
 }, function (ctx) {
@@ -97,7 +99,8 @@ uiContentRegister("songlistHeader", MUSICXX_PLUGIN_UI_SLOT_PLAYING_SONGLIST_HEAD
 
 - `id` 用**短名**，框架补成 `plugin.<插件id>.<id>`；写全名时必须属于本插件命名空间（冒充别人返回 `-6`）；
 - `slot` 必须是已知槽位或**自己声明的槽位**（`musicxx.ui.slot.define`，见 §1.10），未知槽位返回 `-4`；
-- `inputs` 是要读的值 id 数组（`scope:` 开头的也要写进去），写错返回 `-1`；旧名 `deps` 仍能读；
+- `inputs` 是**生成函数要读**的值 id 数组（`scope:` 开头的也要写进去），写错返回 `-1`；旧名 `deps` 仍能读；
+  界面里 `$bind` / `{"var": …}` / 插值引用到的值不用列进来（主程序从生成结果里收，见 §1.1）；
 - 同一个 `id` 再注册 = **覆盖**这一份（保留排序位置）；
 - 内容数量与单份内容大小都不设上限；
 - 变化会推 `musicxx.ui.contents` 事件（载荷带该插件的全部内容）。
@@ -119,6 +122,8 @@ musicxx.ui.content.push("wholeBar", { json: { blocks: [] } });           // 直�
 ```
 
 - `inputs` 里的值变了 → 主程序先重新绑定（界面立刻看到新值），再让生成函数重出一份；
+- 界面里引用到的值（`$bind` / `{"var": …}` / 插值，`$bind` 写 `follow: false` 的除外）变了 →
+  只重新求值，不重跑生成函数；这些值不用写进 `inputs`，主程序从生成结果里自己收；
 - `title` / `subtitle` 是给人看的名字与说明；快照与事件里新旧名都写，新代码只写 `subtitle`；
 - `slot.update` 用的是**主程序最近一次给的变量**：插件传不了 context，但也不会拿到空变量；
   依赖变量的内容（搜索词、页面参数）就是靠它刷新的；

@@ -553,7 +553,7 @@ String _docSlots(List<Map<String, Object?>> slots) {
     '    title: "示例行",                    // 给人看的名字, 可选样式槽位的候选列表用它',
   );
   out.writeln('    subtitle: "插在播放列表顶部",        // 一句话说明 (可省)');
-  out.writeln('    inputs: ["musicxx.song.name"],      // 只订阅用到的变量 (旧名 deps 仍能读)');
+  out.writeln('    inputs: ["musicxx.song.name"],      // 生成函数要读的变量 (旧名 deps 仍能读)');
   out.writeln('    order: 10,');
   out.writeln('}, function (ctx) {');
   out.writeln('    return { json: { blocks: [ /* … */ ] } };');
@@ -574,8 +574,10 @@ String _docVariables(List<Map<String, Object?>> variables) {
   );
   out.writeln();
   out.writeln('变量可以写在界面的任何值位置：`{"var": "音乐歌曲名变量"}` 或字符串里的 `{变量 id}`。');
-  out.writeln('内容注册时在 `inputs` 里声明用到的变量，主程序只订阅这些：变化时先重新绑定（立刻看到新值），');
-  out.writeln('再让插件重新生成一次结构（串行，只保留最新一次）。');
+  out.writeln('内容注册时在 `inputs` 里声明**生成函数要读的**变量：这些变量变化时主程序先重新绑定');
+  out.writeln('（立刻看到新值），再让插件重新生成一次结构（串行，只保留最新一次）。');
+  out.writeln('界面里 `\$bind` / `{"var": …}` / 插值引用到的值不用写进 `inputs`：主程序从生成结果里');
+  out.writeln('自己收集并订阅，它们变了只重新求值，不重跑生成函数。');
   out.writeln();
   out.writeln('三种前缀：');
   out.writeln();

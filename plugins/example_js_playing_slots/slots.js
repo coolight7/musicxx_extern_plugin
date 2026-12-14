@@ -12,7 +12,9 @@
 ///
 /// 内容在注册时只给"名字 + 生成函数"，主程序要用这份内容时才调生成函数（见本文件里
 /// 每个 `musicxx.ui.content.register` 的第二个参数）。插在页面上的那一份**没有参数**，
-/// 靠 `inputs` 声明用到的变量：变量变化时主程序先重新绑定，再让生成函数重出一份。
+/// 靠 `inputs` 声明**生成函数要读的**变量：这些变量变化时主程序先重新绑定，再让生成函数
+/// 重出一份。界面里 `$bind` / `{"var": …}` / 文本插值引用到的值不用写进 `inputs` ——
+/// 主程序从生成结果里自己收，它们变了只重新求值，不重跑生成函数。
 ///
 /// 本文件只写"注册内容"与生成函数，视图在 views.js，顶层调用在 plugin.js。
 
@@ -117,13 +119,14 @@ function applyLyricTip(enabled) {
 function registerInsertSlots(lyricTipEnabled) {
     applyLyricTip(lyricTipEnabled);
     // 生成函数拿到的是声明过的输入变量（这里的键就是 inputs 里的 id）；
-    // 界里用 `$bind` 取的名字也要在这里声明，否则变量变了不会重出内容。
+    // `inputs` 只写生成函数真正读的：这里只用歌名写“当前播放：…”那一行，
+    // 界面里 `$bind` 另外引用的歌手名不用写进来（值变了主程序自己重新求值）。
     musicxx.ui.content.register({
         id: SLOT_NAME_SONGLIST_HEADER,
         slot: SLOT_SONGLIST_HEADER,
         title: "播放列表页顶部",
         order: 10,
-        inputs: ["musicxx.song.name", "musicxx.song.artist"],
+        inputs: ["musicxx.song.name"],
     }, function (ctx) {
         return songlistHeaderView(contentArgs(ctx));
     });

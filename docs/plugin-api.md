@@ -2590,6 +2590,7 @@ co_await uiSlotUpdate(MUSICXX_PLUGIN_UI_SLOT_PAGE);
 - **生成函数同步执行、必须快**：只做"把 ctx 变成 JSON"这一件事。要等网络 / 文件就先给一份"加载中"，
   拿到结果再 `content.push` / `uiContentPush`。
 - **变量变化只重新绑定值**，结构变了才重新调用生成函数；`inputs` 里列过的值才会进 ctx。
+  界面里 `$bind` / `{"var": …}` / 插值引用到的值由主程序从生成结果里自己收并订阅，不用写进 `inputs`。
 - **动作写法**：`call`（字符串短写也算）、`route`、`none`。
   改完状态用 `slot.update` / `content.push` 刷新，**动作不返回视图**。
 - 入口 / 按钮指向的页面内容必须真的注册（页面是内容，不再走同名能力）。
