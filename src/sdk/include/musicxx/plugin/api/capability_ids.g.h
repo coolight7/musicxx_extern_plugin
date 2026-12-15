@@ -221,6 +221,7 @@
 #define MUSICXX_BROADCAST_STATE_ENV "musicxx.state.env"
 #define MUSICXX_BROADCAST_STATE_UI_SLOTS "musicxx.state.uiSlots"
 #define MUSICXX_BROADCAST_STATE_SPECTRUM "musicxx.state.spectrum"
+#define MUSICXX_BROADCAST_VALUE_APP_FOREGROUND "musicxx.value.app.foreground"
 #define MUSICXX_BROADCAST_APP_VERSION "musicxx.app.version"
 #define MUSICXX_BROADCAST_APP_LANG "musicxx.app.lang"
 #define MUSICXX_BROADCAST_APP_PLATFORM "musicxx.app.platform"
@@ -229,6 +230,9 @@
 #define MUSICXX_BROADCAST_PLAYER_PLAYING "musicxx.player.playing"
 #define MUSICXX_BROADCAST_PLAYER_POSITION_MS "musicxx.player.positionMs"
 #define MUSICXX_BROADCAST_PLAYER_DURATION_MS "musicxx.player.durationMs"
+#define MUSICXX_BROADCAST_VALUE_PLAYER_VOLUME "musicxx.value.player.volume"
+#define MUSICXX_BROADCAST_VALUE_PLAYER_SPEED "musicxx.value.player.speed"
+#define MUSICXX_BROADCAST_VALUE_PLAYER_PITCH "musicxx.value.player.pitch"
 #define MUSICXX_BROADCAST_SONG_HAS_SONG "musicxx.song.hasSong"
 #define MUSICXX_BROADCAST_SONG_SID "musicxx.song.sid"
 #define MUSICXX_BROADCAST_SONG_NAME "musicxx.song.name"
@@ -430,6 +434,7 @@ static const MusicxxBroadcastDecl musicxxBroadcastDecls[] = {
     {"musicxx.state.env", 1, 0, 1, 1, 0},
     {"musicxx.state.uiSlots", 1, 0, 1, 1, 0},
     {"musicxx.state.spectrum", 1, 0, 1, 1, 0},
+    {"musicxx.value.app.foreground", 1, 0, 1, 0, 0},
     {"musicxx.app.version", 1, 0, 1, 0, 0},
     {"musicxx.app.lang", 1, 0, 1, 0, 0},
     {"musicxx.app.platform", 1, 0, 1, 0, 0},
@@ -438,6 +443,9 @@ static const MusicxxBroadcastDecl musicxxBroadcastDecls[] = {
     {"musicxx.player.playing", 1, 0, 1, 0, 0},
     {"musicxx.player.positionMs", 1, 0, 1, 0, 0},
     {"musicxx.player.durationMs", 1, 0, 1, 0, 0},
+    {"musicxx.value.player.volume", 1, 0, 1, 0, 0},
+    {"musicxx.value.player.speed", 1, 0, 1, 0, 0},
+    {"musicxx.value.player.pitch", 1, 0, 1, 0, 0},
     {"musicxx.song.hasSong", 1, 0, 1, 0, 0},
     {"musicxx.song.sid", 1, 0, 1, 0, 0},
     {"musicxx.song.name", 1, 0, 1, 0, 0},
@@ -488,6 +496,50 @@ static inline const MusicxxBroadcastDecl* musicxxBroadcastDeclOf(const char* id)
     for (size_t i = 0; i < musicxxBroadcastDeclCount; ++i) {
         if (strcmp(musicxxBroadcastDecls[i].id, id) == 0) {
             return &musicxxBroadcastDecls[i];
+        }
+    }
+    return NULL;
+}
+
+/* ==================== 界面变量的内部广播频道 ==================== */
+
+/// 界面变量 → 内部广播频道（与能力同名的变量不能占频道，值发到内部频道）
+typedef struct MusicxxUiValueChannel {
+    const char* variable_id;
+    const char* channel_id;
+} MusicxxUiValueChannel;
+
+static const MusicxxUiValueChannel musicxxUiValueChannels[] = {
+    {"musicxx.app.foreground", "musicxx.value.app.foreground"},
+    {"musicxx.player.volume", "musicxx.value.player.volume"},
+    {"musicxx.player.speed", "musicxx.value.player.speed"},
+    {"musicxx.player.pitch", "musicxx.value.player.pitch"},
+};
+
+/// 映射条数（表为空时那一行是占位，不算在内）
+static const size_t musicxxUiValueChannelCount = 4;
+
+/// 界面变量的广播频道 id（没有映射返回 NULL）
+static inline const char* musicxxUiValueChannelOf(const char* variableId) {
+    if (!variableId) {
+        return NULL;
+    }
+    for (size_t i = 0; i < musicxxUiValueChannelCount; ++i) {
+        if (strcmp(musicxxUiValueChannels[i].variable_id, variableId) == 0) {
+            return musicxxUiValueChannels[i].channel_id;
+        }
+    }
+    return NULL;
+}
+
+/// 内部广播频道对应的界面变量 id（不是内部频道返回 NULL）
+static inline const char* musicxxUiValueVariableOf(const char* channelId) {
+    if (!channelId) {
+        return NULL;
+    }
+    for (size_t i = 0; i < musicxxUiValueChannelCount; ++i) {
+        if (strcmp(musicxxUiValueChannels[i].channel_id, channelId) == 0) {
+            return musicxxUiValueChannels[i].variable_id;
         }
     }
     return NULL;

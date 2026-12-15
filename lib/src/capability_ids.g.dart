@@ -494,6 +494,8 @@ abstract final class MusicxxBroadcastId {
   static const String stateUiSlots = 'musicxx.state.uiSlots';
   /// 当前频谱
   static const String stateSpectrum = 'musicxx.state.spectrum';
+  /// musicxx.value.app.foreground
+  static const String valueAppForeground = 'musicxx.value.app.foreground';
   /// musicxx.app.version
   static const String appVersion = 'musicxx.app.version';
   /// musicxx.app.lang
@@ -510,6 +512,12 @@ abstract final class MusicxxBroadcastId {
   static const String playerPositionMs = 'musicxx.player.positionMs';
   /// musicxx.player.durationMs
   static const String playerDurationMs = 'musicxx.player.durationMs';
+  /// musicxx.value.player.volume
+  static const String valuePlayerVolume = 'musicxx.value.player.volume';
+  /// musicxx.value.player.speed
+  static const String valuePlayerSpeed = 'musicxx.value.player.speed';
+  /// musicxx.value.player.pitch
+  static const String valuePlayerPitch = 'musicxx.value.player.pitch';
   /// musicxx.song.hasSong
   static const String songHasSong = 'musicxx.song.hasSong';
   /// musicxx.song.sid
@@ -588,6 +596,7 @@ abstract final class MusicxxBroadcastId {
     stateEnv,
     stateUiSlots,
     stateSpectrum,
+    valueAppForeground,
     appVersion,
     appLang,
     appPlatform,
@@ -596,6 +605,9 @@ abstract final class MusicxxBroadcastId {
     playerPlaying,
     playerPositionMs,
     playerDurationMs,
+    valuePlayerVolume,
+    valuePlayerSpeed,
+    valuePlayerPitch,
     songHasSong,
     songSid,
     songName,
@@ -3498,6 +3510,18 @@ abstract final class MusicxxCapabilityCatalogue {
       depict: '`cache: latest` 的广播频道：所有者发布，插件订阅即拿到当前值，也可以同步读',
     ),
     MusicxxBroadcastDecl(
+      id: 'musicxx.value.app.foreground',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '',
+      depict: '应用是否在前台',
+    ),
+    MusicxxBroadcastDecl(
       id: 'musicxx.app.version',
       cache: 'latest',
       publish: 'owner',
@@ -3592,6 +3616,42 @@ abstract final class MusicxxCapabilityCatalogue {
       options: <String>[],
       title: '',
       depict: '当前歌曲总时长（毫秒）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.value.player.volume',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '音量（0~100）',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.value.player.speed',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '播放速度',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.value.player.pitch',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'number',
+      options: <String>[],
+      title: '',
+      depict: '音调',
     ),
     MusicxxBroadcastDecl(
       id: 'musicxx.song.hasSong',
@@ -3908,4 +3968,30 @@ abstract final class MusicxxCapabilityCatalogue {
   /// 这个 id 是不是声明过的广播
   static bool declaresBroadcast(String id) =>
       _broadcastIndex.containsKey(id);
+}
+
+/// 界面变量 → 内部广播频道 id
+///
+/// 与能力同名的变量（`musicxx.player.speed` 这类）不能占频道：派发入口会把它当广播。
+/// 它们的值发到内部频道，读、订阅与发布都按这张表换。
+const Map<String, String> kMusicxxUiValueChannels = <String, String>{
+  'musicxx.app.foreground': 'musicxx.value.app.foreground',
+  'musicxx.player.volume': 'musicxx.value.player.volume',
+  'musicxx.player.speed': 'musicxx.value.player.speed',
+  'musicxx.player.pitch': 'musicxx.value.player.pitch',
+};
+
+/// 界面变量的广播频道 id（没有映射时就是它自己）
+String uiValueChannelOf(String variableId) =>
+    kMusicxxUiValueChannels[variableId] ?? variableId;
+
+/// 内部广播频道对应的界面变量 id（不是内部频道返回空串）
+String uiValueVariableOf(String channelId) {
+  for (final MapEntry<String, String> entry
+      in kMusicxxUiValueChannels.entries) {
+    if (entry.value == channelId) {
+      return entry.key;
+    }
+  }
+  return "";
 }

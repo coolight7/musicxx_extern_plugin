@@ -257,13 +257,32 @@ final class BroadcastDeclaration {
 
 /// 定义文件的全部内容
 final class CapabilityContract {
-  CapabilityContract({required this.capabilities, required this.broadcasts});
+  CapabilityContract({
+    required this.capabilities,
+    required this.broadcasts,
+    this.uiValueChannels = const <String, String>{},
+  });
 
   final List<CapabilityDeclaration> capabilities;
   final List<BroadcastDeclaration> broadcasts;
+
+  /// 界面变量 → 它的广播频道 id
+  ///
+  /// 只记与能力同名的那些变量：它们的 id 不能占频道（派发入口会把它当能力），
+  /// 值发到内部频道 `musicxx.value.<名字>`。读、订阅、发布都按这张表换。
+  final Map<String, String> uiValueChannels;
 }
 
 /* ==================== 界面变量 ==================== */
+
+/// 与能力同名的界面变量用的内部广播频道 id：`musicxx.<段>.<段>` → `musicxx.value.<段>.<段>`
+String uiValueChannelOf(String variableId) {
+  const String prefix = 'musicxx.';
+  if (variableId.startsWith(prefix)) {
+    return 'musicxx.value.${variableId.substring(prefix.length)}';
+  }
+  return 'value.$variableId';
+}
 
 /// 把界面变量并进广播声明表
 ///
@@ -283,7 +302,8 @@ CapabilityContract withUiVariableBroadcasts(
     throw StateError('$variablesPath: 顶层必须是数组');
   }
   // 同名能力优先：`musicxx.player.speed` 这类 id 既是能力又是界面变量，
-  // 再声明成广播会把能力派发当成广播发布（派发入口会拒绝）
+  // 再声明成广播会把能力派发当成广播发布（派发入口会拒绝）。它们的值改发到
+  // 内部频道 `musicxx.value.<名字>`，表记在 [CapabilityContract.uiValueChannels]
   final Set<String> capabilityIds = <String>{
     for (final CapabilityDeclaration decl in base.capabilities) decl.id,
   };
@@ -296,6 +316,7 @@ CapabilityContract withUiVariableBroadcasts(
   final Set<String> dartNames = <String>{
     for (final BroadcastDeclaration decl in broadcasts) decl.dart,
   };
+  final Map<String, String> uiValueChannels = <String, String>{};
   for (final Object? item in raw) {
     if (item is! Map<String, Object?>) {
       throw StateError('$variablesPath: 每一项必须是对象');
@@ -309,21 +330,22 @@ CapabilityContract withUiVariableBroadcasts(
     if (type.isNotEmpty && !_broadcastTypes.contains(type)) {
       throw StateError('界面变量 $id: `type` 取值非法 `$type`');
     }
-    // 已经单独声明过的频道（例如 `musicxx.theme.mode`）：沿用原声明与它的说明；
-    // 与能力同名的变量不是频道（派发入口把这种 id 当能力）
+    // 与能力同名的变量：值发到内部频道（变量 id 本身还是它，内容的 `inputs` 不变）
+    String channel = id;
     if (capabilityIds.contains(id)) {
+      channel = uiValueChannelOf(id);
+      uiValueChannels[id] = channel;
+    }
+    if (!ids.add(channel)) {
       continue;
     }
-    if (!ids.add(id)) {
-      continue;
-    }
-    String dart = _variableDartName(id);
+    String dart = _variableDartName(channel);
     while (!dartNames.add(dart)) {
       dart = '${dart}Variable';
     }
     broadcasts.add(
       BroadcastDeclaration(
-        id: id,
+        id: channel,
         dart: dart,
         title: '',
         depict: _optionalString(item, 'depict'),
@@ -334,13 +356,16 @@ CapabilityContract withUiVariableBroadcasts(
         scope: 'app',
         type: type,
         options: const <String>[],
-        doc: '界面变量：生成函数要读就写进内容的 `inputs`；界面里 `\$bind` / `{"var": …}` 引用到的值主程序自己订阅。',
+        doc: channel == id
+            ? '界面变量：生成函数要读就写进内容的 `inputs`；界面里 `\$bind` / `{"var": …}` 引用到的值主程序自己订阅。'
+            : '界面变量 `$id` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。',
       ),
     );
   }
   return CapabilityContract(
     capabilities: base.capabilities,
     broadcasts: broadcasts,
+    uiValueChannels: uiValueChannels,
   );
 }
 
@@ -1200,6 +1225,33 @@ String generateDartIds(CapabilityContract contract) {
     ..writeln('  static bool declaresBroadcast(String id) =>')
     ..writeln('      _broadcastIndex.containsKey(id);')
     ..writeln('}');
+  sb
+    ..writeln()
+    ..writeln('/// 界面变量 → 内部广播频道 id')
+    ..writeln('///')
+    ..writeln('/// 与能力同名的变量（`musicxx.player.speed` 这类）不能占频道：派发入口会把它当广播。')
+    ..writeln('/// 它们的值发到内部频道，读、订阅与发布都按这张表换。')
+    ..writeln('const Map<String, String> kMusicxxUiValueChannels = <String, String>{');
+  for (final MapEntry<String, String> entry in contract.uiValueChannels.entries) {
+    sb.writeln('  ${_dartLiteral(entry.key)}: ${_dartLiteral(entry.value)},');
+  }
+  sb
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 界面变量的广播频道 id（没有映射时就是它自己）')
+    ..writeln('String uiValueChannelOf(String variableId) =>')
+    ..writeln('    kMusicxxUiValueChannels[variableId] ?? variableId;')
+    ..writeln()
+    ..writeln('/// 内部广播频道对应的界面变量 id（不是内部频道返回空串）')
+    ..writeln('String uiValueVariableOf(String channelId) {')
+    ..writeln('  for (final MapEntry<String, String> entry')
+    ..writeln('      in kMusicxxUiValueChannels.entries) {')
+    ..writeln('    if (entry.value == channelId) {')
+    ..writeln('      return entry.key;')
+    ..writeln('    }')
+    ..writeln('  }')
+    ..writeln('  return "";')
+    ..writeln('}');
   return sb.toString();
 }
 
@@ -1403,6 +1455,64 @@ String generateCppIds(CapabilityContract contract) {
     ..writeln('    for (size_t i = 0; i < musicxxBroadcastDeclCount; ++i) {')
     ..writeln('        if (strcmp(musicxxBroadcastDecls[i].id, id) == 0) {')
     ..writeln('            return &musicxxBroadcastDecls[i];')
+    ..writeln('        }')
+    ..writeln('    }')
+    ..writeln('    return NULL;')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/* ==================== 界面变量的内部广播频道 ==================== */')
+    ..writeln()
+    ..writeln('/// 界面变量 → 内部广播频道（与能力同名的变量不能占频道，值发到内部频道）')
+    ..writeln('typedef struct MusicxxUiValueChannel {')
+    ..writeln('    const char* variable_id;')
+    ..writeln('    const char* channel_id;')
+    ..writeln('} MusicxxUiValueChannel;')
+    ..writeln()
+    ..writeln('static const MusicxxUiValueChannel musicxxUiValueChannels[] = {');
+  for (final MapEntry<String, String> entry in contract.uiValueChannels.entries) {
+    sb.writeln('    {"${entry.key}", "${entry.value}"},');
+  }
+  if (contract.uiValueChannels.isEmpty) {
+    sb.writeln('    {NULL, NULL},');
+  }
+  sb
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 映射条数（表为空时那一行是占位，不算在内）')
+    ..writeln(
+      'static const size_t musicxxUiValueChannelCount = '
+      '${contract.uiValueChannels.length};',
+    )
+    ..writeln()
+    ..writeln('/// 界面变量的广播频道 id（没有映射返回 NULL）')
+    ..writeln(
+      'static inline const char* musicxxUiValueChannelOf(const char* variableId) {',
+    )
+    ..writeln('    if (!variableId) {')
+    ..writeln('        return NULL;')
+    ..writeln('    }')
+    ..writeln('    for (size_t i = 0; i < musicxxUiValueChannelCount; ++i) {')
+    ..writeln(
+      '        if (strcmp(musicxxUiValueChannels[i].variable_id, variableId) == 0) {',
+    )
+    ..writeln('            return musicxxUiValueChannels[i].channel_id;')
+    ..writeln('        }')
+    ..writeln('    }')
+    ..writeln('    return NULL;')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// 内部广播频道对应的界面变量 id（不是内部频道返回 NULL）')
+    ..writeln(
+      'static inline const char* musicxxUiValueVariableOf(const char* channelId) {',
+    )
+    ..writeln('    if (!channelId) {')
+    ..writeln('        return NULL;')
+    ..writeln('    }')
+    ..writeln('    for (size_t i = 0; i < musicxxUiValueChannelCount; ++i) {')
+    ..writeln(
+      '        if (strcmp(musicxxUiValueChannels[i].channel_id, channelId) == 0) {',
+    )
+    ..writeln('            return musicxxUiValueChannels[i].variable_id;')
     ..writeln('        }')
     ..writeln('    }')
     ..writeln('    return NULL;')

@@ -54,6 +54,7 @@
 | `musicxx.state.env` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.uiSlots` | latest | owner | 是 | 允许 | app |
 | `musicxx.state.spectrum` | latest | owner | 是 | 允许 | app |
+| `musicxx.value.app.foreground` | latest | owner | 是 | 不合并 | app |
 | `musicxx.app.version` | latest | owner | 是 | 不合并 | app |
 | `musicxx.app.lang` | latest | owner | 是 | 不合并 | app |
 | `musicxx.app.platform` | latest | owner | 是 | 不合并 | app |
@@ -62,6 +63,9 @@
 | `musicxx.player.playing` | latest | owner | 是 | 不合并 | app |
 | `musicxx.player.positionMs` | latest | owner | 是 | 不合并 | app |
 | `musicxx.player.durationMs` | latest | owner | 是 | 不合并 | app |
+| `musicxx.value.player.volume` | latest | owner | 是 | 不合并 | app |
+| `musicxx.value.player.speed` | latest | owner | 是 | 不合并 | app |
+| `musicxx.value.player.pitch` | latest | owner | 是 | 不合并 | app |
 | `musicxx.song.hasSong` | latest | owner | 是 | 不合并 | app |
 | `musicxx.song.sid` | latest | owner | 是 | 不合并 | app |
 | `musicxx.song.name` | latest | owner | 是 | 不合并 | app |
@@ -276,6 +280,10 @@
 （换主题、换封面取色、插件指定三色都会重算 `night` 再发一次）—— **插件不需要自己轮询**。
 没有 `animate` / `maxFps`：它们是每个着色器块自己的字段。
 
+### `musicxx.value.app.foreground`
+
+界面变量 `musicxx.app.foreground` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。
+
 ### `musicxx.app.version`
 
 界面变量：生成函数要读就写进内容的 `inputs`；界面里 `$bind` / `{"var": …}` 引用到的值主程序自己订阅。
@@ -307,6 +315,18 @@
 ### `musicxx.player.durationMs`
 
 界面变量：生成函数要读就写进内容的 `inputs`；界面里 `$bind` / `{"var": …}` 引用到的值主程序自己订阅。
+
+### `musicxx.value.player.volume`
+
+界面变量 `musicxx.player.volume` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。
+
+### `musicxx.value.player.speed`
+
+界面变量 `musicxx.player.speed` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。
+
+### `musicxx.value.player.pitch`
+
+界面变量 `musicxx.player.pitch` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。
 
 ### `musicxx.song.hasSong`
 

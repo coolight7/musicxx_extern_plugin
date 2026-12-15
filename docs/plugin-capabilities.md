@@ -334,7 +334,7 @@
 
 ### `musicxx.ui.slot.info` 界面槽位与内容
 
-参数：`slot`（可省：只着这一个槽位）。返回 `{ok, slots, variables}`：`slots` 每一项是 `{slot, kind, owner, label, active, variables, registrations, contents}` —— `kind` 是槽位形态（item / insert / replace / selectable / pageBackground / page / overlay），`owner` 是插件声明的槽位所有者（应用预留的是空串），`active` = 现在有没有挂载点，`registrations` 是插件注册的内容（`itemId / plugin / id / deps / order / minIntervalMs`），`contents` 是缓存里真正渲染的那一份（`rev / updatedAt / lastError / bytes / hasContent`；`replace` / `selectable` 只给生效的那一份）。`variables` 是变量清单（含插件广播频道当前有没有人 watch）。只读：请求重生成用 `musicxx.ui.slot.update`。
+参数：`slot`（可省：只着这一个槽位）。返回 `{ok, slots, variables}`：`slots` 每一项是 `{slot, kind, owner, label, active, variables, registrations, contents}` —— `kind` 是槽位形态（item / insert / replace / selectable / pageBackground / page / overlay），`owner` 是插件声明的槽位所有者（应用预留的是空串），`active` = 现在有没有挂载点，`registrations` 是插件注册的内容（`itemId / plugin / id / deps / order / minIntervalMs`），`contents` 是缓存里真正渲染的那一份（`rev / documentVersion / hasContent / hasAnimation / lastError / bytes`；`replace` / `selectable` 只给生效的那一份）。`variables` 是变量清单。只读：请求重生成用 `musicxx.ui.slot.update`。
 
 ### `musicxx.ui.slot.vars` 槽位变量值
 
