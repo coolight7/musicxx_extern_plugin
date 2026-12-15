@@ -1120,7 +1120,10 @@ private:
   std::map<std::string, std::string, std::less<>> uiLastContext_;
 
   /// 内容输入变量的取值与订阅 (读主程序广播表的当前值; `scope:` 走运行时给的作用域)
-  std::unique_ptr<pluginxx::ui::BroadcastContentVariables> uiContentVariables_;
+  ///
+  /// 与能力同名的界面变量（`musicxx.player.volume` 这类）没有自己的频道，值在内部频道
+  /// `musicxx.value.<名字>` 里: 取值器按生成的映射表换过去（见 musicxx_host_ui.cpp）。
+  std::unique_ptr<pluginxx::ui::ContentVariableReader> uiContentVariables_;
 
   /// 内容运行时 (共享库的主程序衔接层; 第一次用到时创建)
   std::unique_ptr<pluginxx::ui::ContentHost> uiHost_;
@@ -1169,6 +1172,9 @@ private:
 
   /// 内容运行时 (共享库的主程序衔接层; 第一次用到时创建)
   pluginxx::ui::ContentHost &uiHost();
+
+  /// 一条广播发布了新值: 通知内容运行时（内部频道同时换算回它代表的界面变量 id）
+  void notifyUiVariableChanged(const std::string &topic);
 
   /// 一个槽位的形态 (内容运行时问 `slotOf` 时回答)
   std::optional<pluginxx::ui::SlotInfo> uiSlotInfoOf(std::string_view slot) const;

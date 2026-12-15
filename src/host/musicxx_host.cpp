@@ -980,7 +980,7 @@ MusicxxHostManager::broadcastPublishFrom(const std::string &pluginId,
   asio::post(ctx_->io, [self, topic] {
     self->accountEventForTopic(topic);
     if (self->uiHost_) {
-      self->uiHost_->notifyVariableChanged(topic);
+      self->notifyUiVariableChanged(topic);
     }
   });
   // 被主程序 watch 的频道: 推一次值变化 (变量来源靠它刷新)
@@ -2980,7 +2980,7 @@ MusicxxHostManager::publishOnHostThread(const std::string &topic,
   notifyBroadcastChanged(fullTopic, payload);
   // 插件界面内容里引用了这个值的: 通知内容运行时 (只重画 / 需要时重新生成)
   if (uiHost_) {
-    uiHost_->notifyVariableChanged(fullTopic);
+    notifyUiVariableChanged(fullTopic);
   }
   // 调试回传: 仅在调试开关打开时把这次发布告诉 Dart 侧
   // (默认关闭零开销)

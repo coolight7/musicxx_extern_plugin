@@ -16,6 +16,7 @@
 #include "js/js_engine.h"
 #include "musicxx_host.h"
 
+#include "musicxx/plugin/api/capability_ids.g.h"
 #include "musicxx/plugin/api/plugin_api.h"
 #include "musicxx/plugin/api/ui_variables.g.h"
 #include "pluginxx/host/abi_util.h"
@@ -779,14 +780,82 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
 
 /* ==================== 内容运行时 (共享库 cxx_pluginxx_ui_host) ==================== */
 
+namespace {
+
+/// 内容输入变量的取值：在广播表取值之上多一步变量 id → 频道 id 的换算
+///
+/// 与能力同名的界面变量（`musicxx.player.volume` / `musicxx.player.speed` /
+/// `musicxx.player.pitch` / `musicxx.app.foreground`）不能占频道：派发入口会把这种 id
+/// 当成能力。它们的值由主程序发到内部频道 `musicxx.value.<名字>`，生成内容的 `inputs`
+/// 里写的仍然是变量 id，所以读 / 订阅都按生成的映射表（`capability_ids.g.h`）换过去。
+class UiContentVariables final : public pluginxx::ui::ContentVariableReader {
+public:
+  explicit UiContentVariables(
+      std::shared_ptr<pluginxx::BroadcastRegistry> registry)
+      : base_(std::move(registry)) {}
+
+  std::optional<utilxx_base::Json>
+  read(std::string_view id, const pluginxx::ui::UiScope *scope) const override {
+    return base_.read(channelOf(id), scope);
+  }
+
+  void watch(std::string_view id) override { base_.watch(channelOf(id)); }
+
+  void unwatch(std::string_view id) override { base_.unwatch(channelOf(id)); }
+
+  void watchMany(const std::vector<std::string> &ids) override {
+    base_.watchMany(channelsOf(ids));
+  }
+
+  void unwatchMany(const std::vector<std::string> &ids) override {
+    base_.unwatchMany(channelsOf(ids));
+  }
+
+private:
+  /// 变量 id → 广播频道 id（没有映射就是它自己；映射表里的字符串是静态字面量）
+  static std::string_view channelOf(std::string_view id) {
+    if (id.empty() || id.rfind("musicxx.", 0) != 0) {
+      return id; ///< `scope:` 与插件频道不是界面变量
+    }
+    const std::string text{id};
+    const char *channel = musicxxUiValueChannelOf(text.c_str());
+    return channel != nullptr ? std::string_view{channel} : id;
+  }
+
+  static std::vector<std::string> channelsOf(const std::vector<std::string> &ids) {
+    std::vector<std::string> out;
+    out.reserve(ids.size());
+    for (const std::string &id : ids) {
+      const std::string_view channel = channelOf(id);
+      out.emplace_back(channel);
+    }
+    return out;
+  }
+
+  pluginxx::ui::BroadcastContentVariables base_;
+};
+
+} // namespace
+
+void MusicxxHostManager::notifyUiVariableChanged(const std::string &topic) {
+  if (!uiHost_) {
+    return;
+  }
+  uiHost_->notifyVariableChanged(topic);
+  // 内部频道（`musicxx.value.*`）代表一个界面变量：内容声明的是变量 id，也要通知到
+  const char *variable = musicxxUiValueVariableOf(topic.c_str());
+  if (variable != nullptr) {
+    uiHost_->notifyVariableChanged(variable);
+  }
+}
+
 pluginxx::ui::ContentHost &MusicxxHostManager::uiHost() {
   if (uiHost_) {
     return *uiHost_;
   }
   if (!uiContentVariables_) {
     // 变量取主程序广播表的当前值（全局变量都发到广播表里）；`scope:` 走运行时给的作用域
-    uiContentVariables_ =
-        std::make_unique<pluginxx::ui::BroadcastContentVariables>(broadcasts());
+    uiContentVariables_ = std::make_unique<UiContentVariables>(broadcasts());
   }
   pluginxx::ui::ContentHost::Options options;
   options.registry = &uiRegistry_;
