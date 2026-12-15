@@ -71,6 +71,13 @@ abstract final class MusicxxPluginEventType {
   /// 槽位表变化（插件声明 / 撤销槽位、插件卸载）
   static const String uiSlotsChanged = 'musicxx.ui.slots';
 
+  /// 一个槽位的条目变化（只发变化的条目与被删的条目）
+  ///
+  /// 载荷 `{slot, slotVersion, items: [...], removed: [itemId…]}`；只在槽位被激活时推
+  /// （`activateUiSlot`）。每条的字段见 `musicxx_extern_plugin_api.h` 里
+  /// `musicxx_extern_plugin_ui_activate` 的说明。
+  static const String uiSlot = 'musicxx.ui.slot';
+
   /// 被主程序 watch 的频道发布了新值（`{id, value}`）
   static const String broadcastChanged = 'musicxx.broadcast.changed';
 

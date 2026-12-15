@@ -1017,6 +1017,188 @@ musicxx_extern_plugin_ui_request(MusicxxExternPluginHost *h,
 }
 
 MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_activate(
+    MusicxxExternPluginHost *h, const MusicxxExternPluginStringView *args_json,
+    int64_t *out_request_id, MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string args = args_json ? viewToStd(args_json) : std::string{};
+  return mgr->submitOnHostThread(
+      "ui.activate",
+      [mgr, args]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->activateUiSlot(args, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(rc, "ui_activate: the arguments are invalid",
+                                      "arg");
+        }
+        return RequestOutcome::ok(json);
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_deactivate(MusicxxExternPluginHost *h,
+                                    int64_t handle_id, int64_t *out_request_id,
+                                    MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  return mgr->submitOnHostThread(
+      "ui.deactivate",
+      [mgr, handle_id]() -> RequestOutcome {
+        const int32_t rc = mgr->deactivateUiSlot(handle_id);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(rc, "ui_deactivate failed");
+        }
+        return RequestOutcome::ok();
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_update_scope(
+    MusicxxExternPluginHost *h, int64_t handle_id,
+    const MusicxxExternPluginStringView *args_json, int64_t *out_request_id,
+    MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string args = args_json ? viewToStd(args_json) : std::string{};
+  return mgr->submitOnHostThread(
+      "ui.updateScope",
+      [mgr, handle_id, args]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->updateUiScope(handle_id, args, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(rc,
+                                      "ui_update_scope: the arguments are invalid",
+                                      "arg");
+        }
+        return RequestOutcome::ok(json);
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_set_selected(
+    MusicxxExternPluginHost *h, const MusicxxExternPluginStringView *slot,
+    const MusicxxExternPluginStringView *item_id, int64_t *out_request_id,
+    MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string slotText = viewToStd(slot);
+  const std::string itemText = item_id ? viewToStd(item_id) : std::string{};
+  return mgr->submitOnHostThread(
+      "ui.setSelected",
+      [mgr, slotText, itemText]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->selectUiContent(slotText, itemText, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(rc,
+                                      "ui_set_selected: the slot is invalid",
+                                      "arg");
+        }
+        return RequestOutcome::ok(json);
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_set_route(MusicxxExternPluginHost *h,
+                                   const MusicxxExternPluginStringView *slot,
+                                   const MusicxxExternPluginStringView *route,
+                                   int64_t *out_request_id,
+                                   MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string slotText = viewToStd(slot);
+  const std::string routeText = route ? viewToStd(route) : std::string{};
+  return mgr->submitOnHostThread(
+      "ui.setRoute",
+      [mgr, slotText, routeText]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->setUiRoute(slotText, routeText, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(rc, "ui_set_route: the slot is invalid",
+                                      "arg");
+        }
+        return RequestOutcome::ok(json);
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_registrations(
+    MusicxxExternPluginHost *h, const MusicxxExternPluginStringView *slot,
+    int64_t *out_request_id, MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string slotText = viewToStd(slot);
+  return mgr->submitOnHostThread(
+      "ui.registrations",
+      [mgr, slotText]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->listUiRegistrations(slotText, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(
+              rc, "ui_registrations: the slot is invalid", "arg");
+        }
+        return RequestOutcome::ok(json);
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+musicxx_extern_plugin_ui_request_update(
+    MusicxxExternPluginHost *h, const MusicxxExternPluginStringView *slot,
+    const MusicxxExternPluginStringView *ids_json, int64_t *out_request_id,
+    MusicxxExternPluginString *log) {
+  auto *handle = asHandle(h);
+  if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  (void)log;
+  auto mgr = handle->manager;
+  const std::string slotText = viewToStd(slot);
+  const std::string ids = ids_json ? viewToStd(ids_json) : std::string{};
+  return mgr->submitOnHostThread(
+      "ui.requestUpdate",
+      [mgr, slotText, ids]() -> RequestOutcome {
+        std::string json;
+        const int32_t rc = mgr->requestUiUpdate(slotText, ids, json);
+        if (rc != PLUGINXX_RESULT_OK) {
+          return RequestOutcome::fail(
+              rc, "ui_request_update: the arguments are invalid", "arg");
+        }
+        return RequestOutcome::ok();
+      },
+      out_request_id);
+}
+
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
 musicxx_extern_plugin_broadcast_watch(MusicxxExternPluginHost *h,
                                       const MusicxxExternPluginStringView *id,
                                       int32_t watch, int64_t *out_request_id,

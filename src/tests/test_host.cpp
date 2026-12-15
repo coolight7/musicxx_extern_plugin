@@ -951,6 +951,76 @@ int32_t t_ui_slots(MusicxxExternPluginHost *h, MusicxxExternPluginString *out,
   return replyToOut(reply, out, log);
 }
 
+int32_t t_ui_activate(MusicxxExternPluginHost *h,
+                      const MusicxxExternPluginStringView *args,
+                      MusicxxExternPluginString *out,
+                      MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_activate(h, args, rid, log);
+  });
+  return replyToOut(reply, out, log);
+}
+
+int32_t t_ui_deactivate(MusicxxExternPluginHost *h, int64_t handle,
+                        MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_deactivate(h, handle, rid, log);
+  });
+  return replyLog(reply, log);
+}
+
+int32_t t_ui_update_scope(MusicxxExternPluginHost *h, int64_t handle,
+                          const MusicxxExternPluginStringView *args,
+                          MusicxxExternPluginString *out,
+                          MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_update_scope(h, handle, args, rid, log);
+  });
+  return replyToOut(reply, out, log);
+}
+
+int32_t t_ui_set_selected(MusicxxExternPluginHost *h,
+                          const MusicxxExternPluginStringView *slot,
+                          const MusicxxExternPluginStringView *itemId,
+                          MusicxxExternPluginString *out,
+                          MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_set_selected(h, slot, itemId, rid, log);
+  });
+  return replyToOut(reply, out, log);
+}
+
+int32_t t_ui_set_route(MusicxxExternPluginHost *h,
+                       const MusicxxExternPluginStringView *slot,
+                       const MusicxxExternPluginStringView *route,
+                       MusicxxExternPluginString *out,
+                       MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_set_route(h, slot, route, rid, log);
+  });
+  return replyToOut(reply, out, log);
+}
+
+int32_t t_ui_registrations(MusicxxExternPluginHost *h,
+                           const MusicxxExternPluginStringView *slot,
+                           MusicxxExternPluginString *out,
+                           MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_registrations(h, slot, rid, log);
+  });
+  return replyToOut(reply, out, log);
+}
+
+int32_t t_ui_request_update(MusicxxExternPluginHost *h,
+                            const MusicxxExternPluginStringView *slot,
+                            const MusicxxExternPluginStringView *ids,
+                            MusicxxExternPluginString *log) {
+  const RequestReply reply = submitAndWait(h, log, [&](int64_t *rid) {
+    return musicxx_extern_plugin_ui_request_update(h, slot, ids, rid, log);
+  });
+  return replyLog(reply, log);
+}
+
 int32_t t_stats(MusicxxExternPluginHost *h,
                 const MusicxxExternPluginStringView *scope,
                 MusicxxExternPluginString *out,
@@ -1026,6 +1096,56 @@ std::string jsonIntField(const std::string &json, const std::string &key) {
     ++end;
   }
   return json.substr(begin, end - begin);
+}
+
+/// 从 `start` 起按花括号配对取出一个 JSON 对象正文 (找不到返回空串)
+std::string jsonObjectAt(const std::string &text, size_t start) {
+  int depth = 0;
+  bool inString = false;
+  for (size_t at = start; at < text.size(); ++at) {
+    const char c = text[at];
+    if (inString) {
+      if (c == '\\') {
+        ++at;
+      } else if (c == '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (c == '"') {
+      inString = true;
+    } else if (c == '{') {
+      ++depth;
+    } else if (c == '}') {
+      --depth;
+      if (depth == 0) {
+        return text.substr(start, at - start + 1);
+      }
+    }
+  }
+  return {};
+}
+
+/// 取事件数组里第一条 `musicxx.ui.slot` 事件 (按槽位过滤; 找不到返回空串)
+std::string uiSlotEventOf(const std::string &events, const std::string &slot) {
+  const std::string typeNeedle = "\"type\":\"musicxx.ui.slot\"";
+  const std::string slotNeedle = "\"slot\":\"" + slot + "\"";
+  size_t pos = 0;
+  while (true) {
+    const size_t at = events.find(typeNeedle, pos);
+    if (at == std::string::npos) {
+      return {};
+    }
+    const size_t start = events.rfind('{', at);
+    if (start == std::string::npos) {
+      return {};
+    }
+    const std::string body = jsonObjectAt(events, start);
+    if (!body.empty() && body.find(slotNeedle) != std::string::npos) {
+      return body;
+    }
+    pos = at + typeNeedle.size();
+  }
 }
 
 /// 取视图里第一个形如 `1x` / `0.5x` 的文本 (测试专用)
@@ -2730,6 +2850,178 @@ int main(int argc, char **argv) {
             "注册事件只推单条内容 (item), 不是该插件的整张表");
       check(uiEvents.find("musicxx.ui.slots") != std::string::npos,
             "槽位声明 / 撤销推 musicxx.ui.slots 事件");
+    }
+
+    // ==================== 主程序侧的内容运行时 (激活 / 条目 / 槽位事件) ====================
+    //
+    // 主程序挂上一个槽位 (ui.activate) → 得到句柄与当前条目; 之后这个槽位的变化只推
+    // `musicxx.ui.slot` (只带变化的条目与被删的条目); 取消激活后不再推。
+    {
+      // 页面背景按路由挑: 先给当前路由, 再激活
+      const std::string bgSlot = "musicxx.ui.page.background";
+      const std::string bgRoute = "/setting/theme";
+      {
+        MusicxxExternPluginString out{};
+        MusicxxExternPluginString opLog{};
+        const int32_t routeRc =
+            t_ui_set_route(host, viewP(bgSlot), viewP(bgRoute), &out, &opLog);
+        freeStr(out);
+        freeStr(opLog);
+        check(routeRc == PLUGINXX_RESULT_OK, "ui_set_route 成功");
+      }
+      {
+        MusicxxExternPluginString out{};
+        MusicxxExternPluginString opLog{};
+        const int32_t rc = t_ui_registrations(host, viewP(bgSlot), &out, &opLog);
+        const std::string list = take(out);
+        freeStr(opLog);
+        check(rc == PLUGINXX_RESULT_OK, "ui_registrations 成功");
+        check(list.find("plugin.example_native.pageBg") != std::string::npos,
+              "候选列表含页面背景内容");
+        check(list.find("\"routes\":[\"/songs\",\"/setting/theme\"]") !=
+                  std::string::npos,
+              "候选列表带注册时声明的路由");
+        check(list.find("\"title\":\"原生示例页面背景\"") != std::string::npos,
+              "候选列表带注册时给的展示名");
+      }
+
+      // 激活页面背景槽位: 返回句柄 + 只命中路由的那一份
+      std::string bgActivate;
+      int64_t bgHandle = 0;
+      {
+        const std::string args = R"({"slot":"musicxx.ui.page.background"})";
+        MusicxxExternPluginString out{};
+        MusicxxExternPluginString opLog{};
+        const int32_t rc = t_ui_activate(host, viewP(args), &out, &opLog);
+        bgActivate = take(out);
+        freeStr(opLog);
+        check(rc == PLUGINXX_RESULT_OK, "ui_activate 成功");
+        bgHandle = std::atoll(jsonIntField(bgActivate, "handle").c_str());
+        check(bgHandle > 0, "激活返回有效句柄");
+        check(bgActivate.find("\"valid\":true") != std::string::npos,
+              "激活返回 valid=true");
+        check(bgActivate.find("\"itemId\":\"plugin.example_native.pageBg\"") !=
+                  std::string::npos,
+              "激活返回当前生效的那份内容");
+        check(bgActivate.find("plugin.example_native.playingBg") ==
+                  std::string::npos,
+              "页面背景槽位只给命中路由的那一份");
+      }
+
+      // 生成完成后推 `musicxx.ui.slot` (只带变化的条目)
+      std::string bgSlotEvent;
+      for (int i = 0; i < 60 && bgSlotEvent.empty(); ++i) {
+        const std::string events = pollEvents(host, 200).json;
+        bgSlotEvent = uiSlotEventOf(events, bgSlot);
+        if (bgSlotEvent.empty()) {
+          std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        }
+      }
+      check(!bgSlotEvent.empty(), "激活后内容生成完推 musicxx.ui.slot 事件");
+      check(bgSlotEvent.find("\"itemId\":\"plugin.example_native.pageBg\"") !=
+                std::string::npos,
+            "槽位事件带变化的条目");
+      check(bgSlotEvent.find("\"json\":\"") != std::string::npos,
+            "槽位事件的条目带求值后的界面文本");
+      check(bgSlotEvent.find("\"documentVersion\":") != std::string::npos,
+            "槽位事件的条目带文档版本");
+      {
+        MusicxxExternPluginString opLog{};
+        check(t_ui_deactivate(host, bgHandle, &opLog) == PLUGINXX_RESULT_OK,
+              "ui_deactivate 成功");
+        freeStr(opLog);
+      }
+
+      // 值变化: 已激活的槽位再推一次 (重新生成后条目变了)
+      const std::string rowSlot = "musicxx.ui.playing.songlist.top";
+      int64_t rowHandle = 0;
+      {
+        const std::string args = R"({"slot":"musicxx.ui.playing.songlist.top"})";
+        MusicxxExternPluginString out{};
+        MusicxxExternPluginString opLog{};
+        const int32_t rc = t_ui_activate(host, viewP(args), &out, &opLog);
+        const std::string activated = take(out);
+        freeStr(opLog);
+        rowHandle = std::atoll(jsonIntField(activated, "handle").c_str());
+        check(rc == PLUGINXX_RESULT_OK && rowHandle > 0,
+              "激活插入槽位成功并拿到句柄");
+        check(activated.find("\"itemId\":\"plugin.example_native.row1\"") !=
+                  std::string::npos,
+              "插入槽位的条目快照含已注册的内容");
+      }
+      std::string firstEvent;
+      for (int i = 0; i < 60 && firstEvent.empty(); ++i) {
+        const std::string events = pollEvents(host, 200).json;
+        firstEvent = uiSlotEventOf(events, rowSlot);
+        if (firstEvent.empty()) {
+          std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        }
+      }
+      check(!firstEvent.empty(), "激活后重新生成的内容经 musicxx.ui.slot 推回");
+      const std::string firstRev = jsonIntField(firstEvent, "rev");
+      MusicxxExternPluginString pubLog{};
+      const int32_t pubRc = t_broadcast_publish(
+          host, viewCP("musicxx.player.playing"), viewCP("true"), &pubLog);
+      freeStr(pubLog);
+      check(pubRc == PLUGINXX_RESULT_OK, "发布内容依赖的变量成功");
+      std::string secondEvent;
+      // 值变化会先推一条重画 (rev 不变、文档版本变了), 再推重新生成后的结果 (rev 变了):
+      // 这里只等带新 rev 的那一条
+      const auto rowEventWithNewRev = [&](const std::string &events) -> std::string {
+        const std::string typeNeedle = "\"type\":\"musicxx.ui.slot\"";
+        const std::string slotNeedle = "\"slot\":\"" + rowSlot + "\"";
+        size_t pos = 0;
+        while (true) {
+          const size_t at = events.find(typeNeedle, pos);
+          if (at == std::string::npos) {
+            return {};
+          }
+          const size_t start = events.rfind('{', at);
+          if (start == std::string::npos) {
+            return {};
+          }
+          const std::string body = jsonObjectAt(events, start);
+          if (!body.empty() && body.find(slotNeedle) != std::string::npos &&
+              jsonIntField(body, "rev") != firstRev) {
+            return body;
+          }
+          pos = at + typeNeedle.size();
+        }
+      };
+      for (int i = 0; i < 80 && secondEvent.empty(); ++i) {
+        const std::string events = pollEvents(host, 200).json;
+        secondEvent = rowEventWithNewRev(events);
+        if (secondEvent.empty()) {
+          std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        }
+      }
+      check(!secondEvent.empty(), "值变化后这个槽位再推一次 musicxx.ui.slot");
+      check(!firstRev.empty() && jsonIntField(secondEvent, "rev") != firstRev,
+            "值变化后的条目版本号变了");
+
+      // 取消激活: 之后再发布值不再推这个槽位的事件
+      {
+        MusicxxExternPluginString opLog{};
+        check(t_ui_deactivate(host, rowHandle, &opLog) == PLUGINXX_RESULT_OK,
+              "取消激活插入槽位成功");
+        freeStr(opLog);
+      }
+      MusicxxExternPluginString pubLog2{};
+      const int32_t pubRc2 = t_broadcast_publish(
+          host, viewCP("musicxx.player.playing"), viewCP("false"), &pubLog2);
+      freeStr(pubLog2);
+      check(pubRc2 == PLUGINXX_RESULT_OK, "取消激活后再发布值成功");
+      bool sawAfterDeactivate = false;
+      const auto deadline =
+          std::chrono::steady_clock::now() + std::chrono::milliseconds{600};
+      while (std::chrono::steady_clock::now() < deadline) {
+        const std::string events = pollEvents(host, 200).json;
+        if (!uiSlotEventOf(events, rowSlot).empty()) {
+          sawAfterDeactivate = true;
+          break;
+        }
+      }
+      check(!sawAfterDeactivate, "取消激活后不再推这个槽位的事件");
     }
 
     // 单框架线程模型: create 事务与能力处理器必须在同一条线程上执行

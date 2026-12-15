@@ -21,6 +21,7 @@
 #include "pluginxx/host/abi_util.h"
 #include "pluginxx/host/id_rules.h"
 #include "pluginxx/host/ui_generate.h"
+#include "utilxx_base/asio_error.h"
 #include "utilxx_base/json.h"
 #include "utilxx_base/log.h"
 
@@ -473,17 +474,13 @@ int32_t MusicxxHostManager::registerUiContent(
   content.slot = slot;
   content.fromJs = fromJs;
   const auto existing = uiRegistry_.contents().find(fullId);
-  if (existing != uiRegistry_.contents().end()) {
-    if (existing->second.pluginId != pluginId) {
-      return PLUGINXX_RESULT_ERR_PERMISSION;
-    }
-    // 覆盖注册保留上一份结果：界面还能看到上次生成的界面，读注册表的地方
-    // 也不用等下一次生成
-    pluginxx::host::inheritContentResult(content, existing->second);
-  } else {
-    content.seq = uiRegistry_.nextContentSeq();
+  if (existing != uiRegistry_.contents().end() &&
+      existing->second.pluginId != pluginId) {
+    return PLUGINXX_RESULT_ERR_PERMISSION;
   }
-  uiRegistry_.contents()[fullId] = std::move(content);
+  // 写注册表并交给内容运行时: 覆盖注册沿用上一份结果与注册顺序,
+  // 已激活的槽位立刻按当前输入重新生成
+  uiHost().registerContent(std::move(content));
 
   Json changed;
   changed["action"] = "register";
@@ -512,7 +509,8 @@ int32_t MusicxxHostManager::unregisterUiContent(MusicxxHostInstance *inst,
     return PLUGINXX_RESULT_ERR_PERMISSION;
   }
   const std::string owner = it->second.pluginId;
-  uiRegistry_.contents().erase(it);
+  // 注册表与内容运行时一起撤掉 (已激活的槽位会推一条去掉这份内容的 `musicxx.ui.slot`)
+  uiHost().unregisterContent(fullId);
   uiLastContext_.erase(fullId);
 
   Json changed;
@@ -545,8 +543,16 @@ int32_t MusicxxHostManager::pushUiContent(MusicxxHostInstance *inst,
   if (!parseOk || !json.is_object()) {
     return PLUGINXX_RESULT_ERR_JSON;
   }
-  // 只入队: 不回调插件, 不等结果
-  pushUiContentResult(*content, text, std::string{});
+  // 只写结果: 不回调插件, 不等结果; 结果同时交给内容运行时 (挂着的槽位跟着重画)
+  if (!uiHost().pushContent(fullId, text)) {
+    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+  }
+  const std::string payload = uiContentPayloadJson(fullId, std::string{});
+  if (!payload.empty()) {
+    if (const UiContent *stored = findUiContent(fullId)) {
+      pushEvent("musicxx.ui.content", stored->pluginId, payload);
+    }
+  }
   return PLUGINXX_RESULT_OK;
 }
 
@@ -602,7 +608,9 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
                                     : lastContext->second;
     XX_LOGD("[musicxx_ext] slot `{}` update: regenerate `{}`", slotId,
             fullId);
-    runUiContent(content, context);
+    // 生成函数跑完会把结果写进注册表与内容运行时 (与挂在槽位上的请求走同一条路)
+    const std::string key = fullId;
+    runUiGeneration(key, context, UiGenerateDone{});
     ++count;
   }
   return count > 0 ? PLUGINXX_RESULT_OK : PLUGINXX_RESULT_ERR_NOT_FOUND;
@@ -676,13 +684,19 @@ int32_t MusicxxHostManager::undefineUiSlot(MusicxxHostInstance *inst,
   }
   const std::string id = it->second.id;
   uiRegistry_.pluginSlots().erase(it);
-  // 挂在这个槽位上的内容一起失效
-  for (auto contentIt = uiRegistry_.contents().begin(); contentIt != uiRegistry_.contents().end();) {
-    if (contentIt->second.slot == id) {
-      uiLastContext_.erase(contentIt->first);
-      contentIt = uiRegistry_.contents().erase(contentIt);
+  // 挂在这个槽位上的内容一起失效: 先记下全名, 再交给内容运行时撤掉
+  std::vector<std::string> doomed;
+  for (const auto &[fullId, content] : uiRegistry_.contents()) {
+    if (content.slot == id) {
+      doomed.push_back(fullId);
+    }
+  }
+  for (const std::string &fullId : doomed) {
+    uiLastContext_.erase(fullId);
+    if (uiHost_) {
+      uiHost_->unregisterContent(fullId);
     } else {
-      ++contentIt;
+      uiRegistry_.contents().erase(fullId);
     }
   }
 
@@ -725,18 +739,36 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
   auto self = shared_from_this();
   /// 注册表归框架线程; 生成函数投到插件执行线程 (原生) / JS 线程 (JS)
   asio::post(ctx_->io, [self, requestId, fullId, ctx]() {
-    auto *content = self->findUiContent(fullId);
-    if (nullptr == content) {
+    if (nullptr == self->findUiContent(fullId)) {
       self->completeRequest(
           requestId,
           RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
                                "no such content (" + fullId + ")", "not_found"));
       return;
     }
-    // 记住主程序这次给的变量: `slot.update` 让这份内容重生成时用同一份
-    // (用空 context 生成会让依赖变量的内容退回"没有变量"的样子)
-    self->uiLastContext_[fullId] = ctx;
-    self->runUiContent(*content, ctx, requestId);
+    self->runUiGeneration(
+        fullId, ctx,
+        [self, requestId, fullId](std::string jsonText, std::string error) {
+          // 写注册表与内容运行时、推 `musicxx.ui.content`, 再用同一条载荷结掉请求
+          const std::string payload =
+              self->completeUiGeneration(fullId, jsonText, error);
+          if (!error.empty()) {
+            self->completeRequest(requestId,
+                                  RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+                                                       error, "ui_failed"));
+            return;
+          }
+          if (payload.empty()) {
+            self->completeRequest(
+                requestId,
+                RequestOutcome::fail(
+                    PLUGINXX_RESULT_ERR_NOT_FOUND,
+                    "the plugin removed this content (" + fullId + ")",
+                    "not_found"));
+            return;
+          }
+          self->completeRequest(requestId, RequestOutcome::ok(payload));
+        });
   });
   if (outRequestId) {
     *outRequestId = requestId;
@@ -745,52 +777,149 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
 }
 
 
-/* ==================== 原生内容生成 ==================== */
+/* ==================== 内容运行时 (共享库 cxx_pluginxx_ui_host) ==================== */
 
-int32_t MusicxxHostManager::runUiContent(UiContent &content,
-                                         std::string_view contextJson,
-                                         int64_t requestId) {
-  const std::string ctx{contextJson.empty() ? "{}" : contextJson};
+pluginxx::ui::ContentHost &MusicxxHostManager::uiHost() {
+  if (uiHost_) {
+    return *uiHost_;
+  }
+  if (!uiContentVariables_) {
+    // 变量取主程序广播表的当前值（全局变量都发到广播表里）；`scope:` 走运行时给的作用域
+    uiContentVariables_ =
+        std::make_unique<pluginxx::ui::BroadcastContentVariables>(broadcasts());
+  }
+  pluginxx::ui::ContentHost::Options options;
+  options.registry = &uiRegistry_;
+  options.slotOf = [this](std::string_view slot) { return uiSlotInfoOf(slot); };
+  options.variables = uiContentVariables_.get();
+  options.log = [](std::string_view message) {
+    XX_LOGD("[musicxx_ext] ui runtime: {}", message);
+  };
+  options.generate = [this](const pluginxx::ui::ContentRequest &request,
+                            pluginxx::ui::ContentHost::CompleteFn complete) {
+    // 共享层给的 complete 内部就是 `uiHost().completeGeneration(...)`:
+    // 这里统一走 completeUiGeneration（它先调同一个入口写结果，再推
+    // `musicxx.ui.content` 事件）
+    (void)complete;
+    const std::string itemId = request.itemId;
+    runUiGeneration(itemId, request.context.dump(),
+                    [this, itemId](std::string jsonText, std::string error) {
+                      (void)completeUiGeneration(itemId, jsonText, error);
+                    });
+  };
+  options.schedulePump = [this](std::int64_t dueMs) { armUiPumpTimer(dueMs); };
+  uiHost_ = std::make_unique<pluginxx::ui::ContentHost>(std::move(options));
+  return *uiHost_;
+}
+
+std::optional<pluginxx::ui::SlotInfo> MusicxxHostManager::uiSlotInfoOf(
+    std::string_view slot) const {
+  std::string kind;
+  if (const pluginxx::host::UiSlotDecl *known = knownSlotById(slot);
+      known != nullptr) {
+    kind = known->kind;
+  } else if (const auto it = uiRegistry_.pluginSlots().find(slot);
+             it != uiRegistry_.pluginSlots().end()) {
+    kind = it->second.kind;
+  }
+  if (kind.empty()) {
+    return std::nullopt;
+  }
+  pluginxx::ui::SlotInfo info;
+  info.kind = kind;
+  // 能不能嵌在别的界面里: 与 Dart 的 SlotSpec.nestable 同一套规则
+  info.nestable = kind == "insert" || kind == "replace";
+  // 同一时刻是不是只画一份（insert 可以有多个）
+  info.single = kind != "insert";
+  return info;
+}
+
+void MusicxxHostManager::armUiPumpTimer(std::int64_t dueMs) {
+  if (!ctx_) {
+    return;
+  }
+  if (dueMs < 0) {
+    dueMs = 0;
+  }
+  if (!uiPumpTimer_) {
+    uiPumpTimer_ = std::make_shared<asio::steady_timer>(ctx_->io);
+  }
+  uiPumpTimer_->expires_after(std::chrono::milliseconds{dueMs});
+  // 弱引用: 管理器销毁之后定时器到点不再做事
+  std::weak_ptr<MusicxxHostManager> weak = weak_from_this();
+  uiPumpTimer_->async_wait([weak](const utilxx_base::AsioErrorCode &ec) {
+    if (ec) {
+      return; ///< 被新的到期时间顶掉，或框架收尾时取消
+    }
+    auto self = weak.lock();
+    if (!self || !self->uiHost_) {
+      return;
+    }
+    // pump 之后共享层会按"还差多久"再排一次定时器
+    self->uiHost_->pump();
+  });
+}
+
+void MusicxxHostManager::runUiGeneration(const std::string &fullId,
+                                         std::string contextJson,
+                                         UiGenerateDone done) {
+  const std::string ctx =
+      contextJson.empty() ? std::string{"{}"} : std::move(contextJson);
+  // 记住最近一次给的变量: 插件的 `slot.update` 让这份内容重生成时用同一份
+  // (用空 context 生成会让依赖变量的内容退回"没有变量"的样子)
+  uiLastContext_[fullId] = ctx;
+  const UiContent *content = findUiContent(fullId);
+  if (content == nullptr) {
+    finishUiGeneration(fullId, std::string{},
+                       std::string{"no such content (" + fullId + ")"},
+                       std::move(done));
+    return;
+  }
   // 详细日志（只有调试模式才记）：哪份内容被请求、带了多大的上下文
   XX_LOGD("[musicxx_ext] ui content `{}` requested (fromJs={}, context={}B)",
-          content.fullId, content.fromJs, ctx.size());
+          fullId, content->fromJs, ctx.size());
   /// JS 插件的生成函数在 JS 线程执行: 框架线程只投递、不等结果
   ///
   /// 为什么不能同步等: JS 线程此刻可能在等一个应用能力的结果 (框架线程又在等它
-  /// 就是互锁), 而生成函数是插件作者写的普通函数, 不能假设它随时可重入。
-  if (content.fromJs) {
+  /// 就是互锁), 而生成函数是插件作者写的普通函数, 不能在别的线程上直接调它。
+  if (content->fromJs) {
     auto engine = jsEngine();
     if (!engine) {
-      finishUiGeneration(requestId, content.fullId, std::string{},
-                         "the JS runtime is unavailable");
-      return PLUGINXX_RESULT_ERR_STATE;
+      finishUiGeneration(fullId, std::string{},
+                         std::string{"the JS runtime is unavailable"},
+                         std::move(done));
+      return;
     }
-    const std::string fullId = content.fullId;
-    const std::string instanceName = content.plugin;
+    const std::string instanceName = content->plugin;
     auto self = shared_from_this();
     engine->requestUiContent(
         instanceName, fullId, ctx,
-        [self, fullId, requestId](std::string json, std::string error) {
+        [self, fullId, done = std::move(done)](std::string json,
+                                               std::string error) mutable {
           /// 回到框架线程再写注册表 (推送与 rev 都只在那条线程)
           asio::post(self->ctx_->io,
-                     [self, fullId, requestId, json = std::move(json),
-                      error = std::move(error)]() {
-                       self->finishUiGeneration(requestId, fullId, json, error);
+                     [self, fullId, json = std::move(json),
+                      error = std::move(error),
+                      done = std::move(done)]() mutable {
+                       self->finishUiGeneration(fullId, std::move(json),
+                                                std::move(error),
+                                                std::move(done));
                      });
         });
-    return PLUGINXX_RESULT_OK;
+    return;
   }
   /// 原生插件的生成函数也是异步操作契约: 参数在这里复制, 插件可以同步完成,
   /// 也可以先返回、稍后再调 notify (协程里 await 别的东西)。完成一律回到框架线程,
   /// 只写注册表, 不碰插件状态。
-  const std::string fullId = content.fullId;
+  ///
   /// 生成函数靠实例的 host 视图干活（取变量 / 记日志 / 回调工具）:
   /// 实例不在或已停用时不能把空 host 交给插件，直接给这次请求一个失败结果。
-  auto instance = resolveInstance(content.plugin);
+  auto instance = resolveInstance(content->plugin);
   if (!instance || !instance->enabled) {
-    finishUiGeneration(requestId, fullId, std::string{},
-                       "the plugin instance is unavailable");
-    return PLUGINXX_RESULT_ERR_STATE;
+    finishUiGeneration(fullId, std::string{},
+                       std::string{"the plugin instance is unavailable"},
+                       std::move(done));
+    return;
   }
   const PluginxxHost *host = instance->hostView();
   auto self = shared_from_this();
@@ -798,12 +927,14 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
   // 一次生成的共享状态: 同步的 notify、晚到的 notify、异常与非空 error_out
   // 都经它收尾, 只有第一次生效 (共享库 ui_generate.h)
   auto state = std::make_shared<pluginxx::host::UiGenerateState>();
-  state->finish = [self, fullId,
-                    requestId](int32_t status, std::string_view payload) {
+  state->finish = [self, fullId, done = std::move(done)](
+                      int32_t status, std::string_view payload) mutable {
     std::string text{payload};
     std::string error;
     if (status != PLUGINXX_OPERATOR_OK) {
-      error = text.empty() ? std::string{"the generate function reported a failure"} : text;
+      error =
+          text.empty() ? std::string{"the generate function reported a failure"}
+                       : text;
       text.clear();
     } else {
       bool parseOk = false;
@@ -813,15 +944,15 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
         text.clear();
       }
     }
-    asio::post(
-        self->ctx_->io,
-        [self, fullId, requestId, text = std::move(text),
-         error = std::move(error)]() {
-          self->finishUiGeneration(requestId, fullId, text, error);
-        });
+    asio::post(self->ctx_->io,
+               [self, fullId, text = std::move(text),
+                error = std::move(error), done = std::move(done)]() mutable {
+                 self->finishUiGeneration(fullId, std::move(text),
+                                          std::move(error), std::move(done));
+               });
   };
-  auto generate = content.spec.generate;
-  void *userData = content.spec.user_data;
+  auto generate = content->spec.generate;
+  void *userData = content->spec.user_data;
   /// 生成函数是插件代码: 只在**插件执行线程**上调用, 框架线程投递完就回去处理
   /// 注册表与事件 (慢的生成函数不会挡住别的请求)；经 dispatchToPlugin 带着
   /// 实例 lease 投递，实例正在关闭或执行器不可用时不会调到已卸载的生成函数。
@@ -832,59 +963,430 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
       });
   if (!dispatched) {
     // 没投出去就不会有回调：在这里把请求结束掉，不然调用方一直等
-    finishUiGeneration(requestId, fullId, std::string{},
-                       "the plugin executor is unavailable");
-    return PLUGINXX_RESULT_ERR_STATE;
+    finishUiGeneration(fullId, std::string{},
+                       std::string{"the plugin executor is unavailable"},
+                       std::move(done));
+  }
+}
+
+void MusicxxHostManager::finishUiGeneration(const std::string &fullId,
+                                            std::string jsonText,
+                                            std::string error,
+                                            UiGenerateDone done) {
+  if (!done) {
+    // 只要结果 (插件要求按槽位重生成): 直接写注册表与内容运行时、推事件
+    (void)completeUiGeneration(fullId, jsonText, error);
+    return;
+  }
+  done(std::move(jsonText), std::move(error));
+}
+
+std::string MusicxxHostManager::completeUiGeneration(const std::string &fullId,
+                                                     std::string_view jsonText,
+                                                     std::string_view error) {
+  std::string message{error};
+  if (message.empty() && jsonText.empty()) {
+    message = "the generate function answered nothing";
+  }
+  // 共享层写结果 (成功升 rev; 失败保留上一份内容并记原因) 并交给内容运行时
+  uiHost().completeGeneration(fullId, jsonText, message);
+  const UiContent *content = findUiContent(fullId);
+  if (content == nullptr) {
+    return {}; ///< 内容已撤销: 没有可推的结果
+  }
+  const std::string payload = uiContentPayloadJson(fullId, message);
+  if (!payload.empty()) {
+    pushEvent("musicxx.ui.content", content->pluginId, payload);
+    // 详细日志（只有调试模式才记）：生成结果的版本、大小与错误
+    XX_LOGD("[musicxx_ext] ui content `{}` generated (rev={}, json={}B, "
+            "error={})",
+            fullId, content->rev, jsonText.size(), message);
+  }
+  return payload;
+}
+
+std::string MusicxxHostManager::uiContentPayloadJson(
+    std::string_view fullId, std::string_view error) const {
+  const auto it = uiRegistry_.contents().find(fullId);
+  if (it == uiRegistry_.contents().end()) {
+    return {};
+  }
+  const UiContent &content = it->second;
+  Json payload;
+  payload["slot"] = content.slot;
+  payload["id"] = content.fullId;
+  // `short` 是新名字, `shortId` 留给还读旧名的渲染侧
+  payload["shortId"] = content.id;
+  payload["short"] = content.id;
+  payload["plugin"] = content.pluginId;
+  payload["rev"] = content.rev;
+  if (!error.empty()) {
+    payload["error"] = std::string{error};
+  } else if (content.hasResult) {
+    payload["json"] = parseJsonSafe(content.lastJson);
+    if (!content.lastData.empty()) {
+      payload["data"] = parseJsonSafe(content.lastData);
+    }
+  }
+  return payload.dump();
+}
+
+/* ==================== 主程序侧: 槽位条目与变化推送 ==================== */
+
+utilxx_base::Json MusicxxHostManager::uiSlotItemJson(
+    const pluginxx::ui::ContentEntry &entry) {
+  auto &host = uiHost();
+  const pluginxx::ui::RenderedContent rendered = host.rendered(entry.itemId);
+  Json item;
+  item["itemId"] = entry.itemId;
+  item["plugin"] = entry.plugin;
+  item["slot"] = entry.slot;
+  if (const UiContent *content = uiRegistry_.findContent(entry.itemId);
+      content != nullptr) {
+    if (!content->title.empty()) {
+      item["title"] = content->title;
+    }
+    if (!content->depict.empty()) {
+      item["subtitle"] = content->depict;
+    }
+  }
+  item["order"] = entry.order;
+  item["seq"] = entry.seq;
+  item["rev"] = rendered.rev;
+  item["documentVersion"] = rendered.documentVersion;
+  item["hasResult"] = rendered.hasResult;
+  item["hasContent"] = rendered.hasContent;
+  item["hasAnimation"] = rendered.hasAnimation;
+  if (rendered.hasContent) {
+    // 求值后的界面描述文本（`{"var": …}` / `$bind` / 插值都已换好值）
+    item["json"] = rendered.json;
+  }
+  if (!rendered.data.empty()) {
+    bool dataOk = false;
+    Json data = parseJsonSafe(rendered.data, &dataOk);
+    if (dataOk) {
+      item["data"] = std::move(data);
+    }
+  }
+  if (rendered.hasError) {
+    item["error"] = rendered.error;
+  }
+  return item;
+}
+
+void MusicxxHostManager::markUiSlotDirty(const std::string &slot) {
+  if (slot.empty()) {
+    return;
+  }
+  uiDirtySlots_.insert(slot);
+  if (uiSlotFlushPosted_) {
+    return;
+  }
+  uiSlotFlushPosted_ = true;
+  auto self = shared_from_this();
+  // 同一条处理里的多次通知合并到下一次事件循环再推
+  asio::post(ctx_->io, [self]() { self->flushUiSlotEvents(); });
+}
+
+void MusicxxHostManager::flushUiSlotEvents() {
+  uiSlotFlushPosted_ = false;
+  if (!uiHost_ || uiDirtySlots_.empty()) {
+    uiDirtySlots_.clear();
+    return;
+  }
+  std::set<std::string, std::less<>> dirty;
+  dirty.swap(uiDirtySlots_);
+  for (const std::string &slot : dirty) {
+    if (!uiHost_->isActive(slot)) {
+      continue; ///< 没激活的槽位不推（下次激活会给整份快照）
+    }
+    const auto feedIt = uiSlotFeed_.find(slot);
+    if (feedIt == uiSlotFeed_.end()) {
+      continue;
+    }
+    UiSlotFeedState &feed = feedIt->second;
+    std::map<std::string, std::string, std::less<>> next;
+    Json items = Json::array();
+    for (const pluginxx::ui::ContentEntry &entry : uiHost_->contents(slot)) {
+      Json envelope = uiSlotItemJson(entry);
+      const std::string text = envelope.dump();
+      next.emplace(entry.itemId, text);
+      const auto previous = feed.items.find(entry.itemId);
+      if (previous == feed.items.end() || previous->second != text) {
+        items.push_back(std::move(envelope));
+      }
+    }
+    Json removed = Json::array();
+    for (const auto &[itemId, _] : feed.items) {
+      if (next.find(itemId) == next.end()) {
+        removed.push_back(itemId);
+      }
+    }
+    if (items.empty() && removed.empty()) {
+      continue; ///< 值变了但文档没变 (例如绑定的值没影响输出): 不推
+    }
+    ++feed.version;
+    feed.items = std::move(next);
+    Json event;
+    event["slot"] = slot;
+    event["slotVersion"] = feed.version;
+    event["items"] = std::move(items);
+    event["removed"] = std::move(removed);
+    pushEvent("musicxx.ui.slot", "", event.dump());
+  }
+}
+
+/* ==================== 主程序侧: 槽位激活与内容查询 (op: ui.*) ==================== */
+
+int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
+                                           std::string &outJson) {
+  bool parseOk = false;
+  const Json args = parseJsonSafe(std::string{argsJson}, &parseOk);
+  if (!parseOk || !args.is_object()) {
+    return PLUGINXX_RESULT_ERR_JSON;
+  }
+  if (!args.contains("slot") || !args["slot"].is_string()) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  const std::string slot = slotFullName(args["slot"].get<std::string>());
+  if (slot.empty()) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  std::vector<std::string> ids;
+  if (args.contains("ids") && args["ids"].is_array()) {
+    for (const Json &item : args["ids"]) {
+      if (item.is_string()) {
+        ids.push_back(item.get<std::string>());
+      }
+    }
+  }
+  Json scopeArgs = (args.contains("args") && args["args"].is_object())
+                       ? args["args"]
+                       : Json::object();
+  Json scopeValues = (args.contains("values") && args["values"].is_object())
+                         ? args["values"]
+                         : Json::object();
+  int64_t parent = 0;
+  if (args.contains("parent") && args["parent"].is_number_integer()) {
+    parent = args["parent"].get<int64_t>();
+  }
+  auto &host = uiHost();
+  // 槽位第一次被激活时挂上监听: 运行时通知这个槽位有变化 → 合并到下一次推
+  // `musicxx.ui.slot`
+  if (uiSlotListeners_.find(slot) == uiSlotListeners_.end()) {
+    uiSlotListeners_[slot] = host.addSlotListener(slot, [this, slot]() {
+      if (uiHost_ && uiHost_->isActive(slot)) {
+        markUiSlotDirty(slot);
+      }
+    });
+  }
+  const pluginxx::ui::ContentHost::Handle handle = host.activate(
+      slot, ids, std::move(scopeArgs), std::move(scopeValues),
+      static_cast<pluginxx::ui::ContentHost::Handle>(parent));
+  uiHandleSlots_[static_cast<int64_t>(handle)] = slot;
+
+  const bool valid = host.scopeValid(handle);
+  Json items = Json::array();
+  std::uint64_t version = 0;
+  if (valid) {
+    // 这次给的是整份快照: 记下来当基准, 之后的 `musicxx.ui.slot` 只发变化的部分
+    UiSlotFeedState &feed = uiSlotFeed_[slot];
+    ++feed.version;
+    version = feed.version;
+    feed.items.clear();
+    for (const pluginxx::ui::ContentEntry &entry : host.contents(slot)) {
+      Json envelope = uiSlotItemJson(entry);
+      feed.items.emplace(entry.itemId, envelope.dump());
+      items.push_back(std::move(envelope));
+    }
+  }
+  Json out;
+  out["handle"] = static_cast<int64_t>(handle);
+  out["slot"] = slot;
+  out["valid"] = valid;
+  out["slotVersion"] = version;
+  out["items"] = std::move(items);
+  outJson = out.dump();
+  return PLUGINXX_RESULT_OK;
+}
+
+int32_t MusicxxHostManager::deactivateUiSlot(int64_t handle) {
+  if (!uiHost_) {
+    return PLUGINXX_RESULT_OK;
+  }
+  std::string slot;
+  const auto it = uiHandleSlots_.find(handle);
+  if (it != uiHandleSlots_.end()) {
+    slot = it->second;
+    uiHandleSlots_.erase(it);
+  }
+  uiHost_->deactivate(
+      static_cast<pluginxx::ui::ContentHost::Handle>(handle));
+  if (!slot.empty() && !uiHost_->isActive(slot)) {
+    // 这个槽位没有挂载点了: 上次给出的条目基准清掉（不推事件）
+    uiSlotFeed_.erase(slot);
+    uiDirtySlots_.erase(slot);
   }
   return PLUGINXX_RESULT_OK;
 }
 
-std::string MusicxxHostManager::pushUiContentResult(
-    const UiContent &content, const std::string &jsonText,
-    const std::string &error) {
-  UiContent *mutable_content = findUiContent(content.fullId);
-  if (nullptr == mutable_content) {
-    return std::string{};
+int32_t MusicxxHostManager::updateUiScope(int64_t handle,
+                                          std::string_view argsJson,
+                                          std::string &outJson) {
+  auto &host = uiHost();
+  Json parsed;
+  if (!argsJson.empty()) {
+    bool parseOk = false;
+    parsed = parseJsonSafe(std::string{argsJson}, &parseOk);
+    if (!parseOk || !parsed.is_object()) {
+      return PLUGINXX_RESULT_ERR_JSON;
+    }
   }
-  const std::string text =
-      uiRegistry_.buildContentPayload(mutable_content->fullId, jsonText, error);
-  if (text.empty()) {
-    return std::string{};
+  const auto scopeHandle =
+      static_cast<pluginxx::ui::ContentHost::Handle>(handle);
+  const pluginxx::ui::UiScope *scope = host.scopeOf(scopeHandle);
+  Json scopeArgs = scope != nullptr ? scope->args : Json::object();
+  Json scopeValues = scope != nullptr ? scope->values : Json::object();
+  if (parsed.contains("args")) {
+    if (!parsed["args"].is_object()) {
+      return PLUGINXX_RESULT_ERR_ARG;
+    }
+    scopeArgs = parsed["args"];
   }
-  pushEvent("musicxx.ui.content", mutable_content->pluginId, text);
-  return text;
+  if (parsed.contains("values")) {
+    if (!parsed["values"].is_object()) {
+      return PLUGINXX_RESULT_ERR_ARG;
+    }
+    scopeValues = parsed["values"];
+  }
+  Json out;
+  out["valid"] = host.updateScope(scopeHandle, scopeArgs, scopeValues);
+  outJson = out.dump();
+  return PLUGINXX_RESULT_OK;
 }
 
-void MusicxxHostManager::finishUiGeneration(int64_t requestId,
-                                           const std::string &fullId,
-                                           std::string jsonText,
-                                           std::string error) {
-  /// 框架线程: 写注册表 (rev) + 推 `musicxx.ui.content`, 再把同一条载乀
-  /// 当作请求结果交回 (要等生成结果的调用点读它)
-  std::string payloadText;
-  if (auto *item = findUiContent(fullId)) {
-    payloadText = pushUiContentResult(*item, jsonText, error);
-    // 详细日志（只有调试模式才记）：生成结果的版本、大小与错误
-    XX_LOGD("[musicxx_ext] ui content `{}` generated (rev={}, json={}B, "
-            "error={})",
-            fullId, item->rev, jsonText.size(), error);
+int32_t MusicxxHostManager::selectUiContent(std::string_view slot,
+                                            std::string_view itemId,
+                                            std::string &outJson) {
+  const std::string slotId = slotFullName(slot);
+  if (slotId.empty()) {
+    return PLUGINXX_RESULT_ERR_ARG;
   }
-  if (requestId <= 0) {
-    return;
+  std::string selected;
+  if (!itemId.empty()) {
+    selected = std::string{itemId};
+    // 允许传短名: 在这个槽位的候选里找到对应的全名
+    if (selected.rfind("plugin.", 0) != 0) {
+      const auto regs = uiHost().registrations(slotId);
+      for (const auto &reg : regs) {
+        if (reg.id == selected || reg.itemId == selected) {
+          selected = reg.itemId;
+          break;
+        }
+      }
+    }
   }
-  if (!error.empty()) {
-    completeRequest(requestId, RequestOutcome::fail(
-                                   PLUGINXX_RESULT_ERR_STATE, error, "ui_failed"));
-    return;
+  uiHost().setSelected(slotId, selected);
+  Json out;
+  out["slot"] = slotId;
+  out["selected"] = selected;
+  outJson = out.dump();
+  return PLUGINXX_RESULT_OK;
+}
+
+int32_t MusicxxHostManager::setUiRoute(std::string_view slot,
+                                       std::string_view route,
+                                       std::string &outJson) {
+  const std::string slotId = slotFullName(slot);
+  if (slotId.empty()) {
+    return PLUGINXX_RESULT_ERR_ARG;
   }
-  if (payloadText.empty()) {
-    completeRequest(
-        requestId,
-        RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
-                             "the plugin removed this content (" + fullId + ")", "not_found"));
-    return;
+  uiHost().setRoute(slotId, route);
+  Json out;
+  out["slot"] = slotId;
+  out["route"] = std::string{route};
+  outJson = out.dump();
+  return PLUGINXX_RESULT_OK;
+}
+
+int32_t MusicxxHostManager::listUiRegistrations(std::string_view slot,
+                                                std::string &outJson) {
+  const std::string slotId = slotFullName(slot);
+  if (slotId.empty()) {
+    return PLUGINXX_RESULT_ERR_ARG;
   }
-  completeRequest(requestId, RequestOutcome::ok(payloadText));
+  const auto regs = uiHost().registrations(slotId);
+  Json array = Json::array();
+  for (const pluginxx::ui::ContentRegistration &reg : regs) {
+    Json item;
+    item["itemId"] = reg.itemId;
+    item["plugin"] = reg.plugin;
+    item["slot"] = reg.slot;
+    if (!reg.title.empty()) {
+      item["title"] = reg.title;
+    }
+    if (!reg.subtitle.empty()) {
+      item["subtitle"] = reg.subtitle;
+    }
+    if (!reg.routes.empty()) {
+      Json routes = Json::array();
+      for (const std::string &route : reg.routes) {
+        routes.push_back(route);
+      }
+      item["routes"] = std::move(routes);
+    }
+    item["order"] = reg.order;
+    item["seq"] = reg.seq;
+    item["minIntervalMs"] = reg.minIntervalMs;
+    Json inputs = Json::array();
+    for (const std::string &input : reg.inputs) {
+      inputs.push_back(input);
+    }
+    item["inputs"] = std::move(inputs);
+    const UiContent *content = uiRegistry_.findContent(reg.itemId);
+    item["rev"] = content != nullptr ? content->rev : 0;
+    array.push_back(std::move(item));
+  }
+  outJson = array.dump();
+  return PLUGINXX_RESULT_OK;
+}
+
+int32_t MusicxxHostManager::requestUiUpdate(std::string_view slot,
+                                            std::string_view idsJson,
+                                            std::string &outJson) {
+  const std::string slotId = slotFullName(slot);
+  if (slotId.empty()) {
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  std::vector<std::string> ids;
+  const std::string text{idsJson};
+  if (!text.empty()) {
+    bool parseOk = false;
+    const Json parsed = parseJsonSafe(text, &parseOk);
+    if (!parseOk || !parsed.is_array()) {
+      return PLUGINXX_RESULT_ERR_ARG;
+    }
+    const auto regs = uiHost().registrations(slotId);
+    for (const Json &item : parsed) {
+      if (!item.is_string()) {
+        return PLUGINXX_RESULT_ERR_ARG;
+      }
+      const std::string raw = item.get<std::string>();
+      std::string full = raw;
+      if (raw.rfind("plugin.", 0) != 0) {
+        for (const auto &reg : regs) {
+          if (reg.id == raw) {
+            full = reg.itemId;
+            break;
+          }
+        }
+      }
+      ids.push_back(std::move(full));
+    }
+  }
+  uiHost().requestUpdate(slotId, ids);
+  outJson.clear();
+  return PLUGINXX_RESULT_OK;
 }
 
 /* ==================== 序列化与摘除 ==================== */
@@ -917,6 +1419,10 @@ void MusicxxHostManager::detachUiEntries(const std::string &instanceName) {
   }
   const pluginxx::host::UiDetachResult removed =
       uiRegistry_.detachOwner(instanceName);
+  if (uiHost_) {
+    // 运行时里的注册与缓存一起撤掉: 插件停用 / 卸载后不能再请求它的内容
+    uiHost_->detachPlugin(pluginId);
+  }
   if (removed.entries) {
     Json changed;
     changed["action"] = "detach";

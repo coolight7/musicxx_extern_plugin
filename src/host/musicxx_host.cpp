@@ -976,7 +976,13 @@ MusicxxHostManager::broadcastPublishFrom(const std::string &pluginId,
   }
   auto self = shared_from_this();
   // 广播计数 (只统计不限制) 放在框架线程做: 实例计数器只在那条线程上改
-  asio::post(ctx_->io, [self, topic] { self->accountEventForTopic(topic); });
+  // 插件界面内容里引用了这个值的: 一并通知内容运行时
+  asio::post(ctx_->io, [self, topic] {
+    self->accountEventForTopic(topic);
+    if (self->uiHost_) {
+      self->uiHost_->notifyVariableChanged(topic);
+    }
+  });
   // 被主程序 watch 的频道: 推一次值变化 (变量来源靠它刷新)
   notifyBroadcastChanged(topic, payload);
   // 调试回传: 仅在调试开关打开时把这次发布告诉 Dart 侧 (默认关闭零开销)
@@ -2972,6 +2978,10 @@ MusicxxHostManager::publishOnHostThread(const std::string &topic,
   }
   // 被主程序 watch 的频道: 推一次值变化 (变量来源靠它刷新)
   notifyBroadcastChanged(fullTopic, payload);
+  // 插件界面内容里引用了这个值的: 通知内容运行时 (只重画 / 需要时重新生成)
+  if (uiHost_) {
+    uiHost_->notifyVariableChanged(fullTopic);
+  }
   // 调试回传: 仅在调试开关打开时把这次发布告诉 Dart 侧
   // (默认关闭零开销)
   if ((flags_ & MUSICXX_EXTERN_PLUGIN_FLAG_DEBUG_OBSERVE_EVENTS) != 0) {

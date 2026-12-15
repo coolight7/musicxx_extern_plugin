@@ -171,8 +171,16 @@ if (MSVC)
   target_compile_options(musicxx_extern_plugin PRIVATE /utf-8)
 endif ()
 
+# 内容运行时需要共享的主程序衔接层 (cxx_pluginxx_ui_host): 缺了就是依赖没跟着升级,
+# 直接报错而不是等编译时找不到头文件
+if (NOT TARGET cxx_pluginxx_ui_host)
+  message(FATAL_ERROR
+    "[musicxx_ext] 缺少 cxx_pluginxx_ui_host（内容主程序衔接层）\n"
+    "  请升级 src/third_party/cxx_pluginxx_ui 后重新构建依赖: pwsh -NoProfile -File tools/build_native.ps1")
+endif ()
+
 target_link_libraries(musicxx_extern_plugin
-  PRIVATE cxx_pluginxx_static cxx_pluginxx_ui_static cxx_utilxx_static fmt::fmt
+  PRIVATE cxx_pluginxx_static cxx_pluginxx_ui_static cxx_pluginxx_ui_host cxx_utilxx_static fmt::fmt
           yaml-cpp::yaml-cpp
 )
 

@@ -445,6 +445,181 @@ class MusicxxPluginManager {
     return result.dataObject;
   }
 
+  /// 激活一个槽位（开始生成与订阅；之后那个槽位的变化推 `musicxx.ui.slot`）
+  ///
+  /// - 结果 `{handle, slot, valid, slotVersion, items: [...]}`；
+  /// - `valid` 为假表示嵌套超限 / 循环 / 不能嵌（渲染侧画 fallback）；
+  /// - `items` 是当前生效的条目快照；之后的变化只推 `musicxx.ui.slot`
+  ///   （只带变化的条目与被删的条目）。
+  Future<Map<String, Object?>> activateUiSlot(
+    String slot, {
+    List<String> ids = const <String>[],
+    Map<String, Object?> args = const <String, Object?>{},
+    Map<String, Object?> values = const <String, Object?>{},
+    int parent = 0,
+  }) async {
+    _requireRunning('ui_activate');
+    final String body = jsonEncode(<String, Object?>{
+      'slot': slot,
+      if (ids.isNotEmpty) 'ids': ids,
+      if (args.isNotEmpty) 'args': args,
+      if (values.isNotEmpty) 'values': values,
+      if (parent != 0) 'parent': parent,
+    });
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.activate',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_activate(
+        _runtime.host,
+        arena.view(body),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_activate');
+    return result.dataObject;
+  }
+
+  /// 取消激活一个句柄（重复调用安全）
+  Future<void> deactivateUiSlot(int handle) async {
+    _requireRunning('ui_deactivate');
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.deactivate',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_deactivate(
+        _runtime.host,
+        handle,
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_deactivate');
+  }
+
+  /// 改一个激活句柄的作用域（没给的字段保留原值）
+  ///
+  /// 结果 `{valid}`：句柄无效时为 false。
+  Future<Map<String, Object?>> updateUiScope(
+    int handle, {
+    Map<String, Object?>? args,
+    Map<String, Object?>? values,
+  }) async {
+    _requireRunning('ui_update_scope');
+    final String body = jsonEncode(<String, Object?>{
+      if (args != null) 'args': args,
+      if (values != null) 'values': values,
+    });
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.updateScope',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_update_scope(
+        _runtime.host,
+        handle,
+        arena.view(body),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_update_scope');
+    return result.dataObject;
+  }
+
+  /// 设置可选样式槽位当前选中的内容（全名或短名；空串 = 都不选）
+  Future<void> setUiSelected(String slot, String itemId) async {
+    _requireRunning('ui_set_selected');
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.setSelected',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_set_selected(
+        _runtime.host,
+        arena.view(slot),
+        arena.view(itemId),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_set_selected');
+  }
+
+  /// 设置页面背景槽位当前所在的路由
+  Future<void> setUiRoute(String slot, String route) async {
+    _requireRunning('ui_set_route');
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.setRoute',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_set_route(
+        _runtime.host,
+        arena.view(slot),
+        arena.view(route),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_set_route');
+  }
+
+  /// 列出一个槽位的注册候选（不生成内容）
+  ///
+  /// 每项：itemId / plugin / slot / title / subtitle / routes / order / seq /
+  /// minIntervalMs / inputs / rev。
+  Future<List<Map<String, Object?>>> uiRegistrations(String slot) async {
+    _requireRunning('ui_registrations');
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.registrations',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_registrations(
+        _runtime.host,
+        arena.view(slot),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_registrations');
+    return result.dataList;
+  }
+
+  /// 显式刷新一个槽位上的内容（[ids] 空 = 这个槽位全部）
+  Future<void> requestUiUpdate(
+    String slot, {
+    List<String> ids = const <String>[],
+  }) async {
+    _requireRunning('ui_request_update');
+    final String list = ids.isEmpty ? '' : jsonEncode(ids);
+    final MusicxxPluginRequestResult result = await _runtime.requests.submit(
+      'ui.requestUpdate',
+      (
+        MusicxxPluginArena arena,
+        Pointer<Int64> outId,
+        Pointer<MusicxxExternPluginString> log,
+      ) => _runtime.bindings.musicxx_extern_plugin_ui_request_update(
+        _runtime.host,
+        arena.view(slot),
+        list.isEmpty ? nullptr : arena.view(list),
+        outId,
+        log,
+      ),
+    );
+    _throwIfFailed(result, 'ui_request_update');
+  }
+
   /// 订阅 / 退订一个广播频道的值变化
   ///
   /// 有人订阅时，频道每次发布都会推一条 `musicxx.broadcast.changed`（`{id, value}`）；

@@ -25,6 +25,7 @@
 #include "pluginxx/host/ffi_bridge.h"
 #include "pluginxx/host/ui_content.h"
 #include "pluginxx/host/ui_slots.h"
+#include "pluginxx/ui/host/content_host.h"
 #include "pluginxx/api/async_reply.h"
 #include "pluginxx/api/entry.h"
 #include "pluginxx/api/net.h"
@@ -38,6 +39,7 @@
 #include <asio/executor_work_guard.hpp>
 #include <asio/io_context.hpp>
 #include <asio/post.hpp>
+#include <asio/steady_timer.hpp>
 #include <asio/thread_pool.hpp>
 
 #include <atomic>
@@ -49,6 +51,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -632,6 +635,40 @@ public:
   /// 提示 (fire-and-forget: 调能力 `musicxx.ui.toast`, 结果不回传插件)
   int32_t notifyUi(MusicxxHostInstance *inst, std::string_view messageJson);
 
+  /* ---------- 主程序侧: 槽位激活与内容查询 (op: ui.*; 均在框架线程执行) ---------- */
+
+  /// 激活一个槽位 (`op = "ui.activate"`)
+  ///
+  /// - 参数 JSON: `{slot, ids?, args?, values?, parent?}`;
+  /// - 结果 JSON: `{handle, valid, slot, slotVersion, items:[条目…]}`;
+  /// - 同一条槽位再有变化时只推 `musicxx.ui.slot` 事件 (只带变化的条目与被删的条目)；
+  /// - 激活后由内容运行时按当前输入请插件生成一次（没挂载的位置不生成）。
+  int32_t activateUiSlot(std::string_view argsJson, std::string &outJson);
+
+  /// 取消激活一个句柄 (`op = "ui.deactivate"`; 重复调用安全)
+  int32_t deactivateUiSlot(int64_t handle);
+
+  /// 改一个激活句柄的作用域 (`op = "ui.updateScope"`; 参数 `{args?, values?}`)
+  ///
+  /// 结果 `{valid}`: 句柄无效时为 false。
+  int32_t updateUiScope(int64_t handle, std::string_view argsJson,
+                        std::string &outJson);
+
+  /// 设置可选样式槽位当前选中的内容 (`op = "ui.setSelected"`; 空 = 都不选)
+  int32_t selectUiContent(std::string_view slot, std::string_view itemId,
+                          std::string &outJson);
+
+  /// 设置页面背景槽位当前所在的路由 (`op = "ui.setRoute"`)
+  int32_t setUiRoute(std::string_view slot, std::string_view route,
+                     std::string &outJson);
+
+  /// 列出一个槽位的注册候选 (`op = "ui.registrations"`; JSON 数组)
+  int32_t listUiRegistrations(std::string_view slot, std::string &outJson);
+
+  /// 显式刷新一个槽位上的内容 (`op = "ui.requestUpdate"`; `idsJson` 空 = 全部)
+  int32_t requestUiUpdate(std::string_view slot, std::string_view idsJson,
+                          std::string &outJson);
+
   /// UI 项数量不设上限 (早期版本每个插件最多 64 项, 已移除)
 
   /// 插件网络能力 (`musicxx.net` 表; 插件框架启动时创建)
@@ -1082,6 +1119,34 @@ private:
   /// 只在框架线程读写 (受理请求的投递函数与 `updateUiSlot` 都在框架线程)。
   std::map<std::string, std::string, std::less<>> uiLastContext_;
 
+  /// 内容输入变量的取值与订阅 (读主程序广播表的当前值; `scope:` 走运行时给的作用域)
+  std::unique_ptr<pluginxx::ui::BroadcastContentVariables> uiContentVariables_;
+
+  /// 内容运行时 (共享库的主程序衔接层; 第一次用到时创建)
+  std::unique_ptr<pluginxx::ui::ContentHost> uiHost_;
+
+  /// 激活句柄 → 槽位 (取消激活时用它清掉这个槽位的上次条目)
+  std::map<int64_t, std::string, std::less<>> uiHandleSlots_;
+
+  /// 已挂监听的槽位 (槽位 → 监听 id; 每个槽位只挂一次)
+  std::map<std::string, std::uint64_t, std::less<>> uiSlotListeners_;
+
+  /// 每个槽位上次给出的条目 (只在槽位有激活时保留)
+  struct UiSlotFeedState {
+    std::uint64_t version = 0; ///< 每给一次条目快照 / 推一次事件 +1
+    /// 内容全名 → 上次给出的条目文本 (比它变了才推)
+    std::map<std::string, std::string, std::less<>> items;
+  };
+
+  std::map<std::string, UiSlotFeedState, std::less<>> uiSlotFeed_;
+
+  /// 攒着待推变化的槽位 (同一轮事件循环里的多次变化合并成一次事件)
+  std::set<std::string, std::less<>> uiDirtySlots_;
+  bool uiSlotFlushPosted_ = false;
+
+  /// 内容运行时 pump 的定时器 (按 `nextDueInMs` 定时)
+  std::shared_ptr<asio::steady_timer> uiPumpTimer_;
+
   /// 槽位 / 变量目录（由生成的 `ui_slots.g.h` 建一次，见 musicxx_host_ui.cpp）
   const pluginxx::host::UiSlotCatalog &uiSlotCatalog() const;
 
@@ -1097,21 +1162,52 @@ private:
   /// 序列化槽位表 (应用预留的 + 插件声明的)
   std::string uiSlotsJson(const std::string &pluginId) const;
 
-  /// 生成一次内容并把结果推给 Dart 侧 (**框架线程**)
+  // ---------- 内容运行时 (共享库 `cxx_pluginxx_ui_host`, 均在框架线程执行) ----------
+
+  /// 一次生成的结束回调 (框架线程; 成功给 jsonText, 失败给 error)
+  using UiGenerateDone = std::function<void(std::string jsonText, std::string error)>;
+
+  /// 内容运行时 (共享库的主程序衔接层; 第一次用到时创建)
+  pluginxx::ui::ContentHost &uiHost();
+
+  /// 一个槽位的形态 (内容运行时问 `slotOf` 时回答)
+  std::optional<pluginxx::ui::SlotInfo> uiSlotInfoOf(std::string_view slot) const;
+
+  /// 让插件生成一份内容 (框架线程; 结果交回 [done])
   ///
-  /// [requestId] > 0 时另外把它当一次请求收尾 (`ui.request`)。
-  int32_t runUiContent(UiContent &content, std::string_view contextJson,
-                       int64_t requestId = 0);
+  /// 生成函数在插件执行线程 (原生) 或 JS 线程 (JS) 上跑; 没有可用实例 / 执行器时
+  /// 直接给一次失败, 不让这次请求一直留在进行中。
+  void runUiGeneration(const std::string &fullId, std::string contextJson,
+                       UiGenerateDone done);
 
-  /// 一次内容生成的终局 (**框架线程**): 写 rev、推 `musicxx.ui.content`、
-  /// 再用同一条载荷把请求结掉
-  void finishUiGeneration(int64_t requestId, const std::string &fullId,
-                          std::string jsonText, std::string error);
+  /// 一次生成的收尾 (框架线程)
+  ///
+  /// 有 [done] 就交给它（它会写结果并结掉自己的请求）；没有就直接写结果并推事件。
+  void finishUiGeneration(const std::string &fullId, std::string jsonText,
+                          std::string error, UiGenerateDone done);
 
-  /// 推一条内容结果 (框架线程; [error] 非空表示这次失败), 返回推出去的载荷
-  std::string pushUiContentResult(const UiContent &content,
-                                  const std::string &jsonText,
-                                  const std::string &error);
+  /// 一次生成的终点 (框架线程): 写注册表与内容运行时、推 `musicxx.ui.content`
+  ///
+  /// 返回推出去的载荷文本 (空 = 内容已撤销, 或这次结果没写进去)。
+  std::string completeUiGeneration(const std::string &fullId,
+                                   std::string_view jsonText,
+                                   std::string_view error);
+
+  /// 用注册表当前结果拼 `musicxx.ui.content` 载荷 (不再写结果, 不涨 rev)
+  std::string uiContentPayloadJson(std::string_view fullId,
+                                   std::string_view error) const;
+
+  /// 一条内容在槽位条目里的形状 (主程序 → 渲染器的字段)
+  utilxx_base::Json uiSlotItemJson(const pluginxx::ui::ContentEntry &entry);
+
+  /// 槽位有变化: 合并到下一次推 `musicxx.ui.slot` 事件
+  void markUiSlotDirty(const std::string &slot);
+
+  /// 把攒下的槽位变化推出去 (框架线程)
+  void flushUiSlotEvents();
+
+  /// 按内容运行时的 `nextDueInMs` 定一次 pump 定时器 (框架线程)
+  void armUiPumpTimer(std::int64_t dueMs);
 
   /// 按全名找内容 (框架线程)
   UiContent *findUiContent(std::string_view fullId);

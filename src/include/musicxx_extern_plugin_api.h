@@ -663,6 +663,88 @@ MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
         MusicxxExternPluginString*           log
     );
 
+/// 激活一个槽位 (`op = "ui.activate"`; 内容开始生成与订阅，之后的变化经事件推回)
+///
+/// - `args_json`: `{"slot": "...", "ids"?: [...], "args"?: {...}, "values"?: {...}, "parent"?: 0}`;
+/// - 结果 `data`: `{handle, slot, valid, slotVersion, items: [条目…]}`；
+///   一条的字段: itemId / plugin / slot / title / subtitle / order / seq / rev /
+///   documentVersion / hasResult / hasContent / hasAnimation / json / data / error；
+/// - 激活后同一槽位的变化只推 `musicxx.ui.slot` 事件 (只带变化的条目与被删的条目)：
+///   `{slot, slotVersion, items: [...], removed: [itemId…]}`；
+/// - 嵌套深度超限 / 循环 / 不能嵌时 `valid` 为 false、`items` 为空（渲染侧画 fallback）。
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_activate(
+        MusicxxExternPluginHost*              h,
+        const MusicxxExternPluginStringView* args_json,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
+/// 取消激活一个句柄 (`op = "ui.deactivate"`; 重复调用安全)
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_deactivate(
+        MusicxxExternPluginHost*    h,
+        int64_t                     handle,
+        int64_t*                    out_request_id,
+        MusicxxExternPluginString*  log
+    );
+
+/// 改一个激活句柄的作用域 (`op = "ui.updateScope"`; `args_json` 是 `{"args"?: {...}, "values"?: {...}}`)
+///
+/// 没给的保留原值；结果 `data` 是 `{valid}`（句柄无效时为 false）。
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_update_scope(
+        MusicxxExternPluginHost*              h,
+        int64_t                              handle,
+        const MusicxxExternPluginStringView* args_json,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
+/// 设置可选样式槽位当前选中的内容 (`op = "ui.setSelected"`; `item_id` 空 = 都不选)
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_set_selected(
+        MusicxxExternPluginHost*              h,
+        const MusicxxExternPluginStringView* slot,
+        const MusicxxExternPluginStringView* item_id,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
+/// 设置页面背景槽位当前所在的路由 (`op = "ui.setRoute"`)
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_set_route(
+        MusicxxExternPluginHost*              h,
+        const MusicxxExternPluginStringView* slot,
+        const MusicxxExternPluginStringView* route,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
+/// 列出一个槽位的注册候选 (`op = "ui.registrations"`; 结果 `data` 是 JSON 数组)
+///
+/// 每项: itemId / plugin / slot / title / subtitle / routes / order / seq /
+/// minIntervalMs / inputs / rev。
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_registrations(
+        MusicxxExternPluginHost*              h,
+        const MusicxxExternPluginStringView* slot,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
+/// 显式刷新一个槽位上的内容 (`op = "ui.requestUpdate"`; `ids_json` 空 = 这个槽位全部)
+///
+/// `ids_json` 是内容 id 数组（短名或全名）：写全名或短名都认。
+MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
+    musicxx_extern_plugin_ui_request_update(
+        MusicxxExternPluginHost*              h,
+        const MusicxxExternPluginStringView* slot,
+        const MusicxxExternPluginStringView* ids_json,
+        int64_t*                             out_request_id,
+        MusicxxExternPluginString*           log
+    );
+
 /// 订阅 / 退订一个广播频道的值变化 (`op = "broadcast.watch"`)
 ///
 /// - 订阅成功后宿主**先补发当前值** (`musicxx.broadcast.changed`, 没有值就不发),

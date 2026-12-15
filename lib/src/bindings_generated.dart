@@ -1444,6 +1444,291 @@ class MusicxxExternPluginBindings {
             )
           >();
 
+  /// 激活一个槽位 (`op = "ui.activate"`; 内容开始生成与订阅，之后的变化经事件推回)
+  ///
+  /// - `args_json`: `{"slot": "...", "ids"?: [...], "args"?: {...}, "values"?: {...}, "parent"?: 0}`;
+  /// - 结果 `data`: `{handle, slot, valid, slotVersion, items: [条目…]}`；
+  /// 一条的字段: itemId / plugin / slot / title / subtitle / order / seq / rev /
+  /// documentVersion / hasResult / hasContent / hasAnimation / json / data / error；
+  /// - 激活后同一槽位的变化只推 `musicxx.ui.slot` 事件 (只带变化的条目与被删的条目)：
+  /// `{slot, slotVersion, items: [...], removed: [itemId…]}`；
+  /// - 嵌套深度超限 / 循环 / 不能嵌时 `valid` 为 false、`items` 为空（渲染侧画 fallback）。
+  int musicxx_extern_plugin_ui_activate(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    ffi.Pointer<MusicxxExternPluginStringView> args_json,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_activate(
+      h,
+      args_json,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_activatePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_activate');
+  late final _musicxx_extern_plugin_ui_activate =
+      _musicxx_extern_plugin_ui_activatePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 取消激活一个句柄 (`op = "ui.deactivate"`; 重复调用安全)
+  int musicxx_extern_plugin_ui_deactivate(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    int handle,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_deactivate(h, handle, out_request_id, log);
+  }
+
+  late final _musicxx_extern_plugin_ui_deactivatePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Int64,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_deactivate');
+  late final _musicxx_extern_plugin_ui_deactivate =
+      _musicxx_extern_plugin_ui_deactivatePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              int,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 改一个激活句柄的作用域 (`op = "ui.updateScope"`; `args_json` 是 `{"args"?: {...}, "values"?: {...}}`)
+  ///
+  /// 没给的保留原值；结果 `data` 是 `{valid}`（句柄无效时为 false）。
+  int musicxx_extern_plugin_ui_update_scope(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    int handle,
+    ffi.Pointer<MusicxxExternPluginStringView> args_json,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_update_scope(
+      h,
+      handle,
+      args_json,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_update_scopePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Int64,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_update_scope');
+  late final _musicxx_extern_plugin_ui_update_scope =
+      _musicxx_extern_plugin_ui_update_scopePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              int,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 设置可选样式槽位当前选中的内容 (`op = "ui.setSelected"`; `item_id` 空 = 都不选)
+  int musicxx_extern_plugin_ui_set_selected(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    ffi.Pointer<MusicxxExternPluginStringView> slot,
+    ffi.Pointer<MusicxxExternPluginStringView> item_id,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_set_selected(
+      h,
+      slot,
+      item_id,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_set_selectedPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_set_selected');
+  late final _musicxx_extern_plugin_ui_set_selected =
+      _musicxx_extern_plugin_ui_set_selectedPtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 设置页面背景槽位当前所在的路由 (`op = "ui.setRoute"`)
+  int musicxx_extern_plugin_ui_set_route(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    ffi.Pointer<MusicxxExternPluginStringView> slot,
+    ffi.Pointer<MusicxxExternPluginStringView> route,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_set_route(
+      h,
+      slot,
+      route,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_set_routePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_set_route');
+  late final _musicxx_extern_plugin_ui_set_route =
+      _musicxx_extern_plugin_ui_set_routePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 列出一个槽位的注册候选 (`op = "ui.registrations"`; 结果 `data` 是 JSON 数组)
+  ///
+  /// 每项: itemId / plugin / slot / title / subtitle / routes / order / seq /
+  /// minIntervalMs / inputs / rev。
+  int musicxx_extern_plugin_ui_registrations(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    ffi.Pointer<MusicxxExternPluginStringView> slot,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_registrations(
+      h,
+      slot,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_registrationsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_registrations');
+  late final _musicxx_extern_plugin_ui_registrations =
+      _musicxx_extern_plugin_ui_registrationsPtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
+  /// 显式刷新一个槽位上的内容 (`op = "ui.requestUpdate"`; `ids_json` 空 = 这个槽位全部)
+  ///
+  /// `ids_json` 是内容 id 数组（短名或全名）：写全名或短名都认。
+  int musicxx_extern_plugin_ui_request_update(
+    ffi.Pointer<MusicxxExternPluginHost> h,
+    ffi.Pointer<MusicxxExternPluginStringView> slot,
+    ffi.Pointer<MusicxxExternPluginStringView> ids_json,
+    ffi.Pointer<ffi.Int64> out_request_id,
+    ffi.Pointer<MusicxxExternPluginString> log,
+  ) {
+    return _musicxx_extern_plugin_ui_request_update(
+      h,
+      slot,
+      ids_json,
+      out_request_id,
+      log,
+    );
+  }
+
+  late final _musicxx_extern_plugin_ui_request_updatePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<MusicxxExternPluginHost>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<MusicxxExternPluginStringView>,
+            ffi.Pointer<ffi.Int64>,
+            ffi.Pointer<MusicxxExternPluginString>,
+          )
+        >
+      >('musicxx_extern_plugin_ui_request_update');
+  late final _musicxx_extern_plugin_ui_request_update =
+      _musicxx_extern_plugin_ui_request_updatePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<MusicxxExternPluginHost>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<MusicxxExternPluginStringView>,
+              ffi.Pointer<ffi.Int64>,
+              ffi.Pointer<MusicxxExternPluginString>,
+            )
+          >();
+
   /// 订阅 / 退订一个广播频道的值变化 (`op = "broadcast.watch"`)
   ///
   /// - 订阅成功后宿主**先补发当前值** (`musicxx.broadcast.changed`, 没有值就不发),
