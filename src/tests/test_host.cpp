@@ -203,6 +203,38 @@ PolledEvents pollEvents(MusicxxExternPluginHost *host, int maxCount) {
   return PolledEvents{rc, merged};
 }
 
+/// 事件数组文本里包含 [pos] 的那一个顶层事件对象（花括号配对，字符串内的括号不算）
+std::string enclosingEventBody(const std::string &events, size_t pos) {
+  int depth = 0;
+  bool inString = false;
+  size_t start = std::string::npos;
+  for (size_t i = 0; i < events.size(); ++i) {
+    const char c = events[i];
+    if (inString) {
+      if (c == '\\') {
+        ++i;
+      } else if (c == '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (c == '"') {
+      inString = true;
+    } else if (c == '{') {
+      if (0 == depth) {
+        start = i;
+      }
+      ++depth;
+    } else if (c == '}') {
+      --depth;
+      if (0 == depth && start != std::string::npos && i >= pos) {
+        return events.substr(start, i - start + 1);
+      }
+    }
+  }
+  return {};
+}
+
 /// 让一份内容生成一次, 返回 `musicxx.ui.content` 事件里那一条的 JSON
 ///
 /// 参数 `id` 写内容全名 (`plugin.<插件 id>.<内容 id>`); 返回空串 = 没拿到结果
@@ -225,44 +257,17 @@ std::string requestUiContent(MusicxxExternPluginHost *host, const char *id,
     const std::string needle = "\"id\":\"" + std::string{id} + "\"";
     size_t pos = events.find(needle);
     while (pos != std::string::npos) {
-      // 事件是 JSON 数组, 取包含这条 id 的那个对象 (按花括号配对)
-      const size_t start = events.rfind('{', pos);
-      if (start == std::string::npos) {
+      // 只认 `musicxx.ui.content` 事件: `musicxx.request.result` 的结果载荷里也有同一条
+      // 内容, 但那是上一次请求的旧结果（可能还在队列里）
+      const std::string body = enclosingEventBody(events, pos);
+      if (body.empty()) {
         break;
       }
-      int depth = 0;
-      bool inString = false;
-      size_t end = std::string::npos;
-      for (size_t at = start; at < events.size(); ++at) {
-        const char c = events[at];
-        if (inString) {
-          if (c == '\\') {
-            ++at;
-          } else if (c == '"') {
-            inString = false;
-          }
-          continue;
-        }
-        if (c == '"') {
-          inString = true;
-        } else if (c == '{') {
-          ++depth;
-        } else if (c == '}') {
-          --depth;
-          if (depth == 0) {
-            end = at;
-            break;
-          }
-        }
-      }
-      if (end == std::string::npos) {
-        break;
-      }
-      const std::string body = events.substr(start, end - start + 1);
       // 注册表变化的事件也带这条 id (`rev:0`), 但那是"注册了一条内容", 不是生成结果:
-      // 只认带 `json` / `error` 的那一条
-      if (body.find("\"json\"") != std::string::npos ||
-          body.find("\"error\"") != std::string::npos) {
+      // 只认带 `json` / `error` 的 `musicxx.ui.content`
+      if (body.find("\"type\":\"musicxx.ui.content\"") != std::string::npos &&
+          (body.find("\"json\"") != std::string::npos ||
+           body.find("\"error\"") != std::string::npos)) {
         return body;
       }
       pos = events.find(needle, pos + needle.size());
