@@ -281,7 +281,7 @@ int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
             type);
     return PLUGINXX_RESULT_ERR_NOT_FOUND;
   }
-  const std::string_view kindOf{known->kind ? known->kind : ""};
+  const std::string_view kindOf = known->kind;
   if (kindOf != "item" && kindOf != "selectable" && kindOf != "pageBackground") {
     XX_LOGW("[musicxx_ext] plugin `{}` registered slot `{}` through register_entry"
             " (that slot is for content)", inst->name, typeId);
@@ -442,7 +442,7 @@ int32_t MusicxxHostManager::registerUiContent(
     XX_LOGW("[musicxx_ext] plugin `{}` registered content on an unknown slot `{}`", inst->name, slot);
     return PLUGINXX_RESULT_ERR_NOT_FOUND;
   }
-  if (nullptr != known && std::string_view{known->kind ? known->kind : ""} == "item") {
+  if (nullptr != known && known->kind == "item") {
     XX_LOGW("[musicxx_ext] slot `{}` is an entry slot, content cannot be attached", slot);
     return PLUGINXX_RESULT_ERR_ARG;
   }

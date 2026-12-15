@@ -608,7 +608,7 @@ int32_t MusicxxHostManager::unimplement(MusicxxHostInstance *inst,
 }
 
 std::string MusicxxHostManager::capabilityChangedPayloadJson(
-    const std::string &capabilityId, const char *action,
+    const std::string &capabilityId, std::string_view action,
     const std::string &pluginId) {
   auto it = handlers_.find(capabilityId);
   const int32_t total =

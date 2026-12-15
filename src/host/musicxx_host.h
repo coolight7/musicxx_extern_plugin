@@ -950,7 +950,7 @@ private:
   ///
   /// 含 `count`（全部阶段总数）与 `phaseCount`（逐阶段数量）、`handlers`（全阶段列表）。
   std::string capabilityChangedPayloadJson(const std::string &capabilityId,
-                                     const char *action,
+                                     std::string_view action,
                                      const std::string &pluginId);
 
   /// 某条 id 在某个阶段上的处理器数量（只在框架线程读写注册表）
