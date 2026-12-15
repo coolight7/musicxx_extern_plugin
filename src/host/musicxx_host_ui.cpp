@@ -19,6 +19,7 @@
 #include "musicxx/plugin/api/plugin_api.h"
 #include "musicxx/plugin/api/ui_variables.g.h"
 #include "pluginxx/host/abi_util.h"
+#include "pluginxx/host/ui_generate.h"
 #include "utilxx_base/json.h"
 #include "utilxx_base/log.h"
 
@@ -790,34 +791,7 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
 }
 
 
-/* ==================== 原生内容生成的完成等待者 ==================== */
-
-namespace {
-
-/// 一次原生内容生成的完成等待者 (插件调用 notify 时释放)
-struct NativeGenerateWaiter {
-  std::atomic<bool> done{false};
-  std::function<void(int32_t, std::string_view)> finish;
-};
-
-void PLUGINXX_CALL nativeGenerateDoneTrampoline(
-    void *ud, int32_t status, const PluginxxStringView *payload) {
-  auto *waiter = static_cast<NativeGenerateWaiter *>(ud);
-  if (!waiter) {
-    return;
-  }
-  if (waiter->done.exchange(true)) {
-    return;
-  }
-  const std::string_view text =
-      (payload && payload->data && payload->size > 0)
-          ? std::string_view{payload->data, static_cast<size_t>(payload->size)}
-          : std::string_view{};
-  waiter->finish(status, text);
-  delete waiter;
-}
-
-} // namespace
+/* ==================== 原生内容生成 ==================== */
 
 int32_t MusicxxHostManager::runUiContent(UiContent &content,
                                          std::string_view contextJson,
@@ -862,8 +836,10 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
   }
   auto self = shared_from_this();
   auto context = std::make_shared<std::string>(ctx);
-  auto *waiter = new NativeGenerateWaiter();
-  waiter->finish = [self, fullId,
+  // 一次生成的共享状态: 同步的 notify、晚到的 notify、异常与非空 error_out
+  // 都经它收尾, 只有第一次生效 (共享库 ui_generate.h)
+  auto state = std::make_shared<pluginxx::host::UiGenerateState>();
+  state->finish = [self, fullId,
                     requestId](int32_t status, std::string_view payload) {
     std::string text{payload};
     std::string error;
@@ -885,60 +861,14 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
           self->finishUiGeneration(requestId, fullId, text, error);
         });
   };
-  PluginxxOperatorNotify notify{&nativeGenerateDoneTrampoline, waiter};
   auto generate = content.spec.generate;
   void *userData = content.spec.user_data;
   /// 生成函数是插件代码: 只在**插件执行线程**上调用, 框架线程投递完就回去处理
   /// 注册表与事件 (慢的生成函数不会挡住别的请求)
   asio::post(pluginxx::pluginExecutionExecutor(runtime()),
-             [context, host, generate, userData, notify]() {
-               const PluginxxStringView ctxView{context->data(),
-                                                context->size()};
-               PluginxxString errorOut{};
-               try {
-                 generate(host, &ctxView, userData, &notify, &errorOut);
-               } catch (const std::exception &e) {
-                 if (errorOut.data) {
-                   if (host && host->vtable && host->vtable->free) {
-                     host->vtable->free(errorOut.data);
-                   }
-                   errorOut = PluginxxString{};
-                 }
-                 const std::string reason{e.what()};
-                 const PluginxxStringView reasonView{reason.data(),
-                                                     reason.size()};
-                 nativeGenerateDoneTrampoline(notify.host_ud,
-                                              PLUGINXX_OPERATOR_FAILED,
-                                              &reasonView);
-                 return;
-               } catch (...) {
-                 if (errorOut.data) {
-                   if (host && host->vtable && host->vtable->free) {
-                     host->vtable->free(errorOut.data);
-                   }
-                   errorOut = PluginxxString{};
-                 }
-                 /// 未知异常也必须收尾: 不收就可能没人再调 notify, 请求一直不完成
-                 const std::string reason{"the generate function threw an unknown exception"};
-                 const PluginxxStringView reasonView{reason.data(),
-                                                     reason.size()};
-                 nativeGenerateDoneTrampoline(notify.host_ud,
-                                              PLUGINXX_OPERATOR_FAILED,
-                                              &reasonView);
-                 return;
-               }
-               if (errorOut.data) {
-                 std::string reason{errorOut.data,
-                                    static_cast<size_t>(errorOut.size)};
-                 if (host && host->vtable && host->vtable->free) {
-                   host->vtable->free(errorOut.data);
-                 }
-                 // 未受理: 插件不会再调 notify, 这里按失败收尾 (waiter 由 trampoline 释放)
-                 const PluginxxStringView reasonView{reason.data(), reason.size()};
-                 nativeGenerateDoneTrampoline(notify.host_ud,
-                                              PLUGINXX_OPERATOR_FAILED,
-                                              &reasonView);
-               }
+             [context, host, generate, userData, state]() {
+               pluginxx::host::runUiGenerate(generate, host, userData,
+                                             *context, state);
              });
   return PLUGINXX_RESULT_OK;
 }
