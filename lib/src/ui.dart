@@ -281,9 +281,6 @@ class MusicxxPluginUIContent {
   /// 一句话说明（可选样式槽位的副标题；可为空）
   final String subtitle;
 
-  /// 旧名，等同 [subtitle]（注册期两个名字都写，读的时候留一份旧名）
-  String get depict => subtitle;
-
   /// 适用的页面路由（只有 `pageBackground` 槽位用；空 = 所有普通页面）
   final List<String> routes;
 
@@ -296,20 +293,15 @@ class MusicxxPluginUIContent {
   /// 生成时要读的变量 id（插件按这些变量决定结构）
   final List<String> inputs;
 
-  /// 旧名，等同 [inputs]
-  List<String> get deps => inputs;
-
-  /// 短 id，等同 [shortId]
-  String get short => shortId;
-
   /// 最近一次生成结果的版本（成功生成一次 +1）
   final int rev;
 
   factory MusicxxPluginUIContent.fromJson(Map<String, Object?> json) {
-    // 新名优先、旧名兼容：主程序这一轮两个名字都写，插件侧可能只给旧名
-    final Object? inputs = json['inputs'] ?? json['deps'];
-    final Object? shortId = json['short'] ?? json['shortId'];
-    final Object? subtitle = json['subtitle'] ?? json['depict'];
+    // 主程序只写规范名（`short` / `subtitle` / `inputs`），旧名 `shortId` / `depict` /
+    // `deps` 已不再出现；给 JS 插件的对象仍由 JS 桥自己拼（那边两种名字都写）
+    final Object? inputs = json['inputs'];
+    final Object? shortId = json['short'];
+    final Object? subtitle = json['subtitle'];
     final Object? routes = json['routes'];
     return MusicxxPluginUIContent(
       id: json['id'] as String? ?? '',

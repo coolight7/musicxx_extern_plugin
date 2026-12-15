@@ -2693,7 +2693,7 @@ int main(int argc, char **argv) {
       check(contentsSnapshot.find("\"title\":\"原生示例行\"") !=
                 std::string::npos,
             "内容注册表带注册时给的展示名");
-      check(contentsSnapshot.find("\"depict\":\"插在播放列表顶部\"") !=
+      check(contentsSnapshot.find("\"subtitle\":\"插在播放列表顶部\"") !=
                 std::string::npos,
             "内容注册表带注册时给的一句话说明");
 
@@ -2725,6 +2725,9 @@ int main(int argc, char **argv) {
             "生成函数里 push 的内容也推了事件");
       check(uiEvents.find("musicxx.ui.contents") != std::string::npos,
             "内容注册表变化推 musicxx.ui.contents 事件");
+      check(uiEvents.find("\"action\":\"register\"") != std::string::npos &&
+                uiEvents.find("\"item\":{") != std::string::npos,
+            "注册事件只推单条内容 (item), 不是该插件的整张表");
       check(uiEvents.find("musicxx.ui.slots") != std::string::npos,
             "槽位声明 / 撤销推 musicxx.ui.slots 事件");
     }

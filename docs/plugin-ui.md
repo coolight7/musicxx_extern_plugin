@@ -103,7 +103,9 @@ uiContentRegister("songlistHeader", MUSICXX_PLUGIN_UI_SLOT_PLAYING_SONGLIST_HEAD
   界面里 `$bind` / `{"var": …}` / 插值引用到的值不用列进来（主程序从生成结果里收，见 §1.1）；
 - 同一个 `id` 再注册 = **覆盖**这一份（保留排序位置）；
 - 内容数量与单份内容大小都不设上限；
-- 变化会推 `musicxx.ui.contents` 事件（载荷带该插件的全部内容）。
+- 变化会一条一条推 `musicxx.ui.contents` 事件：注册 `{action:"register", id, item}`（`item` 就是这一条），
+  注销 `{action:"unregister", id, itemId}`，插件停用 / 卸载 `{action:"detach", id, removed:[itemId…]}`；
+  `id` 是属主插件 id。整张表用 `uiContents()` 拉一次。
 
 生成函数的约定：
 

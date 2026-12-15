@@ -61,7 +61,8 @@ abstract final class MusicxxPluginEventType {
   /// 插件贡献的声明项变化
   static const String uiChanged = 'musicxx.ui.changed';
 
-  /// 内容注册表变化（载荷带该插件的全部内容）
+  /// 内容注册表变化，一条一条推（`{action:"register", id, item}` /
+  /// `{action:"unregister", id, itemId}` / `{action:"detach", id, removed:[…]}`）
   static const String uiContentsChanged = 'musicxx.ui.contents';
 
   /// 一份内容生成完了（载荷 `{slot, id, shortId, plugin, rev, json?, data?, error?}`）

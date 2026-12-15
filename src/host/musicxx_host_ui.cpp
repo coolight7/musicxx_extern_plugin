@@ -449,90 +449,37 @@ int32_t MusicxxHostManager::registerUiContent(
     return PLUGINXX_RESULT_ERR_ARG;
   }
 
-  const std::string depsJson =
-      spec.deps_json.data
-          ? std::string{spec.deps_json.data,
-                        static_cast<size_t>(spec.deps_json.size)}
-          : std::string{"[]"};
-  // 依赖校验：形状不对 / 前缀不合法在注册时就拒绝（值本体不在这里保存，
-  // `depsJson` 是唯一来源，需要列表时用 `UiContent::inputs()`）
-  {
-    bool ok = false;
-    Json parsed = parseJsonSafe(depsJson, &ok);
-    if (!ok || (!parsed.is_null() && !parsed.is_array())) {
-      XX_LOGW("[musicxx_ext] deps of content `{}` from plugin `{}` must be a string array",
-              fullId, inst->name);
+  UiContent content;
+  std::string specError;
+  if (!pluginxx::host::applyContentSpec(content, spec, &specError)) {
+    XX_LOGW("[musicxx_ext] content `{}` from plugin `{}`: {}", fullId,
+            inst->name, specError);
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  // 依赖前缀（`scope:` / `musicxx.` / `plugin.` …）是 musicxx 自己的规则：形状已由共享
+  // 规则查过，这里逐条查前缀
+  for (const std::string &dep : content.inputs()) {
+    std::string err;
+    if (!validDependency(dep, err)) {
+      XX_LOGW("[musicxx_ext] content `{}` from plugin `{}` has an invalid dependency `{}`: {}",
+              fullId, inst->name, dep, err);
       return PLUGINXX_RESULT_ERR_ARG;
     }
-    if (parsed.is_array()) {
-      for (const Json &item : parsed) {
-        if (!item.is_string()) {
-          return PLUGINXX_RESULT_ERR_ARG;
-        }
-        std::string err;
-        const std::string dep = item.get<std::string>();
-        if (!validDependency(dep, err)) {
-          XX_LOGW("[musicxx_ext] content `{}` from plugin `{}` has an invalid dependency `{}`: {}",
-                  fullId, inst->name, dep, err);
-          return PLUGINXX_RESULT_ERR_ARG;
-        }
-      }
-    }
   }
-
-  UiContent content;
   content.plugin = inst->name;
   content.pluginId = pluginId;
   content.id = shortId;
   content.fullId = fullId;
   content.slot = slot;
-  content.title = spec.title.data
-                      ? std::string{spec.title.data,
-                                    static_cast<size_t>(spec.title.size)}
-                      : std::string{};
-  content.depict = spec.depict.data
-                       ? std::string{spec.depict.data,
-                                     static_cast<size_t>(spec.depict.size)}
-                       : std::string{};
-  content.routesJson =
-      spec.routes_json.data
-          ? std::string{spec.routes_json.data,
-                        static_cast<size_t>(spec.routes_json.size)}
-          : std::string{"[]"};
-  {
-    // 路由只在注册时给: 客户端要先按路由挑"这一页用哪一份"
-    bool ok = false;
-    Json parsed = parseJsonSafe(content.routesJson, &ok);
-    if (!ok || (!parsed.is_null() && !parsed.is_array())) {
-      XX_LOGW("[musicxx_ext] routes of content `{}` from plugin `{}` must be a string array",
-              fullId, inst->name);
-      return PLUGINXX_RESULT_ERR_ARG;
-    }
-    if (parsed.is_array()) {
-      for (const Json &item : parsed) {
-        if (!item.is_string() || item.get<std::string>().empty()) {
-          return PLUGINXX_RESULT_ERR_ARG;
-        }
-      }
-    }
-  }
-  content.depsJson = depsJson;
-  content.order = spec.order;
-  content.minIntervalMs = spec.min_interval_ms;
   content.fromJs = fromJs;
-  content.spec = spec;
   const auto existing = uiRegistry_.contents().find(fullId);
   if (existing != uiRegistry_.contents().end()) {
     if (existing->second.pluginId != pluginId) {
       return PLUGINXX_RESULT_ERR_PERMISSION;
     }
-    content.seq = existing->second.seq;
-    content.rev = existing->second.rev;
-    // 覆盖注册保留上一份结果（与 agentxx 一致）：界面还能看到上次生成的界面，
-    // 读注册表的地方也不用等下一次生成
-    content.lastJson = existing->second.lastJson;
-    content.lastData = existing->second.lastData;
-    content.hasResult = existing->second.hasResult;
+    // 覆盖注册保留上一份结果：界面还能看到上次生成的界面，读注册表的地方
+    // 也不用等下一次生成
+    pluginxx::host::inheritContentResult(content, existing->second);
   } else {
     content.seq = uiRegistry_.nextContentSeq();
   }
@@ -541,7 +488,7 @@ int32_t MusicxxHostManager::registerUiContent(
   Json changed;
   changed["action"] = "register";
   changed["id"] = pluginId;
-  changed["contents"] = parseJsonSafe(uiContentsJson(pluginId));
+  changed["item"] = parseJsonSafe(uiRegistry_.contentJson(fullId));
   pushEvent("musicxx.ui.contents", pluginId, changed.dump());
   return PLUGINXX_RESULT_OK;
 }
@@ -571,7 +518,7 @@ int32_t MusicxxHostManager::unregisterUiContent(MusicxxHostInstance *inst,
   Json changed;
   changed["action"] = "unregister";
   changed["id"] = owner;
-  changed["contents"] = parseJsonSafe(uiContentsJson(owner));
+  changed["itemId"] = fullId;
   pushEvent("musicxx.ui.contents", owner, changed.dump());
   return PLUGINXX_RESULT_OK;
 }
@@ -961,6 +908,13 @@ const pluginxx::host::UiSlotCatalog &MusicxxHostManager::uiSlotCatalog() const {
 
 void MusicxxHostManager::detachUiEntries(const std::string &instanceName) {
   const std::string pluginId = pluginIdOf(instanceName);
+  // 摘除前先记下它名下的内容 id: 摘完之后就查不到了, 而事件要给出被删的那几条
+  std::vector<std::string> removedContents;
+  for (const auto &[fullId, content] : uiRegistry_.contents()) {
+    if (content.plugin == instanceName) {
+      removedContents.push_back(fullId);
+    }
+  }
   const pluginxx::host::UiDetachResult removed =
       uiRegistry_.detachOwner(instanceName);
   if (removed.entries) {
@@ -983,7 +937,11 @@ void MusicxxHostManager::detachUiEntries(const std::string &instanceName) {
     Json changed;
     changed["action"] = "detach";
     changed["id"] = pluginId;
-    changed["contents"] = parseJsonSafe(uiContentsJson(pluginId));
+    Json ids = Json::array();
+    for (const std::string &id : removedContents) {
+      ids.push_back(id);
+    }
+    changed["removed"] = std::move(ids);
     pushEvent("musicxx.ui.contents", pluginId, changed.dump());
   }
   if (removed.slots) {

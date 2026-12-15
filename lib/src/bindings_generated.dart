@@ -1331,9 +1331,12 @@ class MusicxxExternPluginBindings {
           >();
 
   /// 内容注册表快照 (`op = "ui.contents"`; 结果 `data` 是 JSON 数组:
-  /// id / shortId / plugin / slot / title / depict / order / deps / minIntervalMs)
+  /// id / short / plugin / slot / title / subtitle / routes / order / minIntervalMs / inputs / rev)
   ///
-  /// 变更另有 `musicxx.ui.contents` 事件 (载荷带该插件的全部内容)。
+  /// 变更另有一条一条推送的 `musicxx.ui.contents` 事件 (id = 属主插件 id):
+  /// - 注册: `{action:"register", id, item}` (item 就是快照里的一条)
+  /// - 注销: `{action:"unregister", id, itemId}`
+  /// - 插件摘除: `{action:"detach", id, removed:[itemId…]}`
   int musicxx_extern_plugin_ui_contents(
     ffi.Pointer<MusicxxExternPluginHost> h,
     ffi.Pointer<ffi.Int64> out_request_id,

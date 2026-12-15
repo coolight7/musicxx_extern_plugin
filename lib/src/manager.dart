@@ -373,7 +373,9 @@ class MusicxxPluginManager {
 
   /// 内容注册表快照（插件挂在槽位上的界面 JSON 的生成器）
   ///
-  /// 变更会额外推送 `musicxx.ui.contents` 事件（载荷带该插件的全部内容）。
+  /// 变更会额外推送 `musicxx.ui.contents` 事件，一条一条给：
+  /// `{action:"register", id, item}` / `{action:"unregister", id, itemId}` /
+  /// `{action:"detach", id, removed:[…]}`
   Future<List<MusicxxPluginUIContent>> uiContents() async {
     _requireRunning('ui_contents');
     final MusicxxPluginRequestResult result = await _runtime.requests.submit(
