@@ -8,6 +8,8 @@
 ///   禁止插件冒充他人命名空间 (发布广播 / 注册能力 / 发起能力调用都要过这道校验)。
 #pragma once
 
+#include "pluginxx/host/id_rules.h"
+
 #include <string>
 #include <string_view>
 
@@ -21,12 +23,10 @@ inline bool isOfficial(std::string_view id) {
 }
 
 /// 插件自定义标识判定: `plugin.<pluginId>.<名>` 且归属给定插件
+///
+/// 判定用共享库的同一套（`pluginxx::isIdOfPlugin`）。
 inline bool isOwnPlugin(std::string_view id, std::string_view pluginId) {
-  if (pluginId.empty() || id.size() < 9 || id.substr(0, 7) != "plugin.") {
-    return false;
-  }
-  const std::string prefix = "plugin." + std::string{pluginId} + ".";
-  return id.size() > prefix.size() && id.substr(0, prefix.size()) == prefix;
+  return pluginxx::isIdOfPlugin(id, pluginId);
 }
 
 /// 事件主题归属判定: 官方 `musicxx.*` 放行; 插件自定义主题必须属于本插件

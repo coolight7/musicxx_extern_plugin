@@ -19,6 +19,7 @@
 #include "musicxx/plugin/api/plugin_api.h"
 #include "musicxx/plugin/api/ui_variables.g.h"
 #include "pluginxx/host/abi_util.h"
+#include "pluginxx/host/id_rules.h"
 #include "pluginxx/host/ui_generate.h"
 #include "utilxx_base/json.h"
 #include "utilxx_base/log.h"
@@ -227,25 +228,29 @@ bool validateEntryData(std::string_view kind, std::string &dataJson,
   return true;
 }
 
+/// 短名补成全名 `plugin.<插件 id>.<短名>`
+///
+/// - 已带自己的命名空间前缀：原样，`ok = true`；
+/// - 带别人的前缀：原样返回，`ok = false`（由调用方拒掉）；
+/// - 没前缀：补上前缀，`ok = true`（短名里带点也可以）。
+///
+/// 规则用共享库的同一套（`pluginxx::isPluginScopedId` / `isIdOfPlugin` /
+/// `qualifyOwnedId`）。
 std::string normalizeItemId(std::string_view raw, std::string_view pluginId,
                             bool &ok) {
-  const std::string text{raw};
   ok = false;
-  if (text.empty()) {
+  if (raw.empty()) {
     return {};
   }
-  if (text.rfind("plugin.", 0) == 0) {
-    if (!naming::isOwnPlugin(text, pluginId)) {
-      return text;
+  if (pluginxx::isPluginScopedId(raw)) {
+    if (!pluginxx::isIdOfPlugin(raw, pluginId)) {
+      return std::string{raw};
     }
     ok = true;
-    return text;
-  }
-  if (text.find('.') != std::string::npos) {
-    return text;
+    return std::string{raw};
   }
   ok = true;
-  return "plugin." + std::string{pluginId} + "." + text;
+  return pluginxx::qualifyOwnedId(pluginId, raw);
 }
 
 } // namespace
@@ -425,10 +430,7 @@ int32_t MusicxxHostManager::registerUiContent(
             inst->name, fullId);
     return PLUGINXX_RESULT_ERR_PERMISSION;
   }
-  const std::string ownPrefix = "plugin." + pluginId + ".";
-  const std::string shortId = fullId.rfind(ownPrefix, 0) == 0
-                                  ? fullId.substr(ownPrefix.size())
-                                  : fullId;
+  const std::string shortId = pluginxx::unqualifyOwnedId(pluginId, fullId);
 
   const std::string slot = slotFullName(
       std::string_view{spec.slot.data, static_cast<size_t>(spec.slot.size)});
@@ -526,6 +528,11 @@ int32_t MusicxxHostManager::registerUiContent(
     }
     content.seq = existing->second.seq;
     content.rev = existing->second.rev;
+    // 覆盖注册保留上一份结果（与 agentxx 一致）：界面还能看到上次生成的界面，
+    // 读注册表的地方也不用等下一次生成
+    content.lastJson = existing->second.lastJson;
+    content.lastData = existing->second.lastData;
+    content.hasResult = existing->second.hasResult;
   } else {
     content.seq = uiRegistry_.nextContentSeq();
   }
@@ -830,10 +837,15 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
   /// 也可以先返回、稍后再调 notify (协程里 await 别的东西)。完成一律回到框架线程,
   /// 只写注册表, 不碰插件状态。
   const std::string fullId = content.fullId;
-  const PluginxxHost *host = nullptr;
-  if (auto instance = resolveInstance(content.plugin)) {
-    host = instance->hostView();
+  /// 生成函数靠实例的 host 视图干活（取变量 / 记日志 / 回调工具）:
+  /// 实例不在或已停用时不能把空 host 交给插件，直接给这次请求一个失败结果。
+  auto instance = resolveInstance(content.plugin);
+  if (!instance || !instance->enabled) {
+    finishUiGeneration(requestId, fullId, std::string{},
+                       "the plugin instance is unavailable");
+    return PLUGINXX_RESULT_ERR_STATE;
   }
+  const PluginxxHost *host = instance->hostView();
   auto self = shared_from_this();
   auto context = std::make_shared<std::string>(ctx);
   // 一次生成的共享状态: 同步的 notify、晚到的 notify、异常与非空 error_out
@@ -864,12 +876,19 @@ int32_t MusicxxHostManager::runUiContent(UiContent &content,
   auto generate = content.spec.generate;
   void *userData = content.spec.user_data;
   /// 生成函数是插件代码: 只在**插件执行线程**上调用, 框架线程投递完就回去处理
-  /// 注册表与事件 (慢的生成函数不会挡住别的请求)
-  asio::post(pluginxx::pluginExecutionExecutor(runtime()),
-             [context, host, generate, userData, state]() {
-               pluginxx::host::runUiGenerate(generate, host, userData,
-                                             *context, state);
-             });
+  /// 注册表与事件 (慢的生成函数不会挡住别的请求)；经 dispatchToPlugin 带着
+  /// 实例 lease 投递，实例正在关闭或执行器不可用时不会调到已卸载的生成函数。
+  const bool dispatched = pluginxx::dispatchToPlugin(
+      instance, "ui content " + fullId,
+      [context, host, generate, userData, state]() {
+        pluginxx::host::runUiGenerate(generate, host, userData, *context, state);
+      });
+  if (!dispatched) {
+    // 没投出去就不会有回调：在这里把请求结束掉，不然调用方一直等
+    finishUiGeneration(requestId, fullId, std::string{},
+                       "the plugin executor is unavailable");
+    return PLUGINXX_RESULT_ERR_STATE;
+  }
   return PLUGINXX_RESULT_OK;
 }
 
