@@ -1153,6 +1153,43 @@ std::string uiSlotEventOf(const std::string &events, const std::string &slot) {
   }
 }
 
+/// 这条 `musicxx.ui.slot` 事件的 `handle` 是不是这个句柄
+bool slotEventHasHandle(const std::string &event, int64_t handle) {
+  const std::string needle = "\"handle\":";
+  const size_t pos = event.find(needle);
+  if (pos == std::string::npos) {
+    return false;
+  }
+  const size_t begin = pos + needle.size();
+  size_t end = begin;
+  while (end < event.size() &&
+         std::isdigit(static_cast<unsigned char>(event[end]))) {
+    ++end;
+  }
+  return event.substr(begin, end - begin) == std::to_string(handle);
+}
+
+/// 取事件数组里第一条带这个句柄的 `musicxx.ui.slot` 事件 (找不到返回空串)
+std::string uiSlotEventOfHandle(const std::string &events, int64_t handle) {
+  const std::string typeNeedle = "\"type\":\"musicxx.ui.slot\"";
+  size_t pos = 0;
+  while (true) {
+    const size_t at = events.find(typeNeedle, pos);
+    if (at == std::string::npos) {
+      return {};
+    }
+    const size_t start = events.rfind('{', at);
+    if (start == std::string::npos) {
+      return {};
+    }
+    const std::string body = jsonObjectAt(events, start);
+    if (!body.empty() && slotEventHasHandle(body, handle)) {
+      return body;
+    }
+    pos = at + typeNeedle.size();
+  }
+}
+
 /// 取视图里第一个形如 `1x` / `0.5x` 的文本 (测试专用)
 ///
 /// 设置页里「背景动画速率」那一行的右侧状态就是这个形态。列表块移除后，行由
@@ -3028,7 +3065,7 @@ int main(int argc, char **argv) {
       }
       check(!sawAfterDeactivate, "取消激活后不再推这个槽位的事件");
 
-      // 再次激活同一槽位: 版本号接着涨 (不回到 1), 否则客户端会把新快照当成旧的丢掉
+      // 再次激活同一槽位: 新句柄自己的版本从 1 重新起 (版本按句柄各自计数)
       {
         const std::string args = R"({"slot":"musicxx.ui.playing.songlist.top"})";
         MusicxxExternPluginString out{};
@@ -3040,16 +3077,108 @@ int main(int argc, char **argv) {
             std::atoll(jsonIntField(reactivated, "handle").c_str());
         check(rc == PLUGINXX_RESULT_OK && againHandle > 0,
               "取消后再次激活同一槽位成功");
-        const std::string beforeVersion = jsonIntField(secondEvent, "slotVersion");
-        const std::string againVersion = jsonIntField(reactivated, "slotVersion");
-        check(!beforeVersion.empty() && !againVersion.empty() &&
-                  std::atoll(againVersion.c_str()) >
-                      std::atoll(beforeVersion.c_str()),
-              "再次激活的槽位版本号接着涨 (不回到 1)");
+        check(jsonIntField(reactivated, "slotVersion") == "1",
+              "再次激活是新句柄, 自己的版本从 1 重新起");
         MusicxxExternPluginString opLog2{};
         check(t_ui_deactivate(host, againHandle, &opLog2) == PLUGINXX_RESULT_OK,
               "再次激活的句柄取消成功");
         freeStr(opLog2);
+      }
+
+      // 同一槽位两个挂载点 (句柄不同): 各自一条条目流, 事件带 `handle`、版本各自计数;
+      // 取消其中一个, 另一个还在收事件。
+      {
+        const std::string argsA =
+            R"({"slot":"musicxx.ui.playing.songlist.top","args":{"n":1}})";
+        const std::string argsB =
+            R"({"slot":"musicxx.ui.playing.songlist.top","args":{"n":2}})";
+        int64_t handleA = 0;
+        int64_t handleB = 0;
+        {
+          MusicxxExternPluginString out{};
+          MusicxxExternPluginString opLog{};
+          const int32_t rc = t_ui_activate(host, viewP(argsA), &out, &opLog);
+          const std::string activated = take(out);
+          freeStr(opLog);
+          handleA = std::atoll(jsonIntField(activated, "handle").c_str());
+          check(rc == PLUGINXX_RESULT_OK && handleA > 0,
+                "同一槽位的第一个挂载点激活成功");
+          check(jsonIntField(activated, "slotVersion") == "1",
+                "第一个挂载点的快照版本是 1");
+        }
+        {
+          MusicxxExternPluginString out{};
+          MusicxxExternPluginString opLog{};
+          const int32_t rc = t_ui_activate(host, viewP(argsB), &out, &opLog);
+          const std::string activated = take(out);
+          freeStr(opLog);
+          handleB = std::atoll(jsonIntField(activated, "handle").c_str());
+          check(rc == PLUGINXX_RESULT_OK && handleB > 0 && handleB != handleA,
+                "同一槽位的第二个挂载点拿到另一个句柄");
+          check(jsonIntField(activated, "slotVersion") == "1",
+                "第二个挂载点的快照版本也是 1 (按句柄各自计数)");
+        }
+        // 两个句柄各自收到带自己 handle 的事件, 版本各自往上走
+        std::string eventA;
+        std::string eventB;
+        const auto bothDeadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds{3000};
+        while ((eventA.empty() || eventB.empty()) &&
+               std::chrono::steady_clock::now() < bothDeadline) {
+          const std::string events = pollEvents(host, 200).json;
+          if (eventA.empty()) {
+            eventA = uiSlotEventOfHandle(events, handleA);
+          }
+          if (eventB.empty()) {
+            eventB = uiSlotEventOfHandle(events, handleB);
+          }
+          if (eventA.empty() || eventB.empty()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+          }
+        }
+        check(!eventA.empty(), "第一个挂载点收到带自己 handle 的槽位事件");
+        check(!eventB.empty(), "第二个挂载点收到带自己 handle 的槽位事件");
+        check(!eventA.empty() &&
+                  std::atoll(jsonIntField(eventA, "slotVersion").c_str()) > 1,
+              "第一个挂载点的事件版本在自己那条流上递增");
+        check(!eventB.empty() &&
+                  std::atoll(jsonIntField(eventB, "slotVersion").c_str()) > 1,
+              "第二个挂载点的事件版本在自己那条流上递增");
+
+        // 取消第一个挂载点: 第二个还在收事件, 第一个不再有事件
+        {
+          MusicxxExternPluginString opLog{};
+          check(t_ui_deactivate(host, handleA, &opLog) == PLUGINXX_RESULT_OK,
+                "取消两个挂载点中的第一个成功");
+          freeStr(opLog);
+        }
+        MusicxxExternPluginString pubLog3{};
+        const int32_t pubRc3 = t_broadcast_publish(
+            host, viewCP("musicxx.player.playing"), viewCP("true"), &pubLog3);
+        freeStr(pubLog3);
+        check(pubRc3 == PLUGINXX_RESULT_OK,
+              "取消一个挂载点后发布值成功");
+        bool sawBAfter = false;
+        bool sawAAfter = false;
+        const auto afterDeadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds{2000};
+        while (!sawBAfter && std::chrono::steady_clock::now() < afterDeadline) {
+          const std::string events = pollEvents(host, 200).json;
+          if (!uiSlotEventOfHandle(events, handleB).empty()) {
+            sawBAfter = true;
+          }
+          if (!uiSlotEventOfHandle(events, handleA).empty()) {
+            sawAAfter = true;
+          }
+        }
+        check(sawBAfter, "取消一个挂载点后另一个仍在收槽位事件");
+        check(!sawAAfter, "取消的挂载点不再收到槽位事件");
+        {
+          MusicxxExternPluginString opLog{};
+          check(t_ui_deactivate(host, handleB, &opLog) == PLUGINXX_RESULT_OK,
+                "取消第二个挂载点成功");
+          freeStr(opLog);
+        }
       }
     }
 
