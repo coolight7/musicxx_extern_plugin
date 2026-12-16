@@ -3027,6 +3027,30 @@ int main(int argc, char **argv) {
         }
       }
       check(!sawAfterDeactivate, "取消激活后不再推这个槽位的事件");
+
+      // 再次激活同一槽位: 版本号接着涨 (不回到 1), 否则客户端会把新快照当成旧的丢掉
+      {
+        const std::string args = R"({"slot":"musicxx.ui.playing.songlist.top"})";
+        MusicxxExternPluginString out{};
+        MusicxxExternPluginString opLog{};
+        const int32_t rc = t_ui_activate(host, viewP(args), &out, &opLog);
+        const std::string reactivated = take(out);
+        freeStr(opLog);
+        const int64_t againHandle =
+            std::atoll(jsonIntField(reactivated, "handle").c_str());
+        check(rc == PLUGINXX_RESULT_OK && againHandle > 0,
+              "取消后再次激活同一槽位成功");
+        const std::string beforeVersion = jsonIntField(secondEvent, "slotVersion");
+        const std::string againVersion = jsonIntField(reactivated, "slotVersion");
+        check(!beforeVersion.empty() && !againVersion.empty() &&
+                  std::atoll(againVersion.c_str()) >
+                      std::atoll(beforeVersion.c_str()),
+              "再次激活的槽位版本号接着涨 (不回到 1)");
+        MusicxxExternPluginString opLog2{};
+        check(t_ui_deactivate(host, againHandle, &opLog2) == PLUGINXX_RESULT_OK,
+              "再次激活的句柄取消成功");
+        freeStr(opLog2);
+      }
     }
 
     // 单框架线程模型: create 事务与能力处理器必须在同一条线程上执行
