@@ -1240,15 +1240,6 @@ int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
     parent = args["parent"].get<int64_t>();
   }
   auto &host = uiHost();
-  // 槽位第一次被激活时挂上监听: 运行时通知这个槽位有变化 → 合并到下一次推
-  // `musicxx.ui.slot`
-  if (uiSlotListeners_.find(slot) == uiSlotListeners_.end()) {
-    uiSlotListeners_[slot] = host.addSlotListener(slot, [this, slot]() {
-      if (uiHost_ && uiHost_->isActive(slot)) {
-        markUiSlotDirty(slot);
-      }
-    });
-  }
   const pluginxx::ui::ContentHost::Handle handle = host.activate(
       slot, ids, std::move(scopeArgs), std::move(scopeValues),
       static_cast<pluginxx::ui::ContentHost::Handle>(parent));
@@ -1258,6 +1249,14 @@ int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
   Json items = Json::array();
   std::uint64_t version = 0;
   if (valid) {
+    // 有效激活才挂监听: 运行时通知这个槽位有变化 → 合并到下一次推 `musicxx.ui.slot`
+    if (uiSlotListeners_.find(slot) == uiSlotListeners_.end()) {
+      uiSlotListeners_[slot] = host.addSlotListener(slot, [this, slot]() {
+        if (uiHost_ && uiHost_->isActive(slot)) {
+          markUiSlotDirty(slot);
+        }
+      });
+    }
     // 这次给的是整份快照: 记下来当基准, 之后的 `musicxx.ui.slot` 只发变化的部分
     UiSlotFeedState &feed = uiSlotFeed_[slot];
     ++feed.version;
@@ -1292,9 +1291,19 @@ int32_t MusicxxHostManager::deactivateUiSlot(int64_t handle) {
   uiHost_->deactivate(
       static_cast<pluginxx::ui::ContentHost::Handle>(handle));
   if (!slot.empty() && !uiHost_->isActive(slot)) {
-    // 这个槽位没有挂载点了: 上次给出的条目基准清掉（不推事件）
-    uiSlotFeed_.erase(slot);
+    // 这个槽位没有挂载点了: 上次给出的条目基准清掉、监听摘掉（不推事件）。
+    // 版本号留着不动: 客户端拿它判断新旧, 归零会把后来的快照与增量当成旧的丢掉
+    // (同一个宿主实例内版本按插槽一直涨)。
+    if (const auto feedIt = uiSlotFeed_.find(slot);
+        feedIt != uiSlotFeed_.end()) {
+      feedIt->second.items.clear();
+    }
     uiDirtySlots_.erase(slot);
+    if (const auto listenIt = uiSlotListeners_.find(slot);
+        listenIt != uiSlotListeners_.end()) {
+      uiHost_->removeSlotListener(slot, listenIt->second);
+      uiSlotListeners_.erase(listenIt);
+    }
   }
   return PLUGINXX_RESULT_OK;
 }

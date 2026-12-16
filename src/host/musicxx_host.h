@@ -1131,13 +1131,13 @@ private:
   /// 激活句柄 → 槽位 (取消激活时用它清掉这个槽位的上次条目)
   std::map<int64_t, std::string, std::less<>> uiHandleSlots_;
 
-  /// 已挂监听的槽位 (槽位 → 监听 id; 每个槽位只挂一次)
+  /// 已挂监听的槽位 (槽位 → 监听 id; 每个槽位只挂一次, 最后一份激活撤下时摘掉)
   std::map<std::string, std::uint64_t, std::less<>> uiSlotListeners_;
 
-  /// 每个槽位上次给出的条目 (只在槽位有激活时保留)
+  /// 每个槽位上次给出的条目 (只在槽位有激活时保留条目; 版本号按位置单调不归零)
   struct UiSlotFeedState {
     std::uint64_t version = 0; ///< 每给一次条目快照 / 推一次事件 +1
-    /// 内容全名 → 上次给出的条目文本 (比它变了才推)
+    /// 内容全名 → 上次给出的条目文本 (比它变了才推; 没有激活时清空)
     std::map<std::string, std::string, std::less<>> items;
   };
 
