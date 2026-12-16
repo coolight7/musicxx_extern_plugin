@@ -1103,9 +1103,11 @@ std::string MusicxxHostManager::uiContentPayloadJson(
 /* ==================== 主程序侧: 槽位条目与变化推送 ==================== */
 
 utilxx_base::Json MusicxxHostManager::uiSlotItemJson(
-    const pluginxx::ui::ContentEntry &entry) {
+    const pluginxx::ui::ContentEntry &entry,
+    const pluginxx::ui::ContentHost::Handle handle) {
   auto &host = uiHost();
-  const pluginxx::ui::RenderedContent rendered = host.rendered(entry.itemId);
+  // 文档按这个挂载点句柄的作用域求值: 同一槽位多个挂载点各得各自的一份
+  const pluginxx::ui::RenderedContent rendered = host.rendered(entry.itemId, handle);
   Json item;
   item["itemId"] = entry.itemId;
   item["plugin"] = entry.plugin;
@@ -1169,39 +1171,48 @@ void MusicxxHostManager::flushUiSlotEvents() {
     if (!uiHost_->isActive(slot)) {
       continue; ///< 没激活的槽位不推（下次激活会给整份快照）
     }
-    const auto feedIt = uiSlotFeed_.find(slot);
-    if (feedIt == uiSlotFeed_.end()) {
+    const auto listIt = uiSlotHandles_.find(slot);
+    if (listIt == uiSlotHandles_.end() || listIt->second.empty()) {
       continue;
     }
-    UiSlotFeedState &feed = feedIt->second;
-    std::map<std::string, std::string, std::less<>> next;
-    Json items = Json::array();
-    for (const pluginxx::ui::ContentEntry &entry : uiHost_->contents(slot)) {
-      Json envelope = uiSlotItemJson(entry);
-      const std::string text = envelope.dump();
-      next.emplace(entry.itemId, text);
-      const auto previous = feed.items.find(entry.itemId);
-      if (previous == feed.items.end() || previous->second != text) {
-        items.push_back(std::move(envelope));
+    // 每个挂载点句柄按自己的作用域各算一份条目: 同一槽位的多个挂载点互不影响
+    const std::vector<std::uint64_t> handles = listIt->second;
+    for (const std::uint64_t handle : handles) {
+      const auto feedIt = uiHandleFeeds_.find(handle);
+      if (feedIt == uiHandleFeeds_.end()) {
+        continue;
       }
-    }
-    Json removed = Json::array();
-    for (const auto &[itemId, _] : feed.items) {
-      if (next.find(itemId) == next.end()) {
-        removed.push_back(itemId);
+      UiHandleFeedState &feed = feedIt->second;
+      std::map<std::string, std::string, std::less<>> next;
+      Json items = Json::array();
+      for (const pluginxx::ui::ContentEntry &entry : uiHost_->contents(slot)) {
+        Json envelope = uiSlotItemJson(entry, handle);
+        const std::string text = envelope.dump();
+        next.emplace(entry.itemId, text);
+        const auto previous = feed.items.find(entry.itemId);
+        if (previous == feed.items.end() || previous->second != text) {
+          items.push_back(std::move(envelope));
+        }
       }
+      Json removed = Json::array();
+      for (const auto &[itemId, _] : feed.items) {
+        if (next.find(itemId) == next.end()) {
+          removed.push_back(itemId);
+        }
+      }
+      if (items.empty() && removed.empty()) {
+        continue; ///< 值变了但这份文档没变 (例如绑定的值没影响输出): 不推
+      }
+      ++feed.version;
+      feed.items = std::move(next);
+      Json event;
+      event["handle"] = handle;
+      event["slot"] = slot;
+      event["slotVersion"] = feed.version;
+      event["items"] = std::move(items);
+      event["removed"] = std::move(removed);
+      pushEvent("musicxx.ui.slot", "", event.dump());
     }
-    if (items.empty() && removed.empty()) {
-      continue; ///< 值变了但文档没变 (例如绑定的值没影响输出): 不推
-    }
-    ++feed.version;
-    feed.items = std::move(next);
-    Json event;
-    event["slot"] = slot;
-    event["slotVersion"] = feed.version;
-    event["items"] = std::move(items);
-    event["removed"] = std::move(removed);
-    pushEvent("musicxx.ui.slot", "", event.dump());
   }
 }
 
@@ -1249,7 +1260,13 @@ int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
   Json items = Json::array();
   std::uint64_t version = 0;
   if (valid) {
-    // 有效激活才挂监听: 运行时通知这个槽位有变化 → 合并到下一次推 `musicxx.ui.slot`
+    // 有效激活才有条目流: 无效句柄 (嵌套超限 / 循环 / 不能嵌) 不会订阅与请求
+    UiHandleFeedState &feed = uiHandleFeeds_[handle];
+    feed.slot = slot;
+    feed.version = 1;
+    version = feed.version;
+    uiSlotHandles_[slot].push_back(handle);
+    // 运行时通知这个槽位有变化 → 合并到下一次推 `musicxx.ui.slot`
     if (uiSlotListeners_.find(slot) == uiSlotListeners_.end()) {
       uiSlotListeners_[slot] = host.addSlotListener(slot, [this, slot]() {
         if (uiHost_ && uiHost_->isActive(slot)) {
@@ -1257,13 +1274,10 @@ int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
         }
       });
     }
-    // 这次给的是整份快照: 记下来当基准, 之后的 `musicxx.ui.slot` 只发变化的部分
-    UiSlotFeedState &feed = uiSlotFeed_[slot];
-    ++feed.version;
-    version = feed.version;
+    // 这次给这个句柄整份快照并记下来: 之后只推它变了的条目
     feed.items.clear();
     for (const pluginxx::ui::ContentEntry &entry : host.contents(slot)) {
-      Json envelope = uiSlotItemJson(entry);
+      Json envelope = uiSlotItemJson(entry, handle);
       feed.items.emplace(entry.itemId, envelope.dump());
       items.push_back(std::move(envelope));
     }
@@ -1290,19 +1304,24 @@ int32_t MusicxxHostManager::deactivateUiSlot(int64_t handle) {
   }
   uiHost_->deactivate(
       static_cast<pluginxx::ui::ContentHost::Handle>(handle));
-  if (!slot.empty() && !uiHost_->isActive(slot)) {
-    // 这个槽位没有挂载点了: 上次给出的条目基准清掉、监听摘掉（不推事件）。
-    // 版本号留着不动: 客户端拿它判断新旧, 归零会把后来的快照与增量当成旧的丢掉
-    // (同一个宿主实例内版本按插槽一直涨)。
-    if (const auto feedIt = uiSlotFeed_.find(slot);
-        feedIt != uiSlotFeed_.end()) {
-      feedIt->second.items.clear();
-    }
-    uiDirtySlots_.erase(slot);
-    if (const auto listenIt = uiSlotListeners_.find(slot);
-        listenIt != uiSlotListeners_.end()) {
-      uiHost_->removeSlotListener(slot, listenIt->second);
-      uiSlotListeners_.erase(listenIt);
+  if (!slot.empty()) {
+    // 这个句柄的条目流没了; 槽位的最后一个句柄撤下时摘监听 (不推事件)
+    uiHandleFeeds_.erase(static_cast<std::uint64_t>(handle));
+    if (const auto listIt = uiSlotHandles_.find(slot);
+        listIt != uiSlotHandles_.end()) {
+      auto &handles = listIt->second;
+      handles.erase(std::remove(handles.begin(), handles.end(),
+                                static_cast<std::uint64_t>(handle)),
+                    handles.end());
+      if (handles.empty()) {
+        uiSlotHandles_.erase(listIt);
+        uiDirtySlots_.erase(slot);
+        if (const auto listenIt = uiSlotListeners_.find(slot);
+            listenIt != uiSlotListeners_.end()) {
+          uiHost_->removeSlotListener(slot, listenIt->second);
+          uiSlotListeners_.erase(listenIt);
+        }
+      }
     }
   }
   return PLUGINXX_RESULT_OK;

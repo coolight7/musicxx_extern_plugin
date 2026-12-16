@@ -640,8 +640,10 @@ public:
   /// 激活一个槽位 (`op = "ui.activate"`)
   ///
   /// - 参数 JSON: `{slot, ids?, args?, values?, parent?}`;
-  /// - 结果 JSON: `{handle, valid, slot, slotVersion, items:[条目…]}`;
-  /// - 同一条槽位再有变化时只推 `musicxx.ui.slot` 事件 (只带变化的条目与被删的条目)；
+  /// - 结果 JSON: `{handle, valid, slot, slotVersion, items:[条目…]}`；条目与版本都按这个句柄
+  ///   自己的作用域算（同槽位多个句柄互不影响）；
+  /// - 这个句柄的条目变化只推 `musicxx.ui.slot` 事件（带 `handle` 与它自己的 `slotVersion`，
+  ///   只带变化的条目与被删的条目）；
   /// - 激活后由内容运行时按当前输入请插件生成一次（没挂载的位置不生成）。
   int32_t activateUiSlot(std::string_view argsJson, std::string &outJson);
 
@@ -1128,20 +1130,26 @@ private:
   /// 内容运行时 (共享库的主程序衔接层; 第一次用到时创建)
   std::unique_ptr<pluginxx::ui::ContentHost> uiHost_;
 
-  /// 激活句柄 → 槽位 (取消激活时用它清掉这个槽位的上次条目)
+  /// 激活句柄 → 槽位 (取消激活时找得到这个槽位; 无效句柄也记)
   std::map<int64_t, std::string, std::less<>> uiHandleSlots_;
 
-  /// 已挂监听的槽位 (槽位 → 监听 id; 每个槽位只挂一次, 最后一份激活撤下时摘掉)
+  /// 已挂监听的槽位 (槽位 → 监听 id; 每个槽位只挂一次, 最后一个句柄撤下时摘掉)
   std::map<std::string, std::uint64_t, std::less<>> uiSlotListeners_;
 
-  /// 每个槽位上次给出的条目 (只在槽位有激活时保留条目; 版本号按位置单调不归零)
-  struct UiSlotFeedState {
-    std::uint64_t version = 0; ///< 每给一次条目快照 / 推一次事件 +1
-    /// 内容全名 → 上次给出的条目文本 (比它变了才推; 没有激活时清空)
+  /// 每个经 ui.activate 激活的挂载点上次给出的条目 (一次激活一条, 句柄号作键)
+  ///
+  /// 同一槽位可以有多个挂载点、作用域各不相同: 条目与版本号都是每个句柄自己的
+  /// (同一句内容在不同挂载点上求值得到各自的文档)。句柄取消激活就删掉这一条。
+  struct UiHandleFeedState {
+    std::string slot;          ///< 槽位全名
+    std::uint64_t version = 0; ///< 这个句柄的版本 (激活快照为 1, 每推一次事件 +1)
+    /// 内容全名 → 上次给出的条目文本 (比它变了才推)
     std::map<std::string, std::string, std::less<>> items;
   };
 
-  std::map<std::string, UiSlotFeedState, std::less<>> uiSlotFeed_;
+  std::map<std::uint64_t, UiHandleFeedState> uiHandleFeeds_;
+  /// 槽位 → 经 ui.activate 激活、还在推事件的句柄
+  std::map<std::string, std::vector<std::uint64_t>, std::less<>> uiSlotHandles_;
 
   /// 攒着待推变化的槽位 (同一轮事件循环里的多次变化合并成一次事件)
   std::set<std::string, std::less<>> uiDirtySlots_;
@@ -1203,8 +1211,9 @@ private:
   std::string uiContentPayloadJson(std::string_view fullId,
                                    std::string_view error) const;
 
-  /// 一条内容在槽位条目里的形状 (主程序 → 渲染器的字段)
-  utilxx_base::Json uiSlotItemJson(const pluginxx::ui::ContentEntry &entry);
+  /// 一条内容在槽位条目里的形状 (主程序 → 渲染器的字段; 按这个挂载点句柄求值)
+  utilxx_base::Json uiSlotItemJson(const pluginxx::ui::ContentEntry &entry,
+                                   pluginxx::ui::ContentHost::Handle handle);
 
   /// 槽位有变化: 合并到下一次推 `musicxx.ui.slot` 事件
   void markUiSlotDirty(const std::string &slot);
