@@ -38,7 +38,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       handler[name](event);
     } catch (e) {
       // 处理函数里的异常不能冒到 JS 线程外面（会把插件的其它事件一起带崩）
-      musicxx.host.log(4, "[ftp] " + name + " 处理异常: " + (e && e.message ? e.message : String(e)));
+      musicxx.host.log(4, "[ftp] " + name + " handler exception: " + (e && e.message ? e.message : String(e)));
     }
   }
 
@@ -72,7 +72,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       try {
         handler.onClose(event);
       } catch (e) {
-        musicxx.host.log(4, "[ftp] onClose 处理异常: " + (e && e.message ? e.message : String(e)));
+        musicxx.host.log(4, "[ftp] onClose handler exception: " + (e && e.message ? e.message : String(e)));
       }
     }
   });
@@ -887,7 +887,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
                 try {
                   sink.onData(event);
                 } catch (e) {
-                  musicxx.host.log(4, "[ftp] 转发数据出错: " +
+                  musicxx.host.log(4, "[ftp] forwarded data error: " +
                                    (e && e.message ? e.message : String(e)));
                 }
               },
@@ -898,7 +898,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
                 try {
                   sink.onClose(event);
                 } catch (e) {
-                  musicxx.host.log(4, "[ftp] 收尾数据连接出错: " +
+                  musicxx.host.log(4, "[ftp] closing data connection error: " +
                                    (e && e.message ? e.message : String(e)));
                 }
               }

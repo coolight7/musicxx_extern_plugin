@@ -568,11 +568,11 @@ function applyForegroundIfChanged() {
         }
         // 失败（例如应用侧的生效项还没同步过来）：清掉"已推过"标记，过一秒重试一次
         lastForegroundSpec = "";
-        musicxx.host.log(3, "设置播放页前景失败: " + JSON.stringify(result || {}));
+        musicxx.host.log(3, "Failed to set playing page foreground: " + JSON.stringify(result || {}));
         retryForegroundSoon();
     }, function (err) {
         lastForegroundSpec = "";
-        musicxx.host.log(3, "设置播放页前景失败: " + errText(err));
+        musicxx.host.log(3, "Failed to set playing page foreground: " + errText(err));
         retryForegroundSoon();
     });
     return true;
@@ -651,7 +651,7 @@ function refreshForegroundState() {
         applyForegroundLater();
         return true;
     }, function (err) {
-        musicxx.host.log(3, "读取封面配色失败: " + errText(err));
+        musicxx.host.log(3, "Failed to read cover palette: " + errText(err));
         return false;
     });
 }
@@ -931,7 +931,7 @@ function paletteFromCurrentCover() {
                 dominant: accentColorOf(stats.colors),
             };
         }, function (err) {
-            musicxx.host.log(3, "读取封面失败: " + errText(err));
+            musicxx.host.log(3, "Failed to read cover: " + errText(err));
             return null;
         });
 }
@@ -980,15 +980,15 @@ function warmPalette(key) {
         setForegroundBase(colors.main, key, result.average, result.dominant);
         ++paletteReady;
         return musicxx.media.setPalette(colors).then(function () {
-            musicxx.host.log(2, "封面取色已写回: " + JSON.stringify(colors));
+            musicxx.host.log(2, "Cover palette written back: " + JSON.stringify(colors));
             return colors;
         }, function (err) {
-            musicxx.host.log(3, "写回封面取色失败: " + errText(err));
+            musicxx.host.log(3, "Failed to write back cover palette: " + errText(err));
             return colors;
         });
     }, function (err) {
         paletteTasks[cacheKey] = null;
-        musicxx.host.log(3, "封面取色失败: " + errText(err));
+        musicxx.host.log(3, "Cover palette analysis failed: " + errText(err));
         return null;
     });
     paletteTasks[cacheKey] = task;

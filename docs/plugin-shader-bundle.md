@@ -590,7 +590,7 @@ musicxx.ui.content.register({
 - **局部可用**：只有**歌曲页面子树里**才拿得到封面。主程序由歌单页面（`SongsPage`）把打开的歌单
   交给页面背景与页面里的块；别的地方（播放页背景、别的普通页面、插件自己的页面）声明这条来源时
   拿不到封面 —— 绑的是 1×1 透明占位纹理，`u<成员名>Info.w` 是 0，照 §5.1 的写法回退即可；
-  这种情况下主程序日志里会有一条"歌单封面纹理只在歌单页面内可用"；
+  这种情况下主程序日志里会有一条"Songlist cover texture is only available inside the songlist page, binding a placeholder texture this time"；
 - **封面会变**：换一张歌单、用户改了歌单封面、网络歌单加载完歌曲（封面这时才有）都会重新准备纹理，
   渲染视图在那之后补一帧；封面还没到时主程序会自己重试几次，不用插件轮询；
 - **只用于画面**：它不影响 `musicxx.media.cover` / `musicxx.media.palette.*` 那套"当前歌曲封面"
@@ -1120,7 +1120,7 @@ function refreshBgView() {
 | 设置里显示「这台设备的系统版本不支持插件着色器（…）」 | 系统太旧：**Android 10（API 29）以下没有 Impeller**，着色器渲染不出来（不是插件写错，也不是可以重试的问题）。这些设备上会**第一次就停用**并回退内置样式；要么换设备 / 升系统，要么给插件同时加一个不用着色器的样式（见开头「设备要求」） |
 | 动画不动 | `animate: false`、`speed: 0`，或着色器没有把 `uParams.z` 乘上 `uParams.w`；播放页被遮挡 / 切后台时本来就不渲染（`visible: false`） |
 | `musicxx.spectrum.*` 一直是 0（画面不跟着音乐动） | `uEnv.z` 为 0 = 现在没有频谱数据：没有任何插件提供频谱提取实现（没装『音乐动效』，也没有注册 `musicxx.media.spectrum.extract` 的插件）、还在提取、歌曲不是本地/缓存来源（网络流要先有本地缓存）、或时长超过 15 分钟。要用 `uEnv.z` 判断，别把 0 当成"音乐静音" |
-| 封面没画出来（宣告了封面纹理） | 按顺序看：① `uCoverInfo.w` 是不是 0（当前歌曲没有封面 / 封面还没加载好 / 封面源解析失败，主程序日志里有"插件封面纹理准备失败"）；② 着色器里有没有 `uniform sampler2D <args 成员名>;`（名字不一致时主程序会记"没有声明这个纹理 uniform，已跳过绑定"）；③ 采样坐标要对：渲染目标与纹理都是 y 向下，把 `p.y` 翻过的着色器要翻回去；④ 采样到的是 1×1 透明占位纹理时颜色全黑，别用它判断"有没有封面" |
+| 封面没画出来（宣告了封面纹理） | 按顺序看：① `uCoverInfo.w` 是不是 0（当前歌曲没有封面 / 封面还没加载好 / 封面源解析失败，主程序日志里有"Failed to prepare plugin cover texture"）；② 着色器里有没有 `uniform sampler2D <args 成员名>;`（名字不一致时主程序会记"Plugin shader does not declare this texture uniform, binding skipped"）；③ 采样坐标要对：渲染目标与纹理都是 y 向下，把 `p.y` 翻过的着色器要翻回去；④ 采样到的是 1×1 透明占位纹理时颜色全黑，别用它判断"有没有封面" |
 | 用了封面纹理后崩溃 / 画面异常 | 着色器里的 `sampler2D` 名字与 `args` 成员名不一致，或**`args` 里压根没声明这条纹理**：那种 sampler 从未被绑定，采样未绑定的纹理在部分后端上行为未定义（软件后端实测会崩）。名字必须两边一致；当前没有封面时主程序会绑 1×1 透明占位纹理，所以"声明了但没封面"是安全的 |
 | 图片纹理没画出来 | ① 插件有没有先 `musicxx.media.bindImage`（或 `cover` 的 `bind`）——返回里看 `ok` 与 `bindError`；② `args` 里的 `source` 是不是 `musicxx.image.<绑定的 key>`；③ `args` 成员名与着色器里的 `sampler2D` 名是否一致；④ `uXxxInfo.w` 是不是 0（还没绑定 / 已解绑） |
 | 绑定图片失败 | 键不合法（1..64 位字母数字与 `_ - .`）、`format: "rgba"` 缺 `width` / `height` 或字节数与尺寸不匹配 —— 原因都在调用返回的 `bindError` / `error` 里（张数与尺寸已不再限制） |

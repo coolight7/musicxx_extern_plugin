@@ -213,7 +213,7 @@ function saveConfig(key, value) {
     musicxx.storage.setConfig(key, configValue(key)).then(function () {
         return null;
     }, function (err) {
-        musicxx.host.log(3, "写配置失败(" + key + "): " + errText(err));
+        musicxx.host.log(3, "Failed to write config (" + key + "): " + errText(err));
     });
 }
 
@@ -235,15 +235,15 @@ function bindCoverImage(view) {
     musicxx.media.cover({ size: 128, format: "rgba", bind: BOUND_IMAGE_KEY }).then(function (r) {
         if (r && r.ok === true && r.bound === true) {
             boundImageState = "已绑定 " + r.width + "x" + r.height;
-            musicxx.host.log(2, "已把封面绑成纹理: " + boundImageState);
+            musicxx.host.log(2, "Cover bound as texture: " + boundImageState);
         } else {
             boundImageState = "失败: " + ((r && (r.bindError || r.error)) || "未知原因");
-            musicxx.host.log(3, "绑定封面纹理失败: " + boundImageState);
+            musicxx.host.log(3, "Failed to bind cover texture: " + boundImageState);
         }
         refreshPageAfter(view);
     }, function (err) {
         boundImageState = "失败: " + errText(err);
-        musicxx.host.log(3, "绑定封面纹理失败: " + boundImageState);
+        musicxx.host.log(3, "Failed to bind cover texture: " + boundImageState);
         refreshPageAfter(view);
     });
 }
@@ -252,11 +252,11 @@ function bindCoverImage(view) {
 function unbindCoverImage(view) {
     musicxx.media.unbindImage({ key: BOUND_IMAGE_KEY }).then(function (r) {
         boundImageState = (r && r.ok === true) ? "未绑定" : "解绑失败";
-        musicxx.host.log(2, "释放插件纹理: " + boundImageState);
+        musicxx.host.log(2, "Released plugin texture: " + boundImageState);
         refreshPageAfter(view);
     }, function (err) {
         boundImageState = "解绑失败: " + errText(err);
-        musicxx.host.log(3, "释放插件纹理失败: " + boundImageState);
+        musicxx.host.log(3, "Failed to release plugin texture: " + boundImageState);
         refreshPageAfter(view);
     });
 }
@@ -279,7 +279,7 @@ function onCoverChanged(payload) {
     const name = (payload && payload.name) ? payload.name : "未知歌曲";
     const kind = (payload && payload.hasCover === true) ? (payload.kind || "有封面") : "无封面";
     lastCoverNotice = name + " · " + kind;
-    musicxx.host.log(2, "封面变化: " + JSON.stringify(payload || {}));
+    musicxx.host.log(2, "Cover changed: " + JSON.stringify(payload || {}));
     paletteOnCoverChanged(payload);
 }
 
@@ -297,7 +297,7 @@ function setCoverHookBound(bound) {
         musicxx.broadcast.unsubscribe("musicxx.media.cover.changed");
     }
     coverHookBound = bound;
-    musicxx.host.log(2, "封面变化处理器: " + (bound ? "已绑定" : "已移除"));
+    musicxx.host.log(2, "Cover change handler: " + (bound ? "bound" : "removed"));
 }
 
 /* ==================== 槽位切换与跟随 ==================== */
@@ -350,7 +350,7 @@ function backgroundIsMine() {
 /// 走完才更新，处理器里紧接着的那次刷新画到的还是旧的 `selectedId` / `itemId`，
 /// 页面上的选中高亮会停在上一项，直到用户再点一次才会显示成新的。
 function requestSlotSelect(slotId, itemId, note, manual, view) {
-    musicxx.host.log(2, "收到槽位切换请求: " + slotId + " → " + itemId);
+    musicxx.host.log(2, "Received slot switch request: " + slotId + " → " + itemId);
     lastRequestTarget = itemId;
     lastRequestAt = Date.now();
     if (manual) {
@@ -363,10 +363,10 @@ function requestSlotSelect(slotId, itemId, note, manual, view) {
     musicxx.ui.slot.set(itemId, { slot: slotId }).then(function (result) {
         if (result && result.ok === true) {
             lastLinkNote = note + "（已生效）";
-            musicxx.host.log(2, "槽位切换成功: " + slotId + " → " + itemId);
+            musicxx.host.log(2, "Slot switched: " + slotId + " → " + itemId);
         } else {
             lastLinkNote = note + "失败：" + ((result && result.error) || "未知原因");
-            musicxx.host.log(3, "槽位切换失败: " + JSON.stringify(result || {}));
+            musicxx.host.log(3, "Slot switch failed: " + JSON.stringify(result || {}));
         }
         // 镜像同步更新过了：不再需要"已请求"提示
         lastBackgroundRequest = "";
@@ -374,7 +374,7 @@ function requestSlotSelect(slotId, itemId, note, manual, view) {
     }, function (err) {
         lastLinkNote = note + "失败：" + errText(err);
         lastBackgroundRequest = "";
-        musicxx.host.log(3, "槽位切换失败: " + errText(err));
+        musicxx.host.log(3, "Slot switch failed: " + errText(err));
         refreshPageAfter(view);
     });
 }
@@ -596,7 +596,7 @@ function installPluginCapabilities() {
             refreshBackgroundEntries();
             return refreshPage(args);
         }
-        musicxx.host.log(3, "未知的设置项: " + id);
+        musicxx.host.log(3, "Unknown setting item: " + id);
         return refreshPage(args);
     });
 
@@ -678,8 +678,8 @@ musicxx.timer.setTimeout(function () {
 /// 频谱页的动作结果先读一次：第一次打开这一页时通常已经就位
 refreshSpectrumAction();
 
-musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + "）已加载：六种播放页背景（" +
+musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + ") loaded: six playing page backgrounds (" +
     STYLE_TITLES[STYLE_BLUR] + " / " + STYLE_TITLES[STYLE_CARD] + " / " +
     STYLE_TITLES[STYLE_VINYL] + " / " + STYLE_TITLES[STYLE_LATTICE] + " / " +
     STYLE_TITLES[STYLE_RING] + " / " + STYLE_TITLES[STYLE_BOUND] +
-    "）+ 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 封面取色钩子 + 自动调整前景色");
+    ") + song image override + song image content (heat / oil / pixel / rain) + cover palette hook + auto foreground color");

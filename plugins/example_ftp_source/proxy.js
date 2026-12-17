@@ -147,7 +147,7 @@ var FtpSource = globalThis.FtpSource || (globalThis.FtpSource = {});
       return Promise.reject(new Error(state.lastError));
     }
     ns.net.register(res.id, { onAccepted: onAccepted });
-    musicxx.host.log(2, "[proxy] 本机转流服务已启动：" + LISTEN_HOST + ":" + state.port);
+    musicxx.host.log(2, "[proxy] local proxy stream server started: " + LISTEN_HOST + ":" + state.port);
     return Promise.resolve({ id: state.serverId, port: state.port });
   }
 

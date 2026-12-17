@@ -81,4 +81,4 @@ musicxx.ui.item.register({
     },
 });
 
-musicxx.host.log(2, "槽位提供方已加载: " + SLOT_ID);
+musicxx.host.log(2, "Slot provider loaded: " + SLOT_ID);

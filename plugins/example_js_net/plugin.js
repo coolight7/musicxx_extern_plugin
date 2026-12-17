@@ -595,7 +595,7 @@
     running = doSelfTest(options).then(function (report) {
       running = null;
       net.last = report;
-      net.error = report.ok ? "" : (report.error || "未知原因");
+      net.error = report.ok ? "" : (report.error || "unknown error");
       return report;
     }, function (err) {
       running = null;
@@ -630,9 +630,9 @@
   musicxx.timer.setTimeout(function () {
     runSelfTest().then(function (report) {
       if (report.ok) {
-        musicxx.host.log(2, "[example_js_net] 自检通过: " + JSON.stringify(report));
+        musicxx.host.log(2, "[example_js_net] self-check passed: " + JSON.stringify(report));
       } else {
-        musicxx.host.log(4, "[example_js_net] 自检失败: " + (report.error || "未知原因"));
+        musicxx.host.log(4, "[example_js_net] self-check failed: " + (report.error || "unknown error"));
       }
     });
   }, 1500);

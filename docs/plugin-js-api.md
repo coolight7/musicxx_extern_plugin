@@ -175,7 +175,7 @@ musicxx.capability.implement("musicxx.player.seek", { phase: "after" }, (ctx) =>
 ```js
 // 广播：切歌时打一条日志
 musicxx.broadcast.subscribe("musicxx.song.changed", (ctx) => {
-    musicxx.host.log(2, "正在播放: " + ((ctx.song && ctx.song.name) || "未知"));
+    musicxx.host.log(2, "now playing: " + ((ctx.song && ctx.song.name) || "unknown"));
 });
 ```
 
@@ -326,7 +326,7 @@ musicxx.host.info();
 //  字段逐个的说明见 plugin-api.md §2.5
 
 musicxx.host.configPath();   // 本插件 config.json 的绝对路径
-musicxx.host.log(2, "文字"); // 0 trace / 1 debug / 2 info / 3 warn / 4 error
+musicxx.host.log(2, "text"); // 0 trace / 1 debug / 2 info / 3 warn / 4 error
 console.log / info / warn / error   // 同上（映射到 info / warn / error）
 // 0 trace / 1 debug 只在调试模式下上报（默认关，关着时直接丢掉，不写文件也不推事件）：
 // musicxx-cli plugin debug on
@@ -518,7 +518,7 @@ let serverConnId = "";
 musicxx.net.socket.on("accepted", (e) => { serverConnId = e.id; });
 musicxx.net.socket.on("data", (e) => {
     if (e.serverId) { musicxx.net.socket.send(e.id, "echo:" + e.text); }  // 服务端连接
-    else { console.log("客户端收到", e.text); }
+    else { console.log("client got", e.text); }
 });
 const tcpServer = musicxx.net.socket.listen({ port: 0 });
 musicxx.net.socket.connect({ id: "c1", host: "127.0.0.1", port: tcpServer.port });
@@ -539,7 +539,7 @@ musicxx.net.ws.send("w1", "ping");
 
 /* UDP（广播 / 组播 / 单播） */
 musicxx.net.udp.on("message", (e) => {
-    console.log("UDP 来自", e.host, e.port, e.text || e.dataBase64);
+    console.log("UDP from", e.host, e.port, e.text || e.dataBase64);
 });
 const udp = musicxx.net.udp.open({ port: 45678 });                  // 0.0.0.0:45678，可收广播
 musicxx.net.udp.send({ id: udp.id, host: "255.255.255.255", port: 45678, data: "hello" });
@@ -901,7 +901,7 @@ musicxx.ui.content.register({
 
 // 当前路由可以在 musicxx.state.env 广播里读到（写 routes 前先用它确认路由 id）
 const page = (musicxx.broadcast.read("musicxx.state.env") || {}).page;
-musicxx.host.log(2, "当前页面: " + page);
+musicxx.host.log(2, "current page: " + page);
 ```
 
 ```js
@@ -1279,6 +1279,9 @@ musicxx.util.base64Decode({ base64: "YWJj" });                 // {ok, text:"abc
 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可以打印到 stderr（排查加载失败时很有用）。
 `0 trace` / `1 debug` 两条只在调试模式下受理（`musicxx-cli plugin debug on`，或 MCP 工具
 `SetPluginDebug`），调试模式默认关、每次启动后要重新打开 —— 平时写日志用 `2 info` 及以上就行。
+
+**日志文字一律写英文**：`console.log` / `musicxx.host.log` 的文案与错误原因串都用英文
+（如 `console.log("now playing: " + name)`），中文只留在代码注释与界面文案里（`AGENTS.md` §9.4）。
 
 **统计**：管理页「外部插件 → 调试」分页与「插件详情 → 运行统计」能给到能力调用次数 / 耗时 / 失败（只观测不限制：没有超时与暂停派发）、
 插件声明的注册项与计数，以及每个 JS 实例的 `capabilities` / `subscriptions` /

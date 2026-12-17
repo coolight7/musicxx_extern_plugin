@@ -76,7 +76,7 @@ function refreshConfig() {
             config[key] = (typeof value === "boolean") ? value : CONFIG_DEFAULTS[key];
             configLoaded += 1;
         }, function (err) {
-            noteError("读取设置失败(" + key + "): " + err.message);
+            noteError("Failed to read setting (" + key + "): " + err.message);
         });
     });
 }
@@ -90,7 +90,7 @@ function saveConfig(key, value) {
     musicxx.storage.setConfig(key, value).then(function () {
         return null;
     }, function (err) {
-        noteError("写入设置失败(" + key + "): " + err.message);
+        noteError("Failed to write setting (" + key + "): " + err.message);
     });
 }
 
@@ -168,7 +168,7 @@ function biliGetJson(url, timeoutMs) {
         },
     }).then(function (response) {
         if (!response || response.ok !== true || response.status !== 200) {
-            noteError("B 站接口请求失败: " +
+            noteError("Bilibili API request failed: " +
                 ((response && response.error) ? response.error : ("status=" + ((response && response.status) || 0))));
             return null;
         }
@@ -176,16 +176,16 @@ function biliGetJson(url, timeoutMs) {
         try {
             body = JSON.parse(response.body || "");
         } catch (e) {
-            noteError("B 站接口返回的不是 JSON");
+            noteError("Bilibili API response is not JSON");
             return null;
         }
         if (!body || body.code !== 0) {
-            noteError("B 站接口返回错误: " + ((body && body.message) ? body.message : ("code=" + ((body && body.code) || 0))));
+            noteError("Bilibili API returned error: " + ((body && body.message) ? body.message : ("code=" + ((body && body.code) || 0))));
             return null;
         }
         return body.data || null;
     }, function (err) {
-        noteError("B 站接口请求失败: " + err.message);
+        noteError("Bilibili API request failed: " + err.message);
         return null;
     });
 }
@@ -303,13 +303,13 @@ function resolveBili(bvid, quality) {
             return null;
         }
         if (view.pages.length > 1) {
-            musicxx.host.log(2, "多 P 视频不接管（载荷里没有分 P 序号），交回主程序: " + bvid);
+            musicxx.host.log(2, "Not handling multi-part video (payload has no part index), handing back to app: " + bvid);
             return null;
         }
         const page = view.pages[0];
         const cid = page.cid || view.cid;
         if (!cid) {
-            noteError("B 站视频没有 cid: " + bvid);
+            noteError("Bilibili video has no cid: " + bvid);
             return null;
         }
         const query =
@@ -323,7 +323,7 @@ function resolveBili(bvid, quality) {
                     : [];
                 const item = pickAudio(audio, quality);
                 if (!item) {
-                    noteError("B 站没有返回可用的音频流: " + bvid);
+                    noteError("Bilibili returned no usable audio stream: " + bvid);
                     return null;
                 }
                 const url = item.baseUrl || item.base_url;
@@ -415,13 +415,13 @@ function ensureProxyServer() {
 function answerProxyLocal(rawPath) {
     const path = normalizeLocalPath(rawPath);
     if (!path) {
-        noteError("自定义音源里没有文件路径");
+        noteError("Custom source has no file path");
         return null;
     }
     stats.proxyCalls += 1;
     const server = ensureProxyServer();
     if (!server || server.ok !== true) {
-        noteError("起本地 HTTP 服务失败: " + failureText(server));
+        noteError("Failed to start local HTTP server: " + failureText(server));
         return {patch: {src: {path: path, kind: "file"}}};
     }
     const served = musicxx.net.http.route({
@@ -430,7 +430,7 @@ function answerProxyLocal(rawPath) {
         fileName: basename(path),
     });
     if (!served || served.ok !== true) {
-        noteError("登记本地文件失败: " + failureText(served));
+        noteError("Failed to register local file: " + failureText(served));
         return null;
     }
     stats.lastServedUrl = served.url || "";
@@ -481,7 +481,7 @@ musicxx.capability.implement("musicxx.player.source.resolve", {
     if (pluginType === TYPE_PLUGIN_BILI && settingOf("pluginBiliEnabled")) {
         const bvid = extractBvid(src);
         if (!bvid) {
-            noteError("插件音源里没有 BV 号: " + src);
+            noteError("Plugin source has no BV id: " + src);
             return null;    // 不接管：主程序会把它当解析不了的资源报错
         }
         stats.pluginBiliCalls += 1;
@@ -517,10 +517,10 @@ function declareSourceTypes() {
         srcDoc: "BV1GJ411x7h7",
     }).then(function (result) {
         if (!result || result.ok !== true) {
-            noteError("声明音源类型失败: " + ((result && result.error) || "unknown"));
+            noteError("Failed to declare source type: " + ((result && result.error) || "unknown"));
         }
     }, function (err) {
-        noteError("声明音源类型失败: " + err.message);
+        noteError("Failed to declare source type: " + err.message);
     });
     musicxx.capability.call("musicxx.source.define", {
         id: TYPE_PROXY_LOCAL,
@@ -529,10 +529,10 @@ function declareSourceTypes() {
         srcDoc: "D:/music/a.mp3 或 file:///D:/music/a.mp3",
     }).then(function (result) {
         if (!result || result.ok !== true) {
-            noteError("声明音源类型失败: " + ((result && result.error) || "unknown"));
+            noteError("Failed to declare source type: " + ((result && result.error) || "unknown"));
         }
     }, function (err) {
-        noteError("声明音源类型失败: " + err.message);
+        noteError("Failed to declare source type: " + err.message);
     });
 }
 
@@ -690,7 +690,7 @@ musicxx.capability.register("setSwitch", function (args) {
     const key = (args && typeof args.id === "string") ? args.id : "";
     const value = !!(args && args.value);
     saveConfig(key, value);
-    musicxx.host.log(2, "设置: " + key + " → " + value);
+    musicxx.host.log(2, "Setting: " + key + " → " + value);
     const override = {};
     override[key] = value;
     return refreshPage();
@@ -707,10 +707,10 @@ function playViaEntry(name, src, type) {
         name: name,
     }).then(function (result) {
         if (!result || result.ok !== true) {
-            noteError("播放失败: " + ((result && result.error) ? result.error : "unknown"));
+            noteError("Playback failed: " + ((result && result.error) ? result.error : "unknown"));
         }
     }, function (err) {
-        noteError("播放失败: " + err.message);
+        noteError("Playback failed: " + err.message);
     });
 }
 
@@ -792,4 +792,4 @@ musicxx.capability.register("probe", function () {
 declareSourceTypes();
 refreshConfig();
 
-console.log("example_override_media_source 已加载（pid=" + PLUGIN_ID + "）");
+console.log("example_override_media_source loaded (pid=" + PLUGIN_ID + "）");

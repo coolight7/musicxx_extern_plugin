@@ -672,10 +672,10 @@ function refreshSpectrumAction() {
             text: spectrumActionText(s, null),
             error: "",
         };
-        musicxx.host.log(2, "动作 musicxx.media.spectrum 返回: " + spectrumActionState.text);
+        musicxx.host.log(2, "Action musicxx.media.spectrum returned: " + spectrumActionState.text);
     }, function (err) {
         spectrumActionState = { pending: 0, text: "", error: err.message };
-        musicxx.host.log(3, "动作 musicxx.media.spectrum 失败: " + err.message);
+        musicxx.host.log(3, "Action musicxx.media.spectrum failed: " + err.message);
     });
 }
 

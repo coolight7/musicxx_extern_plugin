@@ -112,9 +112,9 @@
 
 - 解析与执行与系统点开链接**完全同一份**（`MusicxxEntries_c.handleUri`），支持的写法就是 §1.1 表里的
   全部（`musicxx://play/`、`musicxx://search/`、`musicxx://call/?cmd=…`、`musicxx://<入口 id>`、
-  `bilibili://search/`）；通道记成 `manual`（控制台输出 `[入口][manual] <入口 id> args=…`）；
+  `bilibili://search/`）；通道记成 `manual`（控制台输出 `[Entry][manual] <入口 id> args=…`）；
 - 执行完界面顶部给一条提示：成功是「已执行：<入口 id>」，失败是原因（缺参数、命令报错、不认识链接）。
-  失败还会往应用日志里写一行「调用快捷链接失败 + 链接 + 原因」（`musicxx.log.app` / 设置里的日志页能看到）；
+  失败还会往应用日志里写一行 `Failed to run shortcut link`（带链接与原因，`musicxx.log.app` / 设置里的日志页能看到）；
 - **管理类入口（`musicxx.plugins.*` / `musicxx.net.file.*`，判据是命令声明的 `consentReason`）与 applink
   同一条规则**：执行前再弹一次确认，列出命令与 `path` / `pid` 等参数，点「允许」才执行，关掉窗口算拒绝；
 - 不需要 `/cli`、MCP、协议注册或 `musicxx-cli`：macOS / iOS / Linux 这些收不到 applink 的平台上，
@@ -241,7 +241,7 @@ JS 对象里消失（`musicxx.feature.point.*` 是"一个 id 可以有多个实�
 | 条件 | 说明 |
 |---|---|
 | 主程序在运行 | MCP / 命令行 / 局域网这几条都由主程序的 HTTP 服务提供（applink 与启动参数本身就能把应用启动）。没在运行时命令行退出码 2（加 `--start` 可以先启动） |
-| HTTP 服务已绑定 | 主程序启动时就绑定（`InternetAddress.anyIPv4`，端口按设置，默认随机）：启动日志里有一行 `[HttpServer] 已启动: http://127.0.0.1:<端口>/` |
+| HTTP 服务已绑定 | 主程序启动时就绑定（`InternetAddress.anyIPv4`，端口按设置，默认随机）：启动日志里有一行 `[HttpServer] started: http://127.0.0.1:<端口>/` |
 | `/cli` 所有平台都有 | 手机与桌面是同一份命令表；`/mcp` 与局域网那几条在服务起来后都能用。安卓上也能用链接（§1.1） |
 | 应用已走完启动 | 命令行 / MCP / HTTP 与"应用跑起来之后"进来的链接、启动参数都要等应用就绪：入口调用会先等（默认最多 15 秒），等不到返回 `not_ready`（HTTP 503）。**唯一不等的是启动流程自己**（首次链接、这次启动带的参数）：它们发生在"就绪"置位之前，与旧行为一致立即执行 |
 | 命令行文件 | `musicxx-cli` 与主程序**编译到同一目录**（Windows `musicxx-cli.exe`；Linux 是 bundle 根目录；macOS 在 `Musicxx.app/Contents/MacOS/musicxx-cli`）。找不到时看应用里「设置 → 共享与控制 → 命令行接口（CLI）」，那里写着当前路径与可复制的命令 |
@@ -996,8 +996,8 @@ MCP 给模型的是**文本**（不是 JSON 结构），所以每个工具都有
 | 退出码 5（协议不匹配） | 命令行与主程序不是同一次构建的产物，换成一起编译出来的那份 |
 | MCP 客户端连不上 | 先 `musicxx-cli doctor`，再 `cd cli && dart run tool/mcp_probe.dart`（不经过客户端直接跑一遍 initialize / tools/list / tools/call，会说明卡在哪一步），最后 `musicxx-cli mcp --verbose` |
 | 命令名/参数不确定 | `musicxx-cli list --json`（或 GET `/cli/list`）拿自描述清单（含 `entries` 链接形态），不要猜 |
-| 点链接 / 启动参数没反应 | 应用日志里搜 `[入口]`：解析失败与不认识的链接都会写一行可读原因。桌面端先用 `musicxx-cli open "<链接>"` 复现（与点链接同一条解析），启动参数用 `musicxx-cli call <入口 id> --args '<JSON>'` 复现 |
-| 链接里调插件管理没反应 | 链接里请求 `musicxx.plugins.*` / `musicxx.net.file.*` 会先弹确认框（§7），用户关掉窗口 = 拒绝；拒绝时答复是 `permission_denied`，日志里有一行「用户没有允许管理类入口」。本机通道（`musicxx-cli plugin …` / MCP / `/cli`）不问 |
+| 点链接 / 启动参数没反应 | 应用日志里搜 `[Entry]`：解析失败与不认识的链接都会写一行可读原因。桌面端先用 `musicxx-cli open "<链接>"` 复现（与点链接同一条解析），启动参数用 `musicxx-cli call <入口 id> --args '<JSON>'` 复现 |
+| 链接里调插件管理没反应 | 链接里请求 `musicxx.plugins.*` / `musicxx.net.file.*` 会先弹确认框（§7），用户关掉窗口 = 拒绝；拒绝时答复是 `permission_denied`，日志里有一行 `[Entry][…] user did not allow admin entry:`。本机通道（`musicxx-cli plugin …` / MCP / `/cli`）不问 |
 | 调用答复 `not_found` | 命令 / 能力 id 写错了：`musicxx-cli list --json` 与 `musicxx-cli capability list` 里查一下。`no_impl` 表示名字对、但现在没有实现；`not_allowed` 表示这条能力没有对插件开放（声明里没有 `plugin` 块） |
 | 工具/能力是不是最新 | 工具条数会随能力注册表增长：以 `tools/list`（或 `musicxx-cli capability list`）的实际结果为准 |
 | 插件相关的排障 | [plugin-agent-cli.md](plugin-agent-cli.md) §10（`plugin list` / `plugin logs` / 主程序卡住的判断） |

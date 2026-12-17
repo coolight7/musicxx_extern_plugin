@@ -47,7 +47,7 @@ let lastError = "";
 /// 页面用 `read` 同步读当前值 —— 不做 FFI 往返, 也不会阻塞。
 /// 顶层调用会被引擎推迟到"注册回放"阶段执行 (与钩子/能力/UI 项同一套做法)。
 musicxx.broadcast.subscribe(FONT_VAR_KEY, function (value) {
-    musicxx.host.log(2, "字体变成 " + String(value));
+    musicxx.host.log(2, "Font changed to " + String(value));
 });
 
 function normalizeMode(mode) {
@@ -92,13 +92,13 @@ function applyFontMode(mode) {
         musicxx.storage.setConfig(FONT_MODE_KEY, target).then(function () {
             return null;
         }, function (err) {
-            musicxx.host.log(3, "写字体配置失败: " + err.message);
+            musicxx.host.log(3, "Failed to write font config: " + err.message);
         });
-        musicxx.host.log(2, "全局字体已切换为: " + MODE_LABELS[target]);
+        musicxx.host.log(2, "Global font switched to: " + MODE_LABELS[target]);
         return { ok: true, mode: target };
     }, function (err) {
         lastError = (err && err.message) ? err.message : String(err);
-        musicxx.host.log(3, "切换字体模式失败: " + lastError);
+        musicxx.host.log(3, "Failed to switch font mode: " + lastError);
         return { ok: false, error: lastError };
     });
 }

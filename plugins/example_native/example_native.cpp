@@ -292,7 +292,7 @@ struct ExampleCtx : public musicxx::plugin::PluginBase {
                          if (input.find("\xe5\xb9\xbf\xe5\x91\x8a") !=
                              std::string_view::npos) {
                            out = R"({"action":"skip","reason":"example_native: 广告曲目"})";
-                           log.info("example_native: 命中广告曲目, 请求跳过");
+                           log.info("example_native: matched ad track, requesting skip");
                          }
                          return 0;
                        });
@@ -300,7 +300,7 @@ struct ExampleCtx : public musicxx::plugin::PluginBase {
     // 2) 观察切歌: 切歌是广播频道 (`musicxx.song.changed`), 订阅后收推送
     co_await subscribeBroadcast(MUSICXX_BROADCAST_SONG_CHANGED,
                                 [this](std::string_view) {
-                                  log.info("example_native: 收到歌曲变化广播");
+                                  log.info("example_native: received song change broadcast");
                                 });
 
     // 3) 播放错误: 连续 2 次错误后建议换源 (不改写主程序既有错误策略)

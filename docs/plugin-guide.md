@@ -90,7 +90,7 @@ description: "我的第一个插件"
 ```js
 // 广播频道：切歌时写一条日志
 musicxx.broadcast.subscribe("musicxx.song.changed", function (ctx) {
-    musicxx.host.log(2, "正在播放: " + ((ctx.song && ctx.song.name) || "未知"));
+    musicxx.host.log(2, "now playing: " + ((ctx.song && ctx.song.name) || "unknown"));
 });
 
 // 主页入口 → 打开插件自己的页面
@@ -183,6 +183,8 @@ musicxx.ui.content.register({ id: "card", slot: "musicxx.ui.page", title: "我�
   要插件执行线程的事（跨插件调用、广播写、能力自省），细节见 [plugin-js-api.md](plugin-js-api.md) §10。
 - 排查“界面卡住 / 某次调用一直不返回”：看主程序日志目录下的 `host_call.log`（同步轨迹，
   **最后一行就是没有返回的那次调用**），再对照「插件详情 → 日志」。
+- **插件日志文字一律写英文**（如 `musicxx.host.log(2, "now playing: " + name)`）：错误原因串也一样；
+  中文只留在代码注释与走本地化表的界面文案里（`AGENTS.md` §9.4，检查 `tools/check_log_language.ps1`）。
 
 ### 5.3 应用来问插件（决策型能力）
 

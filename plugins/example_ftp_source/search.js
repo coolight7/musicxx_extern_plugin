@@ -139,7 +139,7 @@ var FtpSearch = globalThis.FtpSearch || (globalThis.FtpSearch = {});
     try {
       musicxx.ui.slot.update("musicxx.ui.search.type", [CONTENT_ID]);
     } catch (e) {
-      musicxx.host.log(3, "[ftp-search] 请求重生成失败: " +
+      musicxx.host.log(3, "[ftp-search] request regenerate failed: " +
         ((e && e.message) ? e.message : String(e)));
     }
   }
@@ -277,7 +277,7 @@ var FtpSearch = globalThis.FtpSearch || (globalThis.FtpSearch = {});
     try {
       return buildView(ctx);
     } catch (e) {
-      musicxx.host.log(4, "[ftp-search] 生成失败: " +
+      musicxx.host.log(4, "[ftp-search] generate failed: " +
         ((e && e.stack) ? e.stack : String(e)));
       return tip("界面生成失败：" + ((e && e.message) ? e.message : String(e)), "error");
     }

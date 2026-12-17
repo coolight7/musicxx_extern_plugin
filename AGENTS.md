@@ -73,7 +73,7 @@ permissions: [musicxx.ui, musicxx.storage]   # 声明式：只做展示，运行
 
 ```js
 musicxx.broadcast.subscribe("musicxx.song.changed", (ctx) => {
-    musicxx.host.log(2, "正在播放: " + ctx.song.name);
+    musicxx.host.log(2, "now playing: " + ctx.song.name);
 });
 
 musicxx.capability.register("card", (args) => ({
@@ -501,11 +501,13 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
 - "这个包能不能跑"交给运行器（`validateCapability`），框架不按形态名写分支；
 - 框架对外的支持集 = 当前登记过的形态 + 各自的代次对；`plugin_inspect` 对未登记形态给 `kindKnown = false`。
 
-### 9.4 日志语言
+### 9.4 日志语言与注释语言
 
 - 运行期字符串一律**英文**：日志宏、错误原因串、事件载荷里的 `message` / `reason` / `log`、
   `plugin_inspect` 的结论文字、示例与测试夹具、构建脚本与命令行提示。
-- 中文只留在**代码注释**与走本地化表的**界面文案**里。
+- **代码注释一律用中文**（新写或改到的注释；许可证头、被注释掉的代码、命令示例与引用的报错原文保持原样）。
+  中文只留在代码注释与走本地化表的**界面文案**里。
+- 三个仓库（主程序 musicxx、本包、`package_extend/builder_xx`）同一条约定，主程序侧写在根 `AGENTS.md` §3.1。
 - 检查：`pwsh -NoProfile -File tools/check_log_language.ps1`，干净树退出码 0，命中非 ASCII 的运行期字符串退出码 1。
 
 ## 10. 文档索引

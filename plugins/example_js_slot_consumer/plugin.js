@@ -95,4 +95,4 @@ musicxx.capability.register("probe", function () {
     };
 });
 
-musicxx.host.log(2, "槽位使用方已加载: 嵌入 " + PROVIDER_SLOT);
+musicxx.host.log(2, "Slot consumer loaded: embeds " + PROVIDER_SLOT);

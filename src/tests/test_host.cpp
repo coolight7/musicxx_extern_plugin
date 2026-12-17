@@ -2037,7 +2037,7 @@ void testHostBusyQueue() {
 }
 
 int main(int argc, char **argv) {
-  setvbuf(stdout, nullptr, _IONBF, 0); // debug: unbuffered stdout
+  setvbuf(stdout, nullptr, _IONBF, 0); // 调试用：stdout 不缓冲
 
   // 排查加载 / 生命周期问题时看框架内部日志: `MUSICXX_TEST_LOG=1` 时把
   // utilxx_base 的日志打到 stderr。默认不注册 sink, 框架日志被丢弃。

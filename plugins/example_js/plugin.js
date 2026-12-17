@@ -59,7 +59,7 @@ musicxx.capability.implement("musicxx.player.beforePlaySong", { mode: "decision"
         return null;
     }
     if (name.indexOf("广告") >= 0) {
-        musicxx.host.log(2, "跳过广告曲目: " + name);
+        musicxx.host.log(2, "Skipping ad track: " + name);
         return { action: "skip" };
     }
     return null;
@@ -69,12 +69,12 @@ musicxx.capability.implement("musicxx.player.beforePlaySong", { mode: "decision"
 musicxx.broadcast.subscribe("musicxx.song.changed", function (ctx) {
     songChangedCount += 1;
     lastSongName = (ctx && ctx.song && ctx.song.name) ? String(ctx.song.name) : "";
-    musicxx.host.log(2, "切歌: " + lastSongName);
+    musicxx.host.log(2, "Song changed: " + lastSongName);
     // 计数落到插件私有存储 (经主程序动作, 异步; 失败只记日志)
     musicxx.storage.set(BUDGET_KEY, songChangedCount).then(function () {
         return null;
     }, function (err) {
-        musicxx.host.log(3, "写插件存储失败: " + err.message);
+        musicxx.host.log(3, "Failed to write plugin storage: " + err.message);
     });
 });
 
@@ -149,9 +149,9 @@ function applyHeartbeat(ms) {
     }
     heartbeatTimer = musicxx.timer.setInterval(function () {
         timerTicks += 1;
-        musicxx.host.log(2, "example_js 心跳: 切歌 " + songChangedCount + " 次, 错误 " + errorCount + " 次");
+        musicxx.host.log(2, "example_js heartbeat: song changed " + songChangedCount + " times, errors " + errorCount + " times");
     }, value);
-    musicxx.host.log(2, "心跳间隔 → " + value + "ms");
+    musicxx.host.log(2, "Heartbeat interval → " + value + "ms");
 }
 
 applyHeartbeat(DEFAULT_HEARTBEAT_MS);
@@ -192,7 +192,7 @@ function notifyGreeting(greeting) {
     musicxx.ui.toast({ text: text }).then(function () {
         return null;
     }, function (err) {
-        musicxx.host.log(3, "发送通知失败: " + err.message);
+        musicxx.host.log(3, "Failed to send notification: " + err.message);
     });
 }
 
@@ -211,10 +211,10 @@ musicxx.capability.register("crossCall", function (args) {
     crossCallState = { pending: 1, ok: 0, keys: 0, error: "" };
     musicxx.capability.call(target, method, callArgs).then(function (result) {
         crossCallState = { pending: 0, ok: 1, keys: Object.keys(result || {}).length, error: "" };
-        musicxx.host.log(2, "跨插件调用成功: " + target + " 返回 " + crossCallState.keys + " 个字段");
+        musicxx.host.log(2, "Cross-plugin call ok: " + target + " returned " + crossCallState.keys + " fields");
     }, function (err) {
         crossCallState = { pending: 0, ok: 0, keys: 0, error: err.message };
-        musicxx.host.log(3, "跨插件调用失败: " + err.message);
+        musicxx.host.log(3, "Cross-plugin call failed: " + err.message);
     });
     return { accepted: 1, target: target, method: method };
 });
@@ -351,7 +351,7 @@ function saveConfig(key, value) {
     musicxx.storage.setConfig(key, value).then(function () {
         return null;
     }, function (err) {
-        musicxx.host.log(3, "写配置失败: " + err.message);
+        musicxx.host.log(3, "Failed to write config: " + err.message);
     });
 }
 
@@ -415,7 +415,7 @@ function refreshPage(args) {
 musicxx.capability.register("toggleSkipAds", function (args) {
     const next = !skipAdsEnabled();
     saveConfig("skipAds", next);
-    musicxx.host.log(2, "设置页: 跳过广告曲目 → " + next);
+    musicxx.host.log(2, "Settings page: skip ad tracks → " + next);
     return refreshPage(args);
 });
 
@@ -425,7 +425,7 @@ musicxx.capability.register("toggleSkipAds", function (args) {
 musicxx.capability.register("toggleSpeedLimit", function (args) {
     const next = !speedLimitEnabled();
     saveConfig("speedLimit", next);
-    musicxx.host.log(2, "设置页: 限制播放速度 → " + next);
+    musicxx.host.log(2, "Settings page: limit playback speed → " + next);
     return refreshPage(args);
 });
 
@@ -491,7 +491,7 @@ let lastAnimatedLevel = "";
 musicxx.broadcast.subscribe("musicxx.ui.animatedLevel", function (value, info) {
     ++animatedLevelChanges;
     lastAnimatedLevel = String(value);
-    musicxx.host.log(2, "动画等级变成 " + value + " (频道=" + info.id + ")");
+    musicxx.host.log(2, "Animation level changed to " + value + " (channel=" + info.id + ")");
 });
 
 /// 权威读一次当前值 (启动时读就好); 结果留给 probe 展示
@@ -543,7 +543,7 @@ function runStreamEndCheck() {
 musicxx.capability.register("probe", function (args) {
     // 调试级日志（1 = debug）：只有打开了插件框架的调试模式才会记录与回传。
     // 这里是插件的“每次调用都打一行”的日志，正好拿来对照调试开关。
-    musicxx.host.log(1, "调试探针: 有人在问自检信息");
+    musicxx.host.log(1, "Debug probe: someone is reading self-check info");
     if (args && args.streamEndCheck) { runStreamEndCheck(); }
     const info = musicxx.host.info();
     const ui = (info && typeof info.ui === "object" && info.ui !== null) ? info.ui : null;
@@ -609,10 +609,10 @@ musicxx.capability.register("fetchEcho", function (args) {
             bytes: (resp && resp.bodyBytes) ? resp.bodyBytes : 0,
             error: (resp && resp.ok) ? "" : ((resp && resp.error) || "unknown"),
         };
-        musicxx.host.log(2, "net.fetch 完成: ok=" + fetchState.ok + " status=" + fetchState.status);
+        musicxx.host.log(2, "net.fetch done: ok=" + fetchState.ok + " status=" + fetchState.status);
     }, function (err) {
         fetchState = { pending: 0, ok: 0, status: 0, bytes: 0, error: err.message };
-        musicxx.host.log(3, "net.fetch 失败: " + err.message);
+        musicxx.host.log(3, "net.fetch failed: " + err.message);
     });
     return { accepted: 1, url: url };
 });
@@ -648,7 +648,7 @@ function cardView(args) {
     const cross = crossCallState.pending === 1
         ? "调用中"
         : (crossCallState.ok === 1
-            ? ("成功, 返回 " + crossCallState.keys + " 个字段")
+            ? ("成功, returned " + crossCallState.keys + " fields")
             : (crossCallState.error === "" ? "未调用" : ("失败: " + crossCallState.error)));
     const net = fetchState.pending === 1
         ? "请求中"
@@ -776,10 +776,10 @@ musicxx.capability.register("featureProbe", function () {
     // 没有实现/当前没有封面时拿到的是 `no_impl`/`bad_args`，属于正常结果。
     musicxx.capability.call("musicxx.media.palette.analyse", {}).then(function (result) {
         featureCallState = { pending: 0, ok: 1, keys: Object.keys(result || {}).length, error: "" };
-        musicxx.host.log(2, "调用应用功能埋点成功: " + featureCallState.keys + " 个字段");
+        musicxx.host.log(2, "App feature point call ok: " + featureCallState.keys + " fields");
     }, function (err) {
         featureCallState = { pending: 0, ok: 0, keys: 0, error: err.message };
-        musicxx.host.log(3, "调用应用功能埋点失败: " + err.message);
+        musicxx.host.log(3, "App feature point call failed: " + err.message);
     });
     return {
         declared: "plugin." + musicxx.pluginId + ".beat",
@@ -799,4 +799,4 @@ musicxx.capability.register("featureUnprovide", function () {
     return { accepted: 1 };
 });
 
-console.log("example_js 已加载 (pid=" + musicxx.pluginId + ")");
+console.log("example_js loaded (pid=" + musicxx.pluginId + ")");

@@ -66,7 +66,7 @@ function saveSlotConfig(key, value) {
     musicxx.storage.setConfig(key, slotConfigValue(key)).then(function () {
         return null;
     }, function (err) {
-        musicxx.host.log(3, "写配置失败(" + key + "): " + errText(err));
+        musicxx.host.log(3, "Failed to write config (" + key + "): " + errText(err));
     });
 }
 
@@ -164,7 +164,7 @@ function installSlotCapabilities() {
                 return null;
             },
             function (err) {
-                musicxx.host.log(3, "切换播放模式失败: " + errText(err));
+                musicxx.host.log(3, "Failed to switch playback mode: " + errText(err));
                 return null;
             });
     });
@@ -263,5 +263,5 @@ musicxx.broadcast.subscribe("musicxx.state.playlist", function (value) {
 /// 读配置：默认值先按声明用，读到 config.json 后再调整注册
 musicxx.timer.setTimeout(refreshSlotConfig, 200);
 
-musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + "）已加载：插入块 3 处 + " +
-    "控制栏按钮级替换 2 个 + 音频动效 1 项 + 歌曲页面背景 1 项");
+musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + ") loaded: 3 inserted blocks + " +
+    "2 control bar button overrides + 1 audio visualizer + 1 song page background");

@@ -66,7 +66,7 @@ C 侧是 `musicxx_extern_plugin_capability_*` 与 SDK 的 `implement(...)`，插
 | 声明 / 实现 / 调用功能埋点 | `musicxx.capability.define/provide/call` | `co_await featurePointDefine/Provide/Call` | §7 |
 | 声明界面项 | `musicxx.ui.item.register({name, type, data})` | `co_await uiItemRegister("card", MUSICXX_PLUGIN_UI_SLOT_HOME_ENTRY, json)` | §9 |
 | 挂一份界面内容 | `musicxx.ui.content.register({id, slot, inputs, title}, generate)` | `co_await uiContentRegister("card", slot, &generate, title, subtitle)` | §9 |
-| 写日志 | `musicxx.host.log(2, "文字")` / `console.log(...)` | `log.info("文字")`（同步的，不进接口表） | §10 |
+| 写日志 | `musicxx.host.log(2, "text")` / `console.log(...)` | `log.info("text")`（同步的，不进接口表） | §10 |
 | 读框架信息 | `musicxx.host.info()` | `co_await hostInfoJson()` | §2.5 |
 | 读自己的配置路径 | `musicxx.host.configPath()` | `co_await configPath()` | §3.2.5 |
 
@@ -430,7 +430,7 @@ const std::string lists = co_await capabilityCall("musicxx.songlist.list");
 ```js
 // 加完再看结果：处理器里不要 await（会与主程序互相等）
 musicxx.capability.call("musicxx.songlist.addSong", { pid: 123, songs: songs }).then((r) => {
-  musicxx.host.log(2, r && r.ok ? ("已添加 " + r.added + " 首") : ("添加失败: " + ((r && r.error) || "")));
+  musicxx.host.log(2, r && r.ok ? ("added " + r.added + " songs") : ("add failed: " + ((r && r.error) || "")));
 });
 ```
 
@@ -569,7 +569,7 @@ Subsonic / Jellyfin / Emby 视图等），应用里「歌单右上角三个点 -
 // 插件里：先把歌单列表读出来，再同步用户选中的那一张
 // 同步可能要几十秒，而 musicxx.capability.call 缺省 5 秒就超时 —— 要结果就把超时给大一点
 const r = await musicxx.capability.call("musicxx.songlist.sync", { pid: 123 }, 120000);
-if (r && r.ok) musicxx.host.log(2, "新增 " + r.added + " 首");
+if (r && r.ok) musicxx.host.log(2, "added " + r.added + " songs");
 ```
 
 > 调用方超时也不影响同步继续跑（它在应用里自己跑完，信息栏里能看到结果）；
@@ -1185,7 +1185,7 @@ musicxx.net.socket.pause(upstreamId, false);
 ```js
 // 局域网发现：开一个通道收广播，再广播一次自己
 musicxx.net.udp.on("message", (ev) => {
-    console.log("来自", ev.host, ev.port, ev.text);
+    console.log("from", ev.host, ev.port, ev.text);
 });
 const ch = musicxx.net.udp.open({ port: 45678 });   // 0.0.0.0:45678，可收广播
 musicxx.net.udp.send({ id: ch.id, host: "255.255.255.255", port: 45678, data: "musicxx.hello" });
@@ -1716,7 +1716,7 @@ await musicxx.capability.call("musicxx.player.playSrc", {
 ```js
 await musicxx.capability.call("musicxx.app.background");        // 隐藏窗口（用户看不见，但仍在播放）
 const state = musicxx.broadcast.read("musicxx.app.lifecycle");   // "foreground" / "background"
-const off = musicxx.broadcast.subscribe("musicxx.app.lifecycle", (v) => musicxx.host.log(2, "现在：" + v));
+const off = musicxx.broadcast.subscribe("musicxx.app.lifecycle", (v) => musicxx.host.log(2, "now: " + v));
 ```
 
 - 切完**不要**假定状态已经变了：真正的状态由应用的生命周期事件决定，变了之后会发布广播并刷新
@@ -1734,7 +1734,7 @@ const off = musicxx.broadcast.subscribe("musicxx.app.lifecycle", (v) => musicxx.
 ```js
 const user = await musicxx.capability.call("musicxx.user.info");
 if (user.login) {
-    musicxx.host.log(2, "当前用户：" + user.name + "（uid " + user.uid + "）");
+    musicxx.host.log(2, "current user: " + user.name + " (uid " + user.uid + ")");
 }
 ```
 
@@ -2632,8 +2632,8 @@ co_await uiSlotUpdate(MUSICXX_PLUGIN_UI_SLOT_PAGE);
 ### 10.1 日志
 
 ```js
-musicxx.host.log(2, "文字");        // 0 trace / 1 debug / 2 info / 3 warn / 4 error
-console.log("也可以");              // 映射到 info；warn / error 同理
+musicxx.host.log(2, "text");        // 0 trace / 1 debug / 2 info / 3 warn / 4 error
+console.log("text as well");         // 映射到 info；warn / error 同理
 ```
 
 ```cpp
@@ -2643,6 +2643,10 @@ log.trace("…"); log.debug("…"); log.info("…"); log.warn("…"); log.error(
 日志进「管理页 → 外部插件 → 插件详情 → 日志」，也作为 `musicxx.plugin.log` 事件回传；
 插件框架自己的日志设环境变量 `MUSICXX_EXTERN_PLUGIN_LOG_STDERR=1` 可以打印到 stderr。
 **日志不要当数据通道用**（高频写日志会拖慢应用）。
+
+**日志文字一律写英文**（`musicxx.host.log(2, "now playing: " + name)` / `log.info("song changed")`）：
+运行期字符串（日志、错误原因、事件载荷里的 `message` / `reason`）都用英文，中文只留在代码注释与走本地化表的界面文案里
+（`AGENTS.md` §9.4，检查 `tools/check_log_language.ps1`）。
 
 **调试模式（默认关）**：框架只在调试模式下受理 `0 trace` / `1 debug` 两条日志，关着时直接丢掉，
 既不推 `musicxx.plugin.log` 事件、也不写文件；`2 info` 及以上始终上报。开发期想看细节：

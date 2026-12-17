@@ -47,4 +47,4 @@ musicxx.capability.register("probe", function () {
     };
 });
 
-console.log("example_js_async 已加载 (对照示例)");
+console.log("example_js_async loaded (reference example)");

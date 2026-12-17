@@ -40,7 +40,7 @@ struct MultiCtx : public musicxx::plugin::PluginBase {
 
   /// 注册事务：只做注册
   asio::awaitable<void> onStart() {
-    log.info(std::string{"多目标示例插件已启动, 本分支 = "} + MUSICXX_PLUGIN_BUILD_TAG);
+    log.info(std::string{"Multi-target example plugin started, branch = "} + MUSICXX_PLUGIN_BUILD_TAG);
 
     // 切歌是广播频道 (`musicxx.song.changed`): 订阅后累加计数（不裁决、不做重活）
     co_await subscribeBroadcast(MUSICXX_BROADCAST_SONG_CHANGED,

@@ -101,7 +101,7 @@ function toast(text) {
     musicxx.ui.toast({ text: String(text) }).then(function () {
         return null;
     }, function (err) {
-        noteError("弹提示失败：" + err.message);
+        noteError("Failed to show toast: " + err.message);
     });
 }
 
@@ -145,11 +145,11 @@ function loadAccount() {
         // 换账号会让旧歌的播放地址失效（指纹对不上就拒绝服务）
         FtpSource.setAccount(accountState.account);
         musicxx.host.log(2, accountState.account
-            ? ("已读到 FTP 账号：" + accountState.account.host + ":" + accountState.account.port)
-            : "还没有配置 FTP 账号");
+            ? ("FTP account loaded: " + accountState.account.host + ":" + accountState.account.port)
+            : "no FTP account configured");
         return accountState.account;
     }, function (err) {
-        noteError("读取账号失败：" + err.message);
+        noteError("Failed to read account: " + err.message);
         accountState.loaded = true;
         return accountState.account;
     });
@@ -218,7 +218,7 @@ function persistTestServer() {
     }).then(function () {
         return null;
     }, function (err) {
-        noteError("保存测试服务端配置失败：" + err.message);
+        noteError("Failed to save test server config: " + err.message);
         return null;
     });
 }
@@ -346,7 +346,7 @@ function loadTestServer() {
         }
         return startTestServer();
     }, function (err) {
-        noteError("读取测试服务端配置失败：" + err.message);
+        noteError("Failed to read test server config: " + err.message);
         return null;
     });
 }
@@ -447,7 +447,7 @@ function testAccount() {
         return persistExtras().then(function () {
             return null;
         }, function (err) {
-            noteError("写入测试结果失败：" + err.message);
+            noteError("Failed to write test result: " + err.message);
             return null;
         });
     }, function (err) {
@@ -463,7 +463,7 @@ function testAccount() {
         return persistExtras().then(function () {
             return null;
         }, function (writeErr) {
-            noteError("写入测试结果失败：" + writeErr.message);
+            noteError("Failed to write test result: " + writeErr.message);
             return null;
         });
     });
@@ -715,7 +715,7 @@ musicxx.capability.implement("musicxx.player.source.resolve", {
         // （`crudeSrc` / `customType` 还是插件音源，所以这里仍会收到它）。
         // 这种地址不归我们解析，安静地让给后面的实现 —— 报警告只会让人以为插件坏了。
         stats.resolveSkipped += 1;
-        musicxx.host.log(2, "跳过不是资源 id 的地址：" + String(ctx.src || "").slice(0, 80));
+        musicxx.host.log(2, "Skipping address that is not a resource id: " + String(ctx.src || "").slice(0, 80));
         return null;
     }
     return ensureAccount().then(function (account) {
@@ -733,7 +733,7 @@ musicxx.capability.implement("musicxx.player.source.resolve", {
             return { patch: { src: { path: url, kind: "url" } } };
         });
     }, function (err) {
-        noteError("解析失败：" + err.message);
+        noteError("Parse failed: " + err.message);
         return null;
     });
 });
@@ -741,7 +741,7 @@ musicxx.capability.implement("musicxx.player.source.resolve", {
 /// 解析不出来的原因要让人看见，但别每首歌都弹一次
 let lastProblemAt = 0;
 function noteAccountProblem(reason) {
-    noteError("解析跳过：" + reason);
+    noteError("Parse skipped: " + reason);
     const now = Date.now();
     if (now - lastProblemAt < 30000) {
         return;
@@ -765,10 +765,10 @@ musicxx.capability.call("musicxx.source.define", {
     srcDoc: "3f9c1d7b/Music/Album/a.flac"
 }).then(function (result) {
     if (!result || result.ok !== true) {
-        noteError("声明音源类型失败：" + ((result && result.error) || "unknown"));
+        noteError("Failed to declare source type: " + ((result && result.error) || "unknown"));
     }
 }, function (err) {
-    noteError("声明音源类型失败：" + err.message);
+    noteError("Failed to declare source type: " + err.message);
 });
 
 /* ==================== 网盘：浏览与挑歌（主程序画界面） ==================== */
@@ -805,10 +805,10 @@ musicxx.capability.call("musicxx.source.browse", {
     }
 }).then(function (result) {
     if (!result || result.ok !== true) {
-        noteError("声明可浏览来源失败：" + ((result && result.error) || "unknown"));
+        noteError("Failed to declare browse source: " + ((result && result.error) || "unknown"));
     }
 }, function (err) {
-    noteError("声明可浏览来源失败：" + err.message);
+    noteError("Failed to declare browse source: " + err.message);
 });
 
 musicxx.capability.call("musicxx.source.browse", {
@@ -825,10 +825,10 @@ musicxx.capability.call("musicxx.source.browse", {
     }
 }).then(function (result) {
     if (!result || result.ok !== true) {
-        noteError("声明可浏览来源失败：" + ((result && result.error) || "unknown"));
+        noteError("Failed to declare browse source: " + ((result && result.error) || "unknown"));
     }
 }, function (err) {
-    noteError("声明可浏览来源失败：" + err.message);
+    noteError("Failed to declare browse source: " + err.message);
 });
 
 /// 一个 FTP 目录项 → `drive.list` 的条目
@@ -864,7 +864,7 @@ function driveEntryOf(account, entry) {
 musicxx.capability.register("drive.list", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const path = FtpSource.normalizePath(args && args.path ? args.path : "/");
     const offset = Math.max(0, intOf(args && args.offset, 0));
@@ -881,7 +881,7 @@ musicxx.capability.register("drive.list", function (args) {
         return { ok: true, entries: page, next: next, total: entries.length };
     }, function (err) {
         const reason = (err && err.message) ? err.message : String(err);
-        noteError("drive.list 失败：" + reason);
+        noteError("drive.list failed: " + reason);
         return { ok: false, error: reason };
     });
 });
@@ -895,7 +895,7 @@ musicxx.capability.register("drive.list", function (args) {
 musicxx.capability.register("drive.list.byName", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const root = FtpSource.normalizePath(args && args.path ? args.path : "/");
     const offset = Math.max(0, intOf(args && args.offset, 0));
@@ -960,7 +960,7 @@ musicxx.capability.register("drive.list.byName", function (args) {
 musicxx.capability.register("drive.search", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const keyword = String((args && args.keyword) || "").trim().toLowerCase();
     if (!keyword) {
@@ -987,7 +987,7 @@ musicxx.capability.register("drive.search", function (args) {
 musicxx.capability.register("drive.mkdir", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const parent = FtpSource.normalizePath(args && args.parent ? args.parent : "/");
     const name = String((args && args.name) || "").trim();
@@ -1007,7 +1007,7 @@ musicxx.capability.register("drive.mkdir", function (args) {
 musicxx.capability.register("drive.rename", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const source = FtpSource.normalizePath(args && args.path ? args.path : "");
     const newName = String((args && args.newName) || "").trim();
@@ -1032,7 +1032,7 @@ musicxx.capability.register("drive.rename", function (args) {
 musicxx.capability.register("drive.remove", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const paths = (args && Array.isArray(args.paths)) ? args.paths : [];
     if (!paths.length) {
@@ -1060,7 +1060,7 @@ musicxx.capability.register("drive.remove", function (args) {
 musicxx.capability.register("drive.info", function (args) {
     const account = accountState.account;
     if (!FtpSource.accountReady(account)) {
-        return { ok: false, error: "还没有配置 FTP 账号（打开「FTP 音乐」填服务器）" };
+        return { ok: false, error: "no FTP account configured（打开「FTP 音乐」填服务器）" };
     }
     const target = FtpSource.normalizePath(args && args.path ? args.path : "");
     return FtpSource.stat(account, target).then(function (entry) {
@@ -1129,11 +1129,11 @@ FtpSearch.setAccountProvider(function () {
 });
 
 if (!NET_OK) {
-    noteError("插件框架没有 TCP socket 能力：FTP 例子无法工作（主页入口仍在，页面会说明原因）");
+    noteError("Plugin framework has no TCP socket capability: the FTP example cannot work (home entry remains, the page explains why)");
 }
 if (!FtpSource.hasCodec) {
-    musicxx.host.log(3, PLUGIN_ID + ": 插件框架没有 musicxx.util.textEncode/textDecode，" +
-        "GBK 服务器上的中文名会乱码（UTF-8 服务器不受影响）");
+    musicxx.host.log(3, PLUGIN_ID + ": plugin framework has no musicxx.util.textEncode/textDecode, " +
+        "Chinese names on GBK servers will be garbled (UTF-8 servers unaffected)");
 }
 
-console.log(PLUGIN_ID + " 已加载（音源类型 " + TYPE_ID + "）");
+console.log(PLUGIN_ID + " loaded (source type " + TYPE_ID + "）");

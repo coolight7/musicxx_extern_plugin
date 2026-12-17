@@ -72,7 +72,7 @@ var FtpTestServer = globalThis.FtpTestServer || (globalThis.FtpTestServer = {});
 
   /// 控制连接：id → ctx
   var clients = {};
-  /// 数据监听：serverId → ctx（每条控制连接最多一个）
+  /// Data listener: serverId → ctx（每条控制连接最多一个）
   var listeners = {};
   /// 自增 id：数据监听的 socket id 用
   var nextId = 0;
@@ -191,16 +191,16 @@ var FtpTestServer = globalThis.FtpTestServer || (globalThis.FtpTestServer = {});
       maxConnections: 2
     });
     if (!res || res.ok !== true) {
-      noteError("数据监听失败：" + describe(res));
+      noteError("Data listener failed: " + describe(res));
       return 0;
     }
     var port = Number(res.port) || 0;
     if (!(port > 0)) {
-      noteError("数据监听没有拿到端口");
+      noteError("Data listener got no port");
       closeDataListener(id);
       return 0;
     }
-    log("数据监听：" + LISTEN_HOST + ":" + port);
+    log("Data listener: " + LISTEN_HOST + ":" + port);
     ctx.dataListenerId = id;
     ctx.dataClientId = "";
     ctx.dataWaiters = [];
@@ -792,8 +792,8 @@ var FtpTestServer = globalThis.FtpTestServer || (globalThis.FtpTestServer = {});
     state.startedAt = Date.now();
     state.lastError = "";
     FtpSource.net.register(res.id, { onAccepted: onAccepted });
-    log("测试 FTP 服务端已启动：" + LISTEN_HOST + ":" + state.port +
-      "，根目录 " + state.rootPath);
+    log("Test FTP server started: " + LISTEN_HOST + ":" + state.port +
+      ", root dir " + state.rootPath);
     return Promise.resolve(ns.status());
   };
 
@@ -827,7 +827,7 @@ var FtpTestServer = globalThis.FtpTestServer || (globalThis.FtpTestServer = {});
       state.serverId = "";
     }
     if (state.running) {
-      log("测试 FTP 服务端已停止");
+      log("Test FTP server stopped");
     }
     state.running = false;
     state.port = 0;

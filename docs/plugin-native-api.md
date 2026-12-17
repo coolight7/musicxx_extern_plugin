@@ -214,7 +214,7 @@ struct MyCtx : public musicxx::plugin::PluginBase {
         co_await subscribeBroadcast(MUSICXX_BROADCAST_SONG_CHANGED,
                                     [this](std::string_view) {
                                         ++hits;
-                                        log.info("切歌了");
+                                        log.info("song changed");
                                     });
 
         // 自己的能力：全名必须是 plugin.<自己的插件 id>.<短名>
@@ -347,7 +347,7 @@ MUSICXX_PLUGIN_EXPORT(
 | 一条 id 留多行 | `co_await implementWithTag(能力 id, ownerTag, priority, fn)` / `unimplementWithTag` | 主要用于功能埋点通道 `musicxx.feature.point.call`（`ownerTag` = 点 id）；同一个 `ownerTag` 再登记即覆盖 |
 | 跨插件调用 | `co_await capabilityCall("plugin.<别的插件 id>.<短名>", argsJson)` | 同一个方法，只是 id 指到别人；直连插件框架、不经应用；**没有同步版**（插件框架会拒绝在 IO 线程阻塞等待） |
 | 功能埋点（声明 / 实现 / 调用） | `co_await featurePointDefine` / `featurePointProvide` / `featurePointUnprovide` / `featurePointCall` / `featurePointList` | 见 §6.5：声明自己的功能埋点、给出实现、或调应用留出的功能埋点（频谱 / 副歌 / 封面取色）。`featurePointCall` 直接给被回答的值（没人回答给 `null`） |
-| 日志 | `log.trace/debug/info/warn/error` | 同步的（写日志不进接口表），进插件日志流 → 管理页「日志」；也随 `musicxx.plugin.log` 事件回传。`trace` / `debug` 只在调试模式下受理（默认关，`musicxx-cli plugin debug on` 打开），关着时直接丢掉 |
+| 日志 | `log.trace/debug/info/warn/error` | 同步的（写日志不进接口表），进插件日志流 → 管理页「日志」；也随 `musicxx.plugin.log` 事件回传。`trace` / `debug` 只在调试模式下受理（默认关，`musicxx-cli plugin debug on` 打开），关着时直接丢掉；日志文字一律英文（`AGENTS.md` §9.4） |
 | 后台任务 / 取消 | 协程用 `spawn(...)`（随实例停用自动取消）；调度表 `iface.scheduler`（`sleep` / `offload`）；取消走 `cancel.op_cancel` | 计时一律 `co_await pluginxx::sleepAsync(*this, ms)`：插件自己没有会自走的 reactor，自建 `steady_timer` 不会自然到期 |
 
 跨边界内存规则：`PluginBase` 的业务方法已经把字符串拷回 `std::string`，不用你管。只有自己**直接写接口表**时才需要：出参 `PluginxxString` 用 `pluginxx::PluginString`（RAII）接管，入参视图只在本次调用期间有效（要留就拷走），**绝不要用 CRT 的 `malloc/free` 把指针交给插件框架长期持有**。
@@ -493,7 +493,7 @@ co_await featurePointProvide("plugin.my_plugin.beat",
 const auto palette = co_await featurePointCall("musicxx.media.palette.analyse",
                                                 R"({"path":"D:/covers/a.jpg"})");
 
-log.info("切歌了: " + songJson);
+log.info("song changed: " + songJson);
 ```
 
 **自省**（“这条能力现在有谁在提供” / “应用留出了哪些扩展点”）：
@@ -1029,6 +1029,7 @@ Android 见 §11。
 - **想看 `<插件> log.debug(...)` 得先开调试模式**：`musicxx-cli plugin debug on`（或 MCP 工具
   `SetPluginDebug`）把框架门槛降到 `debug`，关着时 `trace` / `debug` 一律丢弃；调试模式不持久化，
   每次启动后要重新打开；
+- **日志文字一律英文**：`log.info("song changed")` 那样；中文只留在代码注释与界面文案里（`AGENTS.md` §9.4）；
 - 管理页（设置 → 插件 → 外部插件）分「插件 / 设置 / 调试」三个分页：
   插件分页做启用 / 禁用 / 重载 / 卸载 / 详情，设置分页管框架开关与安全模式，
   调试分页给能力与插件统计、最近事件；
@@ -1086,7 +1087,7 @@ Android 见 §11。
 | 主程序界面卡住、日志最后一行动不了 | 处理器里做了阻塞操作（网络 / 大文件 / 同步等待）。插件代码虽然在独立线程上，但会把这条链与这个插件的其它调用一起卡住：把耗时工作改成协程处理器或交给 `asyncOffload` |
 | 插件加载后主程序启动异常 | 连续两次启动未完成会进入安全模式（不加载任何外部插件），这个状态跨启动保留，要在管理页关掉安全模式才会重新加载；先修好插件再关 |
 | 想知道现在装了什么、某个插件为什么没跑起来 | 命令行 / MCP 一条命令看完：`musicxx-cli plugin list`（每个插件的 `loaded` / `error`）与 `plugin logs <插件id>`，见 [plugin-agent-cli.md](plugin-agent-cli.md) |
-| 主程序卡住、不知道卡在哪一次调用 | 看主程序日志目录下的 `host_call.log`：它用同步写记录“进入插件框架 / 返回”，卡住后最后一行就是没返回的那次调用（例如「能力派发开始: <id>」） |
+| 主程序卡住、不知道卡在哪一次调用 | 看主程序日志目录下的 `host_call.log`：它用同步写记录“进入插件框架 / 返回”，卡住后最后一行就是没返回的那次调用（例如 `call plugin capability: <插件 id>/<能力名>`） |
 | 设置项改完重启又变回默认 | 把 `musicxx.storage.get` 的应答当成了对象外壳：**应答就是值本身**（见 [plugin-api.md](plugin-api.md) §3.2.5） |
 | 切歌 / 换背景样式卡几秒 | 处理器里做了阻塞等待（自建线程 `join`、同步文件 / 网络 IO）。普通函数处理器是就地调用的，卡多久就把这次派发推迟多久：把等待改成协程（协程处理器 + `co_await`） |
 | 封面取色 / 频谱"凭空消失" | 有处理器返回了 `{"action":"cancel"}`（拦下这次调用）：用能力 `musicxx.feature.point.list` 看是谁拦的（[plugin-api.md](plugin-api.md) §8.5） |

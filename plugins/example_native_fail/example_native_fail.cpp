@@ -72,7 +72,7 @@ struct FailCtx : public musicxx::plugin::PluginBase {
         });
     pitchRegisterRc = result.ok() ? 0 : -1;
     if (!result.ok()) {
-      log.warn(std::string{"example_native_fail: pitch 前链注册被拒: "} +
+      log.warn(std::string{"example_native_fail: pitch before-chain registration rejected: "} +
                std::string{result.accepted() ? result.text() : result.startError});
     }
   }
