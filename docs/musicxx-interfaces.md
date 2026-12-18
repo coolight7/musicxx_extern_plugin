@@ -8,7 +8,8 @@
 > 的两种额外写法，见 §1。
 >
 > 插件自己的接口（能力 / 广播 / 功能埋点 / 界面）在 [plugin-api.md](plugin-api.md)；
-> 用命令行装插件、改完刷新、看插件日志在 [plugin-agent-cli.md](plugin-agent-cli.md)。
+> 用命令行装插件、改完刷新、看插件日志在 [plugin-agent-cli.md](plugin-agent-cli.md)；
+> 局域网设备之间的**线协议规范**（要自己实现客户端 / 服务端时看它）在 [shareAndControl.md](shareAndControl.md)。
 
 **术语**：**主程序**指 musicxx（Flutter/Dart 业务层）；**插件框架**指外置插件的 C++ 层。
 
@@ -830,7 +831,9 @@ MCP 给模型的是**文本**（不是 JSON 结构），所以每个工具都有
 
 ## 6. 本机 HTTP / WebSocket 服务
 
-同一个 HTTP 服务上挂着全部本地与局域网入口（`InternetAddress.anyIPv4`，端口就是接入点文件里那个）：
+同一个 HTTP 服务上挂着全部本地与局域网入口（`InternetAddress.anyIPv4`，端口就是接入点文件里那个）。
+设备发现、远程控制、资源代理、同步播放与 `/mcp` 的**完整线协议**（字段、时序、自定义实现指南）
+见 [shareAndControl.md](shareAndControl.md)，本节只列路由与权限：
 
 | 路径 | 方法 | 用途 | 权限 |
 |---|---|---|---|

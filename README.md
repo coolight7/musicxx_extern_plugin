@@ -19,6 +19,7 @@
 | 给插件加**界面**（主页入口、歌曲菜单、插件页面、插件自己画的设置页） | [docs/plugin-ui.md](docs/plugin-ui.md) |
 | 用**命令行 / MCP** 装插件、刷新、看日志（AI agent 与自动化） | [docs/plugin-agent-cli.md](docs/plugin-agent-cli.md) |
 | **musicxx 对外暴露的全部接口**（MCP 工具全表 / 命令行命令全表 / 本机 HTTP 与 WebSocket 路由 / 权限边界） | [docs/musicxx-interfaces.md](docs/musicxx-interfaces.md) |
+| 自己实现**局域网客户端 / 服务端**（设备发现、远程控制、媒体共享、同步播放、MCP 的线协议规范） | [docs/shareAndControl.md](docs/shareAndControl.md) |
 | 查**能力** id / 能不能参与 / 载荷与回答 | [docs/plugin-capabilities.md](docs/plugin-capabilities.md) |
 | 查**广播频道** id / 有没有当前值 / 谁能发布 / 载荷与取值域 / 改它调哪个能力 | [docs/plugin-broadcasts.md](docs/plugin-broadcasts.md) |
 | 查**版本对照**（musicxx 版本 ↔ 插件框架版本 / 提交 / 日期）、改版本号的流程 | [docs/version-history.md](docs/version-history.md) |
@@ -82,6 +83,7 @@ docs/musicxx-ui-kit.md 生成的扩展 kit 说明（组件与参数；与库的 
 docs/version-history.md 版本对照（musicxx 版本 ↔ 插件框架版本 / 提交 / 日期）与改版本号的流程
 docs/plugin-shader-bundle.md 插件渲染：shader bundle 打包、格式版本与 uniform 约定
 docs/plugin-agent-cli.md 用命令行 / MCP 装插件、刷新、看日志（开发期快捷控制，给 AI agent 与自动化）
+docs/shareAndControl.md 局域网线协议规范（设备发现 / 远程控制 / 媒体共享 / 同步播放 / MCP；自己实现客户端或服务端时看它）
 tools/               setup_native_env.ps1（Windows：配置开发编译环境 —— 预检 / 子模块 / Boost / NDK → 缓存）、
                      build_native.ps1（Windows：构建插件框架 = 插件框架库 + 插件 SDK）、
                      build_examples.ps1（Windows：构建并打包示例插件）、

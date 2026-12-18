@@ -524,6 +524,7 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
 | shader bundle（打包 / uniform / 参数表达式 / 渲染槽位） | `docs/plugin-shader-bundle.md` |
 | 命令行与 MCP（装 / 刷新 / 看日志） | `docs/plugin-agent-cli.md` |
 | musicxx 对外暴露的全部接口（MCP 工具全表 / 命令行命令全表 / 本机 HTTP 与 WebSocket 路由 / 权限边界） | `docs/musicxx-interfaces.md` |
+| 局域网线协议规范（设备发现 / 远程控制 / 媒体共享 / 同步播放 / MCP；自己实现客户端或服务端时看它） | `docs/shareAndControl.md` |
 | 界面 kit 的组件与参数 | `docs/musicxx-ui-kit.md`（生成物） |
 | 版本对照（musicxx 版本 ↔ 插件框架版本 / 提交 / 日期）与改版本号的流程 | `docs/version-history.md` |
 | 本包怎么构建、插件框架库怎么随主程序分发、Dart 侧怎么接 | `README.md` |
