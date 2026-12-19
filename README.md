@@ -65,7 +65,7 @@ plugins/            官方插件与示例（**每个子目录一个插件**，�
   example_native_fail/       对照示例（C++：处理器总是失败 → 只记统计、不暂停）
   example_native_bad_entry/  对照示例（C++：缺 start/stop 入口符号 → 拒绝加载）
   example_js/       示例插件（JS，零编译；与 native 版行为等价）
-  example_js_playing_bg/ 示例插件（JS，零编译；播放页背景合集：六种样式 —— 封面三种『模糊』/『沉浸』/『黑胶』、图案三种『晶格』/『光圈』/『插件纹理铺底』—— + 接管播放页歌曲图 + 自定义封面取色 + 自动调整播放页前景色；一个插件把背景、前景色、图标槽位与取色能力连起来）
+  example_js_playing_bg/ 示例插件（JS，零编译；播放页背景合集：七种样式 —— 封面三种『模糊』/『沉浸』/『黑胶』、图案四种『晶格』/『光圈』/『流苏』/『插件纹理铺底』—— + 接管播放页歌曲图 + 自定义封面取色 + 自动调整播放页前景色；一个插件把背景、前景色、图标槽位与取色能力连起来）
   example_js_playing_slots/ 示例插件（JS，零编译；播放页的位置：插入块（歌词页顶部 / 播放列表页 header / 更多信息页 footer）+ 控制按钮栏（按钮级 / 整栏替换）+ 音频动效（频谱柱 shader））
   example_js_async/ 对照示例（JS：裁决处理器返回 Promise 的异步裁决；会真的改拖动目标位置与音量）
   example_js_broadcast/ 示例插件（JS：广播 —— 声明 / 发布自己的频道、订阅官方频道并按需声明订阅频率）
@@ -640,8 +640,8 @@ musicxx-cli plugin uninstall my_plugin                                          
 [docs/plugin-agent-cli.md](docs/plugin-agent-cli.md)。
 
 参考实现：`plugins/example_native/`（能力/广播/UI/存储/日志全演示）、`plugins/example_js/`（等价 JS 版）、
-`plugins/example_js_playing_bg/`（显示名『示例播放页背景』：六种播放页背景样式 —— 封面三种『模糊』/『沉浸』/『黑胶』与
-图案三种『晶格』/『光圈』/『插件纹理铺底』—— + 接管播放页歌曲图 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕）+
+`plugins/example_js_playing_bg/`（显示名『示例播放页背景』：七种播放页背景样式 —— 封面三种『模糊』/『沉浸』/『黑胶』与
+图案四种『晶格』/『光圈』/『流苏』/『插件纹理铺底』—— + 接管播放页歌曲图 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕）+
 自定义封面取色 + 自动调整播放页前景色：
 背景、前景色、图标槽位与取色能力在同一个插件里连起来，覆盖 `args` 里的封面纹理（含圆裁用的 `square`）、同一个槽位注册多项、
 `playing.icon` 三种形态里的 `none`、`playing.icon.image` 只换图片内容（`icon_heat` / `icon_oil` / `icon_pixel` / `icon_rain` 四份 bundle）、

@@ -1,7 +1,7 @@
 # example_js_playing_bg —— 播放页背景示例插件
 
 一个示例只教一件事：**怎样往播放页背景槽位（`player.background`）里放自己的样式**。
-六种样式做在一个插件里，正好是两类做法：
+七种样式做在一个插件里，正好是两类做法：
 
 | 类别 | 样式 | 画面来自 | bundle |
 |---|---|---|---|
@@ -10,6 +10,7 @@
 | 封面类 | 『黑胶』 | 封面主色铺底 + 黑胶唱片与唱臂，盘心是旋转的封面 | `shader/vinyl.shaderbundle` |
 | 图案类 | 『晶格』 | 只有着色器画（Worley 随机点切块 + 4 个绘制色混合） | `shader/bg.shaderbundle` |
 | 图案类 | 『光圈』 | 只有着色器画（64 个频带尖角连成一圈，跟随频谱律动） | `shader/ring.shaderbundle` |
+| 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深蓝底上铺着流动的 6 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；固定调色板，不取封面配色、不用封面纹理） | `shader/tassel.shaderbundle` |
 | 图案类 | 『插件纹理铺底』 | 同『晶格』的着色器，底层纹理换成插件自己绑定的图 | `shader/bg.shaderbundle`（共用） |
 
 另有**歌曲图内容**四种（槽位 `player.icon.image`：只换歌曲图里那张图，手势 / 形状裁剪 /
@@ -42,13 +43,13 @@
 pwsh -NoProfile -File tools/build_examples.ps1
 
 # 装进应用（也可以用管理页「从压缩包安装」）
-musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1121_1.zip"
+musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1218_19.zip"
 
-# 自检：六种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
+# 自检：七种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
 musicxx-cli call probe --plugin example_js_playing_bg
 ```
 
-装好后：**设置 → 主题 → 播放页面背景**里会多出六项（标题都以『示例播放页背景 · 』开头），
+装好后：**设置 → 主题 → 播放页面背景**里会多出七项（标题都以『示例播放页背景 · 』开头），
 选一项就生效；插件自己的说明页从**音乐主页 → 示例播放页背景**进入。
 
 每个样式项的 `data` 只有三个字段，背景是一棵块树：
@@ -82,13 +83,13 @@ musicxx-cli call probe --plugin example_js_playing_bg
 | 文件 | 只做什么 |
 |---|---|
 | `pluginxx_ui_kit.js` / `musicxx_ui_kit.js` | 界面 kit（`pwsh tools/sync_ui_kit.ps1` 复制，不要手改） |
-| `backgrounds.js` | 六个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理与块速度）、样式与 UI 项 id 的对照表、注册函数 |
+| `backgrounds.js` | 七个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理与块速度）、样式与 UI 项 id 的对照表、注册函数 |
 | `icons.js` | 歌曲图内容的四种效果（`iconHeat` / `iconOil` / `iconPixel` / `iconRain`）的声明与注册函数、设置页用的状态文字 |
-| `palette.js` | 封面取色：六种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
+| `palette.js` | 封面取色：七种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
 | `views.js` | 说明页 / 设置页 / 频谱页的视图（含「歌曲图内容」那一栏），以及频谱动作的异步状态 |
 | `plugin.js` | 配置读写、封面纹理绑定、槽位跟随、能力入口、全部顶层注册 |
 
-`shader/` 下九份片段着色器共用一份全屏顶点着色器 `shaders/full.vert`，描述文件是 `bundle_<名字>.json`，
+`shader/` 下十份片段着色器共用一份全屏顶点着色器 `shaders/full.vert`，描述文件是 `bundle_<名字>.json`，
 `build_bundle.ps1` 逐个编成 `.shaderbundle`（产物随插件分发）。改了着色器就重跑：
 
 ```powershell
@@ -108,12 +109,12 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
 | `zoom` | 『模糊』的放大倍数 | 1 ~ 3 | 2 |
 | `share` | 『沉浸』里图片占比 | 0.3 ~ 1 | 0.75 |
 | `spin` | 『黑胶』转速 | 0.25 ~ 4（档位 0.5× / 1× / 2×） | 1 |
-| `bgRate` | 图案三种的动画速率 | 0.5 / 1 / 2 | 1 |
+| `bgRate` | 图案四种的动画速率 | 0.5 / 1 / 2 | 1 |
 | `ripple` | 『模糊』的热浪扭曲 | 布尔 | `true` |
 | `hideIcon` | 用背景时隐藏歌曲图 | 布尔 | `false` |
 | `autoForeground` | 按封面自动调整播放页前景色 | 布尔 | `true` |
 
-- 改完的值要重新声明受影响的样式项（用 `musicxx.ui.slot.register` 同名覆盖，声明整份重给，六个各一次）；
+- 改完的值要重新声明受影响的样式项（用 `musicxx.ui.slot.register` 同名覆盖，声明整份重给，七个各一次）；
   只改 `speed` 这类每帧现算的字段，改动立即生效，不用重新选中。
 - 值调到边界外会被夹到范围内，读到非法值用默认值；异步读回来的旧值不会盖掉用户刚做的选择。
 - `1×` 就是 `speed` 1（基准速度 1），没有"声明 4 当基准"那种偏移。
@@ -134,7 +135,7 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
 | `takeIcon` / `releaseIcon` | 接管 / 交还播放页歌曲图 |
 | `clearPaletteCache` | 清掉插件自己缓存的取色结果 |
 
-- 样式项类型：`musicxx.ui.playing.background`（六项）、歌曲图：`musicxx.ui.playing.icon`、
+- 样式项类型：`musicxx.ui.playing.background`（七项）、歌曲图：`musicxx.ui.playing.icon`、
   歌曲图内容：`musicxx.ui.playing.icon.image`（四项，只换图片）、主页入口：`home.entry`；
 - 槽位 id：`player.background` / `player.icon` / `player.icon.image`；选择存主程序的渲染槽位设置，
   插件停用 / 卸载后自动回退内置样式；

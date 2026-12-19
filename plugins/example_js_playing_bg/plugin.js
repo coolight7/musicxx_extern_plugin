@@ -1,7 +1,7 @@
 /// example_js_playing_bg 的插件脚本: 配置、槽位跟随、能力入口与顶层注册
 ///
 /// 这个插件演示"播放页背景"这一整条路：
-/// - 六种播放页背景样式（封面三种 + 图案三种），见 `backgrounds.js`；
+/// - 七种播放页背景样式（封面三种 + 图案四种），见 `backgrounds.js`；
 /// - 歌曲图内容的四种效果（只换图片，手势与形状裁剪仍由主程序画），见 `icons.js`；
 /// - 封面取色钩子与自动调整播放页前景色，见 `palette.js`；
 /// - 说明页 / 设置页 / 频谱页，见 `views.js`；
@@ -150,7 +150,7 @@ function configuredSpin() {
     return configValue("spin");
 }
 
-/// 背景动画速率（只影响三个图案样式）
+/// 背景动画速率（只影响四个图案样式：晶格 / 光圈 / 流苏 / 插件纹理铺底）
 function configuredBgRate() {
     return configValue("bgRate");
 }
@@ -205,7 +205,7 @@ function refreshConfig() {
 
 /// 写一个配置项：先更新脚本里记下的值（页面立刻显示新值），再异步写 config.json
 ///
-/// 六个背景样式立刻重新声明（改参数就是改声明：`register` 覆盖同名项，位置不变）：
+/// 七个背景样式立刻重新声明（改参数就是改声明：`register` 覆盖同名项，位置不变）：
 /// 正在使用的样式马上换用新参数。
 function saveConfig(key, value) {
     setConfigValue(key, value);
@@ -428,7 +428,7 @@ function registerPages() {
         id: HOME_VIEW_ID,
         slot: "musicxx.ui.page",
         title: PLUGIN_TITLE,
-        subtitle: "六种背景样式与歌曲图接管的说明",
+        subtitle: "七种背景样式与歌曲图接管的说明",
     }, function () {
         return cardView({ view: HOME_VIEW_ID });
     });
@@ -643,7 +643,7 @@ function installPluginCapabilities() {
 
 /* ==================== 顶层注册（必须是最后一步，且同步完成） ==================== */
 
-/// 六种背景样式 + 四种歌曲图内容 + 歌曲图接管 + 主页入口
+/// 七种背景样式 + 四种歌曲图内容 + 歌曲图接管 + 主页入口
 registerPluginEntries();
 
 /// 四种歌曲图内容（渲染槽位 player.icon.image）
@@ -678,8 +678,9 @@ musicxx.timer.setTimeout(function () {
 /// 频谱页的动作结果先读一次：第一次打开这一页时通常已经就位
 refreshSpectrumAction();
 
-musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + ") loaded: six playing page backgrounds (" +
+musicxx.host.log(2, PLUGIN_TITLE + "（" + PLUGIN_ID + ") loaded: seven playing page backgrounds (" +
     STYLE_TITLES[STYLE_BLUR] + " / " + STYLE_TITLES[STYLE_CARD] + " / " +
     STYLE_TITLES[STYLE_VINYL] + " / " + STYLE_TITLES[STYLE_LATTICE] + " / " +
-    STYLE_TITLES[STYLE_RING] + " / " + STYLE_TITLES[STYLE_BOUND] +
+    STYLE_TITLES[STYLE_RING] + " / " + STYLE_TITLES[STYLE_TASSEL] + " / " +
+    STYLE_TITLES[STYLE_BOUND] +
     ") + song image override + song image content (heat / oil / pixel / rain) + cover palette hook + auto foreground color");

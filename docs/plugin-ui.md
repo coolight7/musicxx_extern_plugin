@@ -1321,7 +1321,7 @@ musicxx.capability.register("pickQuality", async function () {
 |---|---|
 | `plugins/example_js/plugin.js` | 主页入口 + 歌曲菜单项；`card` 功能页与 `settings` 设置页；配置读写与页面刷新；页面内容用随插件分发的 kit 拼装 |
 | `plugins/example_js_font/plugin.js` | 全局字体切换（微软雅黑 / 字体文件示例 / 拟声默认）+ 文字与输入框字体预览；**按钮动作"立刻返回 + 后台执行"的样板**（见 §4.1） |
-| `plugins/example_js_playing_bg/plugin.js` | 播放页背景六种样式（封面三种 + 图案三种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
+| `plugins/example_js_playing_bg/plugin.js` | 播放页背景七种样式（封面三种 + 图案四种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
 | `plugins/example_js_playing_slots/` | 播放页位置：插入块（歌词页顶部 / 播放列表页头部 / 更多信息页底部）、控制栏按钮级与整栏替换、音频动效（§1.6 / §1.7 与 [plugin-shader-bundle.md](plugin-shader-bundle.md) §5.4） |
 | `plugins/example_js_slot_provider` / `plugins/example_js_slot_consumer` | 嵌套槽位：前者用 `musicxx.ui.slot.define` 声明自己的槽位并往里注册内容，后者用 `UISlot` 嵌进去（§1.10） |
 | `plugins/example_native/example_native.cpp` | 同样的 UI 能力（C++）：主页入口、歌曲菜单、`card` 页、用 `musicxx::ui::kit` 拼装内容 |
@@ -1344,7 +1344,7 @@ musicxx.capability.register("pickQuality", async function () {
 可照抄的例子（`plugins/` 下）：
 
 - `example_js_playing_slots`：插入位置 + 控制栏替换 + 音频动效 + 页面背景 + 两个页面；
-- `example_js_playing_bg`：六种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 三个页面（一个插件多个脚本）；
+- `example_js_playing_bg`：七种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 三个页面（一个插件多个脚本）；
 - `example_js_slot_provider` / `example_js_slot_consumer`：插件声明自己的槽位、另一个插件用 `UISlot` 嵌进去；
 - `example_native`：C++ 侧的内容注册 / 槽位声明 / `slot.update` 与 `content.push`；
 - `example_js` / `example_js_font` / `example_override_media_source` / `example_ftp_source`：入口与页面、能力与配置。

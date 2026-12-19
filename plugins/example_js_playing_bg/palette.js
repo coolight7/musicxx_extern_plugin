@@ -299,6 +299,7 @@ let foregroundRefreshScheduled = false;
 /// - 『黑胶』：文字大多压在近黑的盘面上，底色只在四周，所以按盘面算；
 /// - 『晶格』：模糊封面铺底再叠一层晶格，比原图再压暗一点；
 /// - 『光圈』：4 色渐变底（与『模糊』同一套封面配色），与『模糊』同档；
+/// - 『流苏』：固定调色板的深蓝底矿物颜料 + 闪粉（不取封面配色），按深蓝底估；
 /// - 『插件纹理铺底』：纹理内容插件自己定，按封面平均色估，没有取色结果时用深色兜底。
 function backgroundEstimate(style) {
     const night = (true === isNightNow);
@@ -317,6 +318,11 @@ function backgroundEstimate(style) {
     }
     if (STYLE_RING === style) {
         return night ? scaleRgb(avg, 0.74) : avg;
+    }
+    if (STYLE_TASSEL === style) {
+        // 固定调色板（不随封面变）的深蓝底闪粉：按实测的平均色估，夜间再乘着色器的 0.72
+        const base = { r: 82, g: 109, b: 104 };
+        return night ? scaleRgb(base, 0.72) : base;
     }
     if (STYLE_BOUND === style) {
         return night ? scaleRgb(avg, 0.7) : mixRgb(avg, { r: 0, g: 0, b: 0 }, 0.12);
@@ -437,7 +443,7 @@ function foregroundCacheKeyOf(night) {
         (foregroundAccent || foregroundBase) + "|" + avgText;
 }
 
-/// 六个样式各自的前景三色；返回 null 表示"这次不指定"
+/// 七个样式各自的前景三色；返回 null 表示"这次不指定"
 ///
 /// null 的两种情况：开关关着、昼夜还不知道、或者还没有取色结果 —— 这时插件框架用它自己的
 /// 默认前景色。
@@ -457,7 +463,7 @@ function foregroundSpecs() {
     const specs = {};
     const styles = [
         STYLE_BLUR, STYLE_CARD, STYLE_VINYL,
-        STYLE_LATTICE, STYLE_RING, STYLE_BOUND,
+        STYLE_LATTICE, STYLE_RING, STYLE_TASSEL, STYLE_BOUND,
     ];
     for (let i = 0; i < styles.length; ++i) {
         specs[styles[i]] = computeForegroundOf(hsl, styles[i]);

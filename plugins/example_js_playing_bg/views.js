@@ -4,7 +4,7 @@
 /// 由客户端按自己的能力渲染（`kit` 是随插件分发的界面 kit）。
 ///
 /// - `card`: 说明页（主页入口指向它）；
-/// - `settings`: 设置页（六种样式的参数、开关与操作）；
+/// - `settings`: 设置页（七种样式的参数、开关与操作）；
 /// - `spectrumProbe`: 频谱页（快照频道 + 异步动作 + 内联 Shader 块 + 动画块示例）。
 ///
 /// 处理器一律**同步返回**页面：要读实时数据读快照频道，动作结果异步读、读完记下来回读
@@ -267,7 +267,7 @@ function choiceControl(title, help, id, current, viewId, options) {
     };
 }
 
-/// 样式选择（说明页与设置页共用）：六种样式各一个按钮 + 内置背景
+/// 样式选择（说明页与设置页共用）：七种样式各一个按钮 + 内置背景
 ///
 /// [viewId] 决定动作返回哪一页去刷新（原地刷新当前页）。
 function modeChoiceControl(viewId) {
@@ -308,25 +308,28 @@ function modeChoiceControl(viewId) {
                     children: [
                         buttonOfItem(ITEM_ID_LATTICE, "晶格"),
                         buttonOfItem(ITEM_ID_RING, "光圈"),
-                        buttonOfItem(ITEM_ID_BOUND, "插件纹理铺底"),
+                        buttonOfItem(ITEM_ID_TASSEL, "流苏"),
                     ],
                 },
                 {
                     kind: "Row",
                     gap: 12,
-                    children: [{
-                        kind: "Expanded",
-                        child: {
-                            kind: "Button",
-                            label: "内置背景",
-                            highlight: (STYLE_BUILTIN === style),
-                            action: {
-                                kind: "call",
-                                name: "useBackground",
-                                args: { id: BUILTIN_BG_ID, view: viewId },
+                    children: [
+                        buttonOfItem(ITEM_ID_BOUND, "插件纹理铺底"),
+                        {
+                            kind: "Expanded",
+                            child: {
+                                kind: "Button",
+                                label: "内置背景",
+                                highlight: (STYLE_BUILTIN === style),
+                                action: {
+                                    kind: "call",
+                                    name: "useBackground",
+                                    args: { id: BUILTIN_BG_ID, view: viewId },
+                                },
                             },
                         },
-                    }],
+                    ],
                 },
             ],
         },
@@ -418,18 +421,19 @@ function spectrumStateText() {
 
 /* ==================== 设置页 ==================== */
 
-/// 设置页：状态、样式选择、参数（封面三种 + 图案三种）、开关与操作
+/// 设置页：状态、样式选择、参数（封面三种 + 图案四种）、开关与操作
 function settingsView(args) {
     const env = viewEnv(args);
     return {
         title: PLUGIN_TITLE + " · 设置",
-        subtitle: "六种背景样式的参数与开关；值保存在插件目录的 config.json",
+        subtitle: "七种背景样式的参数与开关；值保存在插件目录的 config.json",
         blocks: [
             kit.hint({
-                text: "• 本插件注册了六种播放页背景样式：『" + STYLE_TITLES[STYLE_BLUR] + "』、『" +
+                text: "• 本插件注册了七种播放页背景样式：『" + STYLE_TITLES[STYLE_BLUR] + "』、『" +
                     STYLE_TITLES[STYLE_CARD] + "』、『" + STYLE_TITLES[STYLE_VINYL] + "』与『" +
                     STYLE_TITLES[STYLE_LATTICE] + "』、『" + STYLE_TITLES[STYLE_RING] + "』、『" +
-                    STYLE_TITLES[STYLE_BOUND] + "』。它们占同一个槽位 player.background，" +
+                    STYLE_TITLES[STYLE_TASSEL] + "』、『" + STYLE_TITLES[STYLE_BOUND] + "』。" +
+                    "它们占同一个槽位 player.background，" +
                     "「设置 → 主题 → 播放页面背景」里同时只能选中一个。",
             }, env),
             kit.card({ child: columnOf(statusRows()) }, env),
@@ -469,7 +473,7 @@ function settingsView(args) {
                         })),
                     kit.settingRow({
                         title: "背景动画速率",
-                        subtitle: "『晶格』『光圈』『插件纹理铺底』的时间推进速度" +
+                        subtitle: "『晶格』『光圈』『流苏』『插件纹理铺底』的时间推进速度" +
                             "（1x = 基准速度 1，可选 0.5x / 1x / 2x），改完立即生效",
                         value: bgRateText(configuredBgRateValue()),
                     }, env),
@@ -555,15 +559,15 @@ function settingsView(args) {
 
 /* ==================== 说明页 ==================== */
 
-/// 说明页（主页入口）：六种样式各是什么样、怎么选、歌曲图与前景色怎么跟着变
+/// 说明页（主页入口）：七种样式各是什么样、怎么选、歌曲图与前景色怎么跟着变
 function cardView(args) {
     const env = viewEnv(args);
     return {
         title: PLUGIN_TITLE,
-        subtitle: "六种播放页背景 + 歌曲图接管 + 封面取色 + 自动前景色",
+        subtitle: "七种播放页背景 + 歌曲图接管 + 封面取色 + 自动前景色",
         blocks: [
             kit.hint({
-                text: "• 本插件把六种播放页背景样式用块树注册（UI 项的 `view` 里一棵 `musicxx.Shader` 块）：" +
+                text: "• 本插件把七种播放页背景样式用块树注册（UI 项的 `view` 里一棵 `musicxx.Shader` 块）：" +
                     "用户在「设置 → 主题 → 播放页面背景」里选中一种后生效（未选中时插件框架不读 bundle、" +
                     "不分析封面，零成本）。背景就是一棵块树，想叠文字 / 图片就多放几个块。",
             }, env),
@@ -573,8 +577,9 @@ function cardView(args) {
                     "；『" + STYLE_TITLES[STYLE_VINYL] + "』：" + STYLE_SUBTITLES[STYLE_VINYL] + "。",
             }, env),
             kit.hint({
-                text: "• 图案类三种 —— 『" + STYLE_TITLES[STYLE_LATTICE] + "』：" + STYLE_SUBTITLES[STYLE_LATTICE] +
+                text: "• 图案类四种 —— 『" + STYLE_TITLES[STYLE_LATTICE] + "』：" + STYLE_SUBTITLES[STYLE_LATTICE] +
                     "；『" + STYLE_TITLES[STYLE_RING] + "』：" + STYLE_SUBTITLES[STYLE_RING] +
+                    "；『" + STYLE_TITLES[STYLE_TASSEL] + "』：" + STYLE_SUBTITLES[STYLE_TASSEL] +
                     "；『" + STYLE_TITLES[STYLE_BOUND] + "』：" + STYLE_SUBTITLES[STYLE_BOUND] +
                     "。『晶格』与『插件纹理铺底』用同一个 bundle，区别就是底层纹理来自当前歌曲封面" +
                     "（`args` 里的 `musicxx.cover`）还是插件自己绑定的图片（`musicxx.image.<key>`）。",

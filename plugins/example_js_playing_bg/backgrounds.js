@@ -1,10 +1,10 @@
-/// example_js_playing_bg 的样式脚本: 六种播放页背景样式的声明
+/// example_js_playing_bg 的样式脚本: 七种播放页背景样式的声明
 ///
-/// 本插件的六种样式占同一个渲染槽位（`player.background`），用户在
+/// 本插件的七种样式占同一个渲染槽位（`player.background`），用户在
 /// 『设置 → 主题 → 播放页面背景』里同时只能选中一个：
 /// - 封面类：『模糊』（heat）/『沉浸』（card）/『黑胶』（vinyl）—— 画面是当前歌曲封面做的；
-/// - 图案类：『晶格』（lattice）/『光圈』（ring）/『插件纹理铺底』（bound）—— 画面是着色器画的，
-///   其中『晶格』与『插件纹理铺底』共用一个 bundle，区别在底层纹理从哪来。
+/// - 图案类：『晶格』（lattice）/『光圈』（ring）/『流苏』（tassel）/『插件纹理铺底』（bound）——
+///   画面是着色器画的；『晶格』与『插件纹理铺底』共用一个 bundle，区别在底层纹理从哪来。
 ///
 /// 每种样式的 `data` 只有 `title` / `subtitle` / `view` 三个字段：**背景是一棵块树**，
 /// 着色器只是里面的一个 `musicxx.Shader` 块（`bundle` + `args` + 帧率 / 分辨率 / 速度），
@@ -19,12 +19,13 @@
 const PLUGIN_ID = musicxx.pluginId;
 const PLUGIN_TITLE = "示例播放页背景";
 
-/// 六个样式的名字（状态行与页面按钮用它，不用到处写字符串）
+/// 七个样式的名字（状态行与页面按钮用它，不用到处写字符串）
 const STYLE_BLUR = "blur";
 const STYLE_CARD = "card";
 const STYLE_VINYL = "vinyl";
 const STYLE_LATTICE = "lattice";
 const STYLE_RING = "ring";
+const STYLE_TASSEL = "tassel";
 const STYLE_BOUND = "bound";
 /// 不是本插件的样式：内置背景 / 别人的样式（页面上的"内置背景"按钮与状态判断用）
 const STYLE_BUILTIN = "builtin";
@@ -39,6 +40,7 @@ const ITEM_NAME_CARD = "bgCard";
 const ITEM_NAME_VINYL = "bgVinyl";
 const ITEM_NAME_LATTICE = "lattice";
 const ITEM_NAME_RING = "ring";
+const ITEM_NAME_TASSEL = "tassel";
 const ITEM_NAME_BOUND = "bound";
 /// 歌曲图接管项与主页入口
 const ITEM_NAME_ICON = "icon";
@@ -49,6 +51,7 @@ const ITEM_ID_CARD = "plugin." + PLUGIN_ID + "." + ITEM_NAME_CARD;
 const ITEM_ID_VINYL = "plugin." + PLUGIN_ID + "." + ITEM_NAME_VINYL;
 const ITEM_ID_LATTICE = "plugin." + PLUGIN_ID + "." + ITEM_NAME_LATTICE;
 const ITEM_ID_RING = "plugin." + PLUGIN_ID + "." + ITEM_NAME_RING;
+const ITEM_ID_TASSEL = "plugin." + PLUGIN_ID + "." + ITEM_NAME_TASSEL;
 const ITEM_ID_BOUND = "plugin." + PLUGIN_ID + "." + ITEM_NAME_BOUND;
 const ITEM_ID_ICON = "plugin." + PLUGIN_ID + "." + ITEM_NAME_ICON;
 
@@ -72,6 +75,7 @@ ITEM_OF_STYLE[STYLE_CARD] = ITEM_ID_CARD;
 ITEM_OF_STYLE[STYLE_VINYL] = ITEM_ID_VINYL;
 ITEM_OF_STYLE[STYLE_LATTICE] = ITEM_ID_LATTICE;
 ITEM_OF_STYLE[STYLE_RING] = ITEM_ID_RING;
+ITEM_OF_STYLE[STYLE_TASSEL] = ITEM_ID_TASSEL;
 ITEM_OF_STYLE[STYLE_BOUND] = ITEM_ID_BOUND;
 
 const STYLE_OF_ITEM = {};
@@ -80,6 +84,7 @@ STYLE_OF_ITEM[ITEM_ID_CARD] = STYLE_CARD;
 STYLE_OF_ITEM[ITEM_ID_VINYL] = STYLE_VINYL;
 STYLE_OF_ITEM[ITEM_ID_LATTICE] = STYLE_LATTICE;
 STYLE_OF_ITEM[ITEM_ID_RING] = STYLE_RING;
+STYLE_OF_ITEM[ITEM_ID_TASSEL] = STYLE_TASSEL;
 STYLE_OF_ITEM[ITEM_ID_BOUND] = STYLE_BOUND;
 
 const STYLE_TITLES = {};
@@ -88,6 +93,7 @@ STYLE_TITLES[STYLE_CARD] = PLUGIN_TITLE + " · 沉浸";
 STYLE_TITLES[STYLE_VINYL] = PLUGIN_TITLE + " · 黑胶";
 STYLE_TITLES[STYLE_LATTICE] = PLUGIN_TITLE + " · 晶格";
 STYLE_TITLES[STYLE_RING] = PLUGIN_TITLE + " · 光圈";
+STYLE_TITLES[STYLE_TASSEL] = PLUGIN_TITLE + " · 流苏";
 STYLE_TITLES[STYLE_BOUND] = PLUGIN_TITLE + " · 插件纹理铺底";
 
 /// 状态行里用的短名（完整标题太长，窄窗口放不下）
@@ -97,6 +103,7 @@ STYLE_SHORT[STYLE_CARD] = "沉浸";
 STYLE_SHORT[STYLE_VINYL] = "黑胶";
 STYLE_SHORT[STYLE_LATTICE] = "晶格";
 STYLE_SHORT[STYLE_RING] = "光圈";
+STYLE_SHORT[STYLE_TASSEL] = "流苏";
 STYLE_SHORT[STYLE_BOUND] = "插件纹理";
 
 const STYLE_SUBTITLES = {};
@@ -111,6 +118,12 @@ STYLE_SUBTITLES[STYLE_LATTICE] =
     "跟随封面配色的晶格化动态背景（固定格子大小的随机点切块 + 模糊封面铺底，只随时间缓慢漂移）";
 STYLE_SUBTITLES[STYLE_RING] =
     "64 个频点从正上方顺时针排成一圈，尖角跟着音乐向内/向外突出，相邻尖角用直线连成蛛网，圆心是圆形封面";
+STYLE_SUBTITLES[STYLE_TASSEL] =
+    "Diamond Dust 矿颜料闪粉（参考 temp.glsl）：深蓝底上铺着流动的翡翠绿 / 深青 / 金棕矿颜料，" +
+    "上面浮着两层随机朝向、自转的小亮片，两盏方向光打出的 GGX 高光一闪一闪；" +
+    "画面中部约 1/3 保持锐利，上下各约 15% 渐变到失焦、最外上下各约 19% 是全失焦的光斑区：颜料模糊成颜色云，" +
+    "亮片化成大小不一的圆形光斑，和亮片一样自转闪烁、6 秒一代生灭并缓慢漂移；" +
+    "越靠近上下边缘，圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）";
 STYLE_SUBTITLES[STYLE_BOUND] =
     "与『晶格』同一个 bundle，但底层纹理是插件自己绑定的图片（先在设置页把当前封面绑成纹理）";
 
@@ -185,7 +198,7 @@ function backgroundView(bundle, args, options) {
     };
 }
 
-/// 基准速度与可选倍率（只影响三个图案样式：声明给插件框架的 `speed` = 基准速度 x 倍率）
+/// 基准速度与可选倍率（只影响四个图案样式：晶格 / 光圈 / 流苏 / 插件纹理铺底；声明给插件框架的 `speed` = 基准速度 x 倍率）
 ///
 /// 插件框架每帧直接用它推进时间（不做二次缩放），`speed` 最后会写进 uniform 的 `uParams.w`。
 const BACKGROUND_BASE_SPEED = 1;
@@ -410,6 +423,26 @@ function ringBackgroundData() {
     };
 }
 
+/// 『流苏』的完整声明（Diamond Dust 参考重做：6 色矿物颜料流纹 + 两层自转小亮片的 GGX 反光
+/// + 每像素 5 点采样 + 景深失焦（上下两端颜料变模糊，亮片化成同一套着色的圆形光斑，
+/// 越靠外越被整体糊成柔光）+ ACES / 35mm 胶片颗粒）
+///
+/// 画面照 `temp.glsl` 的 Diamond Dust 场景：颜色用参考场景的固定矿物颜料调色板（不取封面配色），
+/// 也不用封面纹理，所以没有封面解码与显存开销。
+/// 时间推进速度由背景动画速率决定（着色器自己乘 `uParams.w`），改倍率立即生效。
+function tasselBackgroundData() {
+    return {
+        title: STYLE_TITLES[STYLE_TASSEL],
+        subtitle: STYLE_SUBTITLES[STYLE_TASSEL],
+        view: backgroundView("shader/tassel.shaderbundle", {}, {
+            speed: bgSpeedOf(configuredBgRate()),
+            maxFps: 24,
+            // 亮片很细（亚像素）：渲染分辨率降一档，像素数少一半左右
+            resolutionScale: 0.75,
+        }),
+    };
+}
+
 /// 『插件纹理铺底』的完整声明: 底层用**插件自己绑定的图片**
 ///
 /// 与『晶格』同一个 bundle，只是把那张“铺底纹理”从当前歌曲封面（`musicxx.cover`）
@@ -453,7 +486,7 @@ function configuredBgRateValue() {
     return normalizeBgRate(configuredBgRate());
 }
 
-/// 六个背景样式的内容声明表：`name` + `order` + 取内容的函数
+/// 七个背景样式的内容声明表：`name` + `order` + 取内容的函数
 ///
 /// 首次注册与"改了参数重新生成"用的是同一份声明，所以放在一张表里
 /// （同一个内容 id 重新注册 = 覆盖这一份，位置不变）。
@@ -463,7 +496,8 @@ const BACKGROUND_ENTRIES = [
     { name: ITEM_NAME_VINYL, order: 22, data: () => vinylBackgroundData() },
     { name: ITEM_NAME_LATTICE, order: 30, data: () => latticeBackgroundData() },
     { name: ITEM_NAME_RING, order: 31, data: () => ringBackgroundData() },
-    { name: ITEM_NAME_BOUND, order: 32, data: () => boundBackgroundData() },
+    { name: ITEM_NAME_TASSEL, order: 32, data: () => tasselBackgroundData() },
+    { name: ITEM_NAME_BOUND, order: 33, data: () => boundBackgroundData() },
 ];
 
 /// 注册一个背景样式的内容（名字与说明在注册时给：用户选中之前候选列表就要显示它们）
@@ -481,7 +515,7 @@ function registerBackgroundContent(entry) {
     });
 }
 
-/// 重新注册六个背景样式（改参数 = 重新注册内容 + 让已生成的那一份重出一份）
+/// 重新注册七个背景样式（改参数 = 重新注册内容 + 让已生成的那一份重出一份）
 ///
 /// 主程序收到注册后会刷新候选；正在使用的样式立即用新参数（封面纹理按新参数重新解码，
 /// 『模糊』改模糊程度时就能当场看到变化；『黑胶』改转速只换块的 `speed`，下一帧就按新转速转）。
@@ -495,10 +529,10 @@ function refreshBackgroundEntries() {
     musicxx.ui.slot.update("musicxx.ui.playing.background", ids);
 }
 
-/// 顶层注册六个背景样式 + 歌曲图接管 + 主页入口（由 plugin.js 在最后调用）
+/// 顶层注册七个背景样式 + 歌曲图接管 + 主页入口（由 plugin.js 在最后调用）
 ///
 /// 注册顺序与 `order` 决定设置列表里的先后（按 order 排序）：
-/// 封面三种在前（20~22），图案三种在后（30~32）。
+/// 封面三种在前（20~22），图案四种在后（30~33）。
 function registerPluginEntries() {
     for (var i = 0; i < BACKGROUND_ENTRIES.length; ++i) {
         registerBackgroundContent(BACKGROUND_ENTRIES[i]);
@@ -517,7 +551,7 @@ function registerPluginEntries() {
         order: 130,
         data: {
             title: PLUGIN_TITLE,
-            subtitle: "六种播放页背景（封面三种 + 图案三种）+ 歌曲图接管 + 封面取色 + 自动前景色",
+            subtitle: "七种播放页背景（封面三种 + 图案四种）+ 歌曲图接管 + 封面取色 + 自动前景色",
             // 图标放在 data 里（`musicxx.ui.item.register` 只在没有 data 时才把顶层字段并进去）；
             // 图标是插件自己带的 svg：相对插件目录的路径（resource/svg/ 只是推荐位置，
             // 插件框架不接受自己的图标名）

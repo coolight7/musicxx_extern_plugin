@@ -609,7 +609,7 @@ void main() {
 
     _step('18 JS unload 完成');
 
-    // 播放页背景示例 example_js_playing_bg（六种背景）+ 播放页歌曲图接管项
+    // 播放页背景示例 example_js_playing_bg（七种背景）+ 播放页歌曲图接管项
     // （`musicxx.ui.playing.icon`）。它顶层还注册了 `musicxx.media.palette.analyse`
     // 取色钩子 —— 这几条都能挡住"忘了重建插件框架库"（旧插件框架库会以未知槽位 /
     // 未知钩子拒绝注册）。
@@ -628,18 +628,26 @@ void main() {
         reason: '取色钩子的处理器要在插件框架侧登记成功（插件框架库没重建时这里会是 0）',
       );
 
-      // 六种样式 = 同一个槽位里的六份内容：候选列表读注册（名字 / 说明 / 顺序），
-      // 画面读生成出来的块树。注册顺序决定设置列表里的先后：封面三种在前，图案三种在后。
+      // 七种样式 = 同一个槽位里的七份内容：候选列表读注册（名字 / 说明 / 顺序），
+      // 画面读生成出来的块树。注册顺序决定设置列表里的先后：封面三种在前，图案四种在后。
       final List<MusicxxPluginUIContent> backgrounds = await contentProbe
           .registrationsOf(
             'example_js_playing_bg',
             slot: 'musicxx.ui.playing.background',
           );
-      expect(backgrounds.length, 6, reason: '六种背景样式各注册一份内容: $backgrounds');
+      expect(backgrounds.length, 7, reason: '七种背景样式各注册一份内容: $backgrounds');
       expect(
         backgrounds.map((MusicxxPluginUIContent item) => item.shortId).toList(),
-        <String>['bg', 'bgCard', 'bgVinyl', 'lattice', 'ring', 'bound'],
-        reason: '注册顺序：封面三种在前，图案三种在后',
+        <String>[
+          'bg',
+          'bgCard',
+          'bgVinyl',
+          'lattice',
+          'ring',
+          'tassel',
+          'bound',
+        ],
+        reason: '注册顺序：封面三种在前，图案四种在后',
       );
       expect(
         backgrounds.first.title,
@@ -721,9 +729,19 @@ void main() {
         reason: '第五个是『光圈』（频谱圆环）',
       );
       expect(
+        (await shaderOf('tassel'))?['bundle'],
+        'shader/tassel.shaderbundle',
+        reason: '第六个是『流苏』（Diamond Dust 闪粉：固定矿物颜料调色板 + 亮片反光）',
+      );
+      expect(
+        (await shaderOf('tassel'))?['args'],
+        isEmpty,
+        reason: '『流苏』用参考场景的固定矿物颜料调色板：不取封面配色，也不需要纹理',
+      );
+      expect(
         (await memberOf('bound', 'uCoverBack'))['source'],
         'musicxx.image.coverArt',
-        reason: '第六个是『插件纹理铺底』：底层用插件绑定的图片（musicxx.image.<key>）',
+        reason: '第七个是『插件纹理铺底』：底层用插件绑定的图片（musicxx.image.<key>）',
       );
 
       // 歌曲图接管项也是内容：不画东西、保留占位（`data.keepSpace`）
@@ -891,6 +909,7 @@ void main() {
         2,
         reason: '背景动画速率 2x = 基准速度 1 × 2',
       );
+      expect((await shaderOf('tassel'))?['speed'], 2, reason: '『流苏』也跟随背景动画速率');
       await _callAction(
         runtime,
         'example_js_playing_bg',

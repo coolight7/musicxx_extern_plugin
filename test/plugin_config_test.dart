@@ -7,7 +7,7 @@
 /// - 设置页能力读到的值与 config.json 一致；
 /// - 改设置 → 写回 config.json → 重新加载（等价于重启）后仍然生效；
 /// - 运行期改插件自己的背景动画速率设置能反映到 UI 项快照里
-///   （`example_js_playing_bg`：播放页背景合集：六种样式 + 速率 + 取色 + 前景色）。
+///   （`example_js_playing_bg`：播放页背景合集：七种样式 + 速率 + 取色 + 前景色）。
 /// - 播放页背景的状态文字（`example_js_playing_bg` 的说明页）跟着快照频道走：
 ///   选中本插件但播放页没打开时也不能报成"内置背景"，切回内置后要更新（不能停在"已请求"）。
 /// - 频谱页（`example_js_playing_bg` 的 `spectrumProbe`）必须**同步返回**：镜像当场可用、动作结果
@@ -188,11 +188,11 @@ void main() {
     // 背景样式是 `musicxx.ui.playing.background` 上的**内容**：候选列表读注册（名字 / 说明 /
     // 顺序），画面读生成出来的块树。所以这里既看注册表，也向插件要一份内容。
     //
-    // 第一个样式是『模糊』；动画速率只影响三个图案样式，所以速度读『晶格』。
+    // 第一个样式是『模糊』；动画速率只影响四个图案样式，所以速度读『晶格』。
     final UiContentProbe probe = UiContentProbe(runtime, seen);
     final List<MusicxxPluginUIContent> backgrounds = await probe
         .registrationsOf(pluginId, slot: 'musicxx.ui.playing.background');
-    expect(backgrounds.length, 6, reason: '六种背景样式各注册一份内容: $backgrounds');
+    expect(backgrounds.length, 7, reason: '七种背景样式各注册一份内容: $backgrounds');
     expect(backgrounds.first.title, isNotEmpty, reason: '候选列表在选中之前就要有名字');
     expect(
       _shaderBlockOf(await probe.jsonOf('plugin.$pluginId.bg'))?['bundle'],

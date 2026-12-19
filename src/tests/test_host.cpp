@@ -3711,7 +3711,7 @@ int main(int argc, char **argv) {
       check(!second, "取消: 晚到的真实结果被丢弃 (不再推第二条)");
     }
 
-    // 播放页背景示例 `example_js_playing_bg`: 六种背景样式（封面三种 + 图案三种）
+    // 播放页背景示例 `example_js_playing_bg`: 七种背景样式（封面三种 + 图案四种）
     // + 歌曲图接管 + 封面取色钩子 + 说明页 / 设置页 / 频谱页。
     //
     // 这个块同时验证"一个插件多个脚本"：探针里的计数来自不同脚本声明的常量与函数，
@@ -3730,17 +3730,17 @@ int main(int argc, char **argv) {
       check(bgLoadRc == PLUGINXX_RESULT_OK,
             "播放页背景示例插件加载成功 (example_js_playing_bg)");
 
-      // 多脚本: 六个脚本都执行过
+      // 多脚本: 全部脚本都执行过
       const CapabilityCallOutcome bgProbe =
           callCapability(host, "example_js_playing_bg", "probe", "{}", 8000);
       check(bgProbe.acceptRc == PLUGINXX_RESULT_OK && bgProbe.ok,
             "背景示例的多脚本探针可读");
-      check(jsonIntField(bgProbe.payload, "styles") == "6",
-            "六种背景样式都在 (backgrounds.js 执行过)");
+      check(jsonIntField(bgProbe.payload, "styles") == "7",
+            "七种背景样式都在 (backgrounds.js 执行过)");
       check(jsonIntField(bgProbe.payload, "uiEntries") == "1",
             "声明项只剩主页入口 (样式与歌曲图接管已是内容)");
-      check(jsonIntField(bgProbe.payload, "uiContents") == "14",
-            "内容 14 份 = 六种背景 + 歌曲图接管 + 四种歌曲图内容 + 三个页面");
+      check(jsonIntField(bgProbe.payload, "uiContents") == "15",
+            "内容 15 份 = 七种背景 + 歌曲图接管 + 四种歌曲图内容 + 三个页面");
       check(jsonIntField(bgProbe.payload, "iconImageStyles") == "4",
             "歌曲图内容四种效果都在 (icons.js 执行过)");
       check(jsonIntField(bgProbe.payload, "paletteHook") == "1",
@@ -3755,9 +3755,11 @@ int main(int argc, char **argv) {
       check(snapRc == PLUGINXX_RESULT_OK &&
                 snapshot.find("plugin.example_js_playing_bg.lattice") !=
                     std::string::npos &&
+                snapshot.find("plugin.example_js_playing_bg.tassel") !=
+                    std::string::npos &&
                 snapshot.find("musicxx.ui.playing.background") !=
                     std::string::npos,
-            "背景样式作为内容进注册表 (六种都在)");
+            "背景样式作为内容进注册表 (七种都在)");
       check(snapshot.find("plugin.example_js_playing_bg.settings") !=
                     std::string::npos &&
                 snapshot.find("musicxx.ui.page") != std::string::npos,

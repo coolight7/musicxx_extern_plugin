@@ -918,7 +918,8 @@ MCP 给模型的是**文本**（不是 JSON 结构），所以每个工具都有
 ### 6.5 服务版本门槛
 
 局域网功能按对方**服务版本**（`serverVersion`，接入点文件与 `/active` 里都有）判定，
-客户端用 `isAvailable(limitServerVersion: …)` 这类判断：
+对方声明的服务版本不低于下表门槛才算支持（主程序用 `AvailableLanClient_c.supportsVersion(…)` 判断，
+只看版本，与这条记录最近有没有通信无关）：
 
 | 版本 | 含义 |
 |---|---|

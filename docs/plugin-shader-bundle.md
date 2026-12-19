@@ -16,13 +16,21 @@
 [plugin-native-api.md](plugin-native-api.md)，整体流程与注意事项见 [plugin-guide.md](plugin-guide.md)。
 
 > 现成可编译的例子：`plugins/example_js_playing_bg/shader/` 与 `plugins/example_native/shader/`。
-> `example_js_playing_bg` 一个插件就有五个 bundle，两种用法各有一组：
+> `example_js_playing_bg` 一个插件就有十个 bundle（背景六个 + 歌曲图内容四个），背景的两种用法各有一组：
 > - **封面类**（纹理来自当前歌曲封面）：「模糊」`shaders/heat.frag`、「沉浸」`shaders/card.frag`、
 >   「黑胶」`shaders/vinyl.frag`；
 > - **图案类**（不碰封面纹理）：「晶格」`shaders/bg.frag`（随机点最近邻切块，配色用主程序的 4 个绘制色）、
 >   **「光圈」**`shaders/ring.frag`（从正上方开始顺时针排 64 个点、一个点一个
->   频带，尖角向内外凸出、相邻点之间用直线连成一张"蛛网"，不画基线圆）。
-> 五个 bundle 共用一份顶点着色器 `shaders/full.vert`，照抄同一份 `build_bundle.ps1` 即可编译。
+>   频带，尖角向内外凸出、相邻点之间用直线连成一张"蛛网"，不画基线圆）、
+>   「流苏」`shaders/tassel.frag`（Diamond Dust 闪粉，参考 `temp.glsl`：深蓝底上铺着流动的 6 色矿物颜料
+>   （噪声导数揉出流纹、沙层横纹与淡蓝细线），上面悬浮两层自转小亮片（每格 4 片 × 两代生长消亡，
+>   两盏方向光做 GGX 反光，顶层随机暖金），每像素中心 + 四角 5 点采样抗锯齿；景深失焦：中部对焦带锐利、
+>   越往上下两端越失焦（颜料用屏幕空间 5 点平均揉成颜色云；失焦区再叠一层圆形光斑 —— 和亮片同一套
+>   `shadeDiamondHit` 自转着色，每 6 秒一代生灭并缓慢漂移，只把比地面亮的部分相加）；
+>   越靠上下边缘，圆斑越大越软，并用 5x5 格子的高斯权重把整片光斑再糊一层（一半换成缓慢起伏的
+>   柔光，背景模糊半径同步放大）；
+>   最后曝光 → 暗角 → ACES → 35mm 胶片颗粒 → 中间调提亮 → sRGB；固定矿物颜料调色板，不取封面配色、不用封面纹理）。
+> 十个 bundle 共用一份顶点着色器 `shaders/full.vert`，照抄同一份 `build_bundle.ps1` 即可编译。
 > 基线版本 3.47.5 的 Flutter SDK
 > 编译出来的 bundle 可以直接用（`format_version = 2`）。
 > 它同时演示了歌曲图槽位（§5.3）与封面取色能力 —— 见 `plugins/example_js_playing_bg/plugin.js`。
@@ -60,7 +68,7 @@
 └── shader/
     ├── bundle_lattice.json   impellerc 的 bundle 描述（晶格）
     ├── bundle_ring.json      第二个 bundle 的描述（光圈）
-    ├── shaders/full.vert     顶点着色器（全屏三角形，五个 bundle 共用）
+    ├── shaders/full.vert     顶点着色器（全屏三角形，全部 bundle 共用）
     ├── shaders/bg.frag       片元着色器（晶格）
     ├── shaders/ring.frag     片元着色器（光圈：64 个频带尖角连成的蛛网，不画基线圆）
     ├── build_bundle.ps1      打包脚本（照抄示例；它按描述文件逐个编译）
@@ -70,9 +78,9 @@
 
 一个插件可以有**多个** bundle（同一个槽位注册多项，或者不同槽位/页面各用一个），
 每个 bundle 一份描述文件 + 一个产物文件即可。
-（`example_js_playing_bg` 就是这么排的：五个 bundle 共用一份顶点着色器 `shaders/full.vert`，
+（`example_js_playing_bg` 就是这么排的：十个 bundle 共用一份顶点着色器 `shaders/full.vert`，
 描述文件 `bundle_heat.json` / `bundle_card.json` / `bundle_vinyl.json` / `bundle_lattice.json` /
-`bundle_ring.json` 分别编出 `heat` / `card` / `vinyl` / `bg` / `ring` 五个 `.shaderbundle`，
+`bundle_ring.json` / `bundle_tassel.json` / `bundle_icon_*.json` 分别编出同名 `.shaderbundle`，
 同一个 `build_bundle.ps1` 逐个编译。）
 
 `bundle_lattice.json`：
@@ -416,12 +424,12 @@ void main() {
 - 候选的名字与说明在**注册时**给（`title` / `subtitle` / `order`），用户选中之前就要列在设置里；
 - 槽位状态广播：`musicxx.state.uiSlots["player.icon"]`（`itemId` = 现在谁在画、
   `visible` / `width` / `height` 由挂载点上报）。插件可以据此知道"是不是自己在画"，
-  例如"背景是自己时才接管歌曲图"这种跟随（`plugins/example_js_playing_bg` 就是这么做的：它的六种
+  例如"背景是自己时才接管歌曲图"这种跟随（`plugins/example_js_playing_bg` 就是这么做的：它的七种
   背景样式共用同一个歌曲图接管项，靠 `itemId` 判断背景是不是自己）；
 - 失效回退：内容生成失败、连续渲染失败、插件停用 / 卸载 / 关闭『拟声++』时自动回退内置显示，
   原因写在设置列表的那一行。
 
-完整示例：`plugins/example_js_playing_bg/`（六种播放页背景 + 歌曲图接管 + 封面取色三件事一起做的插件）。
+完整示例：`plugins/example_js_playing_bg/`（七种播放页背景 + 歌曲图接管 + 封面取色三件事一起做的插件）。
 
 ---
 
@@ -969,8 +977,8 @@ await musicxx.capability.call("musicxx.ui.playing.foreground.set", { clear: true
 - 背景挂载点让一次失败不至于让整页空掉：那里的着色器连续失败 3 次才停用（页面里的块是 1 次就停用，
   留空 + 日志）；
 - 页面不可见（被路由遮挡、进后台）时自动停帧；
-- 完整示例：`plugins/example_js_playing_bg/`（六种背景样式都是 `view` 里的这一块）与它的
-  `settings` 页（页面内联块 + 一键切换六种背景）。
+- 完整示例：`plugins/example_js_playing_bg/`（七种背景样式都是 `view` 里的这一块）与它的
+  `settings` 页（页面内联块 + 一键切换七种背景）。
 
 ---
 
