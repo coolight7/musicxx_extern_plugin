@@ -3,8 +3,8 @@
 // 播放页背景示例着色器：『流苏』（Diamond Dust 参考重做）
 //
 // 画面照 `temp.glsl` 的 Diamond Dust 场景：
-// 深蓝底上铺着流动的矿物颜料（参考场景的 6 色矿物颜料按色相轮转，噪声导数把颜料揉出
-// 流纹、沙层横纹与淡蓝细线）；颜料上方悬浮两层微小镜面亮片（每格 4 片 × 两代生长消亡），
+// 深底上铺着流动的矿物颜料（颜色取自封面经主题映射后的 4 个绘制色、按色相轮转，
+// 噪声导数把颜料揉出流纹、沙层横纹与一道冷色细线）；颜料上方悬浮两层微小镜面亮片（每格 4 片 × 两代生长消亡），
 // 每片有随机朝向并随时间自转；两盏方向光照出 GGX 高光（顶层亮片随机是暖金或彩色，
 // 反照率 = 所在位置的颜料色）。每个像素取中心 + 四角共 5 个采样点抗锯齿。
 // 景深（失焦）：画面中部的对焦带保持锐利，越往上下两端越失焦 ——
@@ -17,10 +17,15 @@
 //
 // uniform 约定（主程序每帧填充，成员名字不能改）：
 //   uParams = (目标宽, 目标高, 经过的秒数, 插件声明的 speed)
-//   uEnv.x = 是否夜间；uEnv.y = 是否有有效的封面配色（这块只用固定调色板，不用它）
+//   uEnv.x = 是否夜间；uEnv.y = 是否有有效的封面配色（这里不用它：没有取色结果时主程序给备用色）
+//   uColor1..uColor4 = 4 个绘制色（封面经主题映射后的颜色，插件在 args 里声明来源）
 uniform MusicxxRenderInfo {
   vec4 uParams;
   vec4 uEnv;
+  vec4 uColor1;
+  vec4 uColor2;
+  vec4 uColor3;
+  vec4 uColor4;
 } render_info;
 
 layout(location = 0) out vec4 frag_color;
@@ -35,12 +40,12 @@ const float kGrain = 0.046;    // 35mm 胶片颗粒强度（0 = 关）
 // 景深（失焦）：画面中间一条对焦带锐利，往上下两端散开
 const float kFocusRow = 0.0;        // 对焦带中心（s.y，画面高 = 2）
 // 画面高度分配（|s.y|）↔ 画面 0~1：
-//   |s.y| < 0.32    中部约 1/3 保持锐利（闪粉区）
-//   0.32 ~ 0.62      上下各约 15% 由清晰渐变到失焦
-//   |s.y| > 0.62    上下各约 19% 完全失焦（光斑区）；从失焦带上沿到 kDefEdgeHi 之间
-//                   把圆斑放大变软，并用柔光层把整片光斑再糊一层
-const float kFocusHalf = 0.32;      // 对焦带半宽（闪粉区占画面高度约 1/3）
-const float kDofSpan = 0.30;        // 过渡带宽度（画面高度的约 15%），再往外全失焦
+//   |s.y| < 3/7    中部约 3/7 保持锐利（闪粉区）
+//   3/7 ~ 5/7      上下各约 1/7 由清晰渐变到失焦
+//   |s.y| > 5/7    上下各约 1/7 完全失焦（光斑区）；从失焦带上沿到 kDefEdgeHi 之间
+//                  把圆斑放大变软，并用柔光层把整片光斑再糊一层
+const float kFocusHalf = 3.0 / 7.0; // 对焦带半宽（闪粉区占画面高度约 3/7）
+const float kDofSpan = 2.0 / 7.0;   // 过渡带宽度（上下各占画面高度约 1/7），再往外全失焦
 const float kDefEdgeHi = 0.90;      // 外圈加糊的终点（|s.y|）：到这里光斑已经糊到最糊
 const float kSharpSoften = 0.60;    // 过渡带里锐利亮片的对比度往地面压多少（0=不压，1=全压到地面色）
 const float kDefNormFloor = 0.08;   // 失焦圆斑亮度按 1/max(dof², 下限) 补偿：半径变小的时候亮度补回来
@@ -68,18 +73,14 @@ const float kGlowWarm = 0.10;       // 柔光层里暖金亮片占的比例（�
 const float kGlowCoolLo = 1.6;      // 颜料色亮片的亮度：pix * (Lo + Hi * 随机)
 const float kGlowCoolHi = 4.0;
 
-// 颜料最深的底色：参考场景的 DD_DEEP 往亮挪了约 2.8 倍
-// （参考用 Buffer A 颜料流场 + Bloom 把暗部抬起来，单通道里用更亮的底色代替）
-const vec3 kDeep = vec3(0.070, 0.098, 0.174);
-// 参考场景的 6 色矿物颜料调色板（按色相环轮转）
-const vec3 kPaint0 = vec3(0.12, 0.30, 0.11);  // 翡翠绿
-const vec3 kPaint1 = vec3(0.05, 0.25, 0.21);  // 深青
-const vec3 kPaint2 = vec3(0.26, 0.30, 0.10);  // 橄榄金
-const vec3 kPaint3 = vec3(0.33, 0.20, 0.06);  // 琥珀
-const vec3 kPaint4 = vec3(0.10, 0.28, 0.14);  // 森绿
-const vec3 kPaint5 = vec3(0.26, 0.32, 0.24);  // 香槟
-// 沙层夹层里的暖棕金（参考场景的 amber）
-const vec3 kAmber = vec3(0.40, 0.13, 0.045);
+// 调色板的亮度档（线性 RGB 的 Rec.709 加权亮度）：封面的 4 个绘制色先归到 kPaintLum，
+// 底色 / 沙层暖色 / 流带细线再按各自跟 kPaintLum 的比例缩放（跟参考调色板一样的关系）——
+// 这样换了封面画面亮度基本不变，只有色相跟着封面走
+const float kPaintLum = 0.244;   // 参考场景 6 色矿物颜料的平均亮度
+const float kPaintPeak = 0.50;   // 单个通道的封顶（很饱和的封面色不再往上翻）
+const float kDeepLum = 0.098;    // 颜料最深的底色（参考的 DD_DEEP，已往亮挪约 2.8 倍）
+const float kAmberLum = 0.181;   // 沙层夹层里的暖色（参考场景的 amber）
+const float kLineLum = 0.067;    // 流带边界上的那道细线
 
 // 稳定随机数（不用 sin，浮点运算）：同样的输入永远得到同样的值
 float hash12(vec2 p) {
@@ -115,40 +116,105 @@ vec3 noiseSlope(vec2 p) {
       du * vec2((b - a) + k * u.y, (c - a) + k * u.x));
 }
 
-// 参考场景的矿物颜料调色板：6 色按色相环首尾相接，s 的小数部分决定落在哪一段；
+// 一个绘制色（封面的 sRGB 色）→ 一块深色矿物颜料：平方到近似线性、按亮度归到 kPaintLum，
+// 再峰值封顶 kPaintPeak（白昼的粉彩配色、夜间的暗配色都归一化成同样亮度的深色颜料）
+vec3 pigmentOf(vec4 src) {
+  vec3 c = max(src.rgb, vec3(0.03));  // 全黑的通道给个下限：颜料不会真的黑掉
+  c *= c;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= kPaintLum / max(l, 1e-6);
+  float m = max(max(c.r, c.g), c.b);
+  return c * min(1.0, kPaintPeak / max(m, 1e-6));
+}
+
+// 画面用的调色板：4 块颜料色（按色相轮转）、深底色、沙层暖色、流带细线
+//   deep  = 4 色平均色 × kDeepLum/kPaintLum（底色跟着封面色相走）
+//   amber = 4 色里最暖（红减蓝最大）的那个 × kAmberLum/kPaintLum（沙层夹层）
+//   line  = 4 色里最冷（蓝减红最大）的那个 × kLineLum/kPaintLum（流带边界的细线）
+struct Palette {
+  vec3 c0;
+  vec3 c1;
+  vec3 c2;
+  vec3 c3;
+  vec3 deep;
+  vec3 amber;
+  vec3 line;
+};
+
+Palette makePalette() {
+  Palette p;
+  p.c0 = pigmentOf(render_info.uColor1);
+  p.c1 = pigmentOf(render_info.uColor2);
+  p.c2 = pigmentOf(render_info.uColor3);
+  p.c3 = pigmentOf(render_info.uColor4);
+  vec3 avg = (p.c0 + p.c1 + p.c2 + p.c3) * 0.25;
+  p.deep = avg * (kDeepLum / kPaintLum);
+  // 最暖 / 最冷的那个按 红-蓝 的差挑
+  vec3 warm = p.c0;
+  vec3 cool = p.c0;
+  float wBest = p.c0.r - p.c0.b;
+  float cBest = p.c0.b - p.c0.r;
+  float w1 = p.c1.r - p.c1.b;
+  float c1v = p.c1.b - p.c1.r;
+  if (w1 > wBest) {
+    wBest = w1;
+    warm = p.c1;
+  }
+  if (c1v > cBest) {
+    cBest = c1v;
+    cool = p.c1;
+  }
+  float w2 = p.c2.r - p.c2.b;
+  float c2v = p.c2.b - p.c2.r;
+  if (w2 > wBest) {
+    wBest = w2;
+    warm = p.c2;
+  }
+  if (c2v > cBest) {
+    cBest = c2v;
+    cool = p.c2;
+  }
+  float w3 = p.c3.r - p.c3.b;
+  float c3v = p.c3.b - p.c3.r;
+  if (w3 > wBest) {
+    warm = p.c3;
+  }
+  if (c3v > cBest) {
+    cool = p.c3;
+  }
+  p.amber = warm * (kAmberLum / kPaintLum);
+  p.line = cool * (kLineLum / kPaintLum);
+  return p;
+}
+
+// 参考场景的矿物颜料调色板：4 块颜料色按色相环首尾相接，s 的小数部分决定落在哪一段；
 // 段内 0.3~0.7 之间过渡，每段大部分是"纯色"，像一层层矿物颜料
-vec3 paintAt(float s) {
-  float a = fract(s) * 6.0;
+vec3 paintAt(float s, Palette pal) {
+  float a = fract(s) * 4.0;
   float idx = floor(a);
   float w = smoothstep(0.3, 0.7, a - idx);
   vec3 c;
   vec3 nb;
   if (idx < 1.0) {
-    c = kPaint0;
-    nb = kPaint1;
+    c = pal.c0;
+    nb = pal.c1;
   } else if (idx < 2.0) {
-    c = kPaint1;
-    nb = kPaint2;
+    c = pal.c1;
+    nb = pal.c2;
   } else if (idx < 3.0) {
-    c = kPaint2;
-    nb = kPaint3;
-  } else if (idx < 4.0) {
-    c = kPaint3;
-    nb = kPaint4;
-  } else if (idx < 5.0) {
-    c = kPaint4;
-    nb = kPaint5;
+    c = pal.c2;
+    nb = pal.c3;
   } else {
-    c = kPaint5;
-    nb = kPaint0;
+    c = pal.c3;
+    nb = pal.c0;
   }
   return mix(c, nb, w);
 }
 
 // 流动的彩色矿物颜料：q 是世界平面坐标，t 是已经乘过速度的秒数
 // 结构照参考场景的 diamondDustPigment：4 次涡流位移（噪声导数）→ 6 个噪声场
-// 决定色相（6 色轮转）、流带遮罩、沙层横纹、明暗与暖色夹层，最后加底色
-vec3 pigment(vec2 q, float t) {
+// 决定色相（4 块颜料轮转）、流带遮罩、沙层横纹、明暗与暖色夹层，最后加底色
+vec3 pigment(vec2 q, float t, Palette pal) {
   vec2 p = q * 0.72 + vec2(0.028, -0.020) * t;
   for (int i = 0; i < 4; ++i) {
     vec3 n = noiseSlope(p + vec2(3.1, 8.3) + vec2(0.025, -0.018) * t);
@@ -161,25 +227,24 @@ vec3 pigment(vec2 q, float t) {
   float n4 = noiseSlope(p * 2.40 + 7.7).x;
   float n5 = noiseSlope(p * 0.80 + 31.7).x;
 
-  float hue = n0 * 6.0;
   float stream = smoothstep(0.44, 0.74, n1 * 0.8 + n2 * 0.2);
   // 沙层横纹：沿 y 方向分层，层的边缘被 n3 扭弯
   float layer = p.y * 6.5 + n3 * 4.0;
   float lf = fract(layer);
   float stripe = smoothstep(0.15, 0.50, lf)
       * (1.0 - smoothstep(0.65, 1.0, lf));
-  vec3 col = paintAt(hue / 6.0) * (0.68 + 0.95 * n4);
-  col = mix(col, kAmber, stripe * smoothstep(0.58, 0.76, n5))
+  vec3 col = paintAt(n0, pal) * (0.68 + 0.95 * n4);
+  col = mix(col, pal.amber, stripe * smoothstep(0.58, 0.76, n5))
       * stream * (0.68 + 0.32 * stripe);
-  // 流带边界上一道淡蓝细线
-  col += vec3(0.03, 0.06, 0.24)
+  // 流带边界上一道冷色细线
+  col += pal.line
       * smoothstep(0.0, 0.045, stream) * (1.0 - smoothstep(0.045, 0.12, stream));
-  return kDeep + col;
+  return pal.deep + col;
 }
 
-// 失焦区的颜料：不做涡流，噪声频率降到锐利区的四成，条纹柔化、没有淡蓝细线，
+// 失焦区的颜料：不做涡流，噪声频率降到锐利区的四成，条纹柔化、没有冷色细线，
 // 像被揉开的一大片颜色云（配合屏幕多点平均用）
-vec3 pigmentSoft(vec2 q, float t) {
+vec3 pigmentSoft(vec2 q, float t, Palette pal) {
   vec2 p = q * 0.72 + vec2(0.028, -0.020) * t;
   float n0 = noiseSlope(p * 0.26 + 23.1).x;
   float n1 = noiseSlope(p * 0.17 + 11.7).x;
@@ -187,16 +252,15 @@ vec3 pigmentSoft(vec2 q, float t) {
   float n3 = noiseSlope(p * 0.34 + 4.7).x;
   float n4 = noiseSlope(p * 0.68 + 7.7).x;
   float n5 = noiseSlope(p * 0.26 + 31.7).x;
-  float hue = n0 * 6.0;
   float stream = smoothstep(0.40, 0.80, n1 * 0.8 + n2 * 0.2);
   float layer = p.y * 1.8 + n3 * 1.2;
   float lf = fract(layer);
   float stripe = smoothstep(0.15, 0.50, lf)
       * (1.0 - smoothstep(0.65, 1.0, lf));
-  vec3 col = paintAt(hue / 6.0) * (0.68 + 0.95 * n4);
-  col = mix(col, kAmber, stripe * smoothstep(0.52, 0.80, n5) * 0.55)
+  vec3 col = paintAt(n0, pal) * (0.68 + 0.95 * n4);
+  col = mix(col, pal.amber, stripe * smoothstep(0.52, 0.80, n5) * 0.55)
       * stream * (0.68 + 0.32 * stripe);
-  return kDeep + col;
+  return pal.deep + col;
 }
 
 // 失焦量：0 = 对焦带内保持锐利，1 = 完全失焦（画面上下两端）
@@ -208,7 +272,7 @@ float dofAmount(float y) {
 // 失焦区的颜料：屏幕空间黄金角旋轮 5 个采样点各打一条射线到地面取 pigmentSoft，再平均
 // （屏幕空间取点才会像镜头模糊：远处掠射角大，同样的屏幕半径对应一大片世界地面）
 vec3 blurredPigment(vec3 eye, vec2 s, float dof, float edge, vec3 camRight,
-    vec3 camUp, vec3 camFwd, float camZoom, float t) {
+    vec3 camUp, vec3 camFwd, float camZoom, float t, Palette pal) {
   float ang = hash12(vec2(s.x * 37.7 + 3.3, s.y * 51.1 + 7.9)) * TAU;
   float rb = kBlurRadiusS * (0.35 + 0.65 * dof) * (1.0 + edge * kEdgeBlur);
   vec3 acc = vec3(0.0);
@@ -218,7 +282,7 @@ vec3 blurredPigment(vec3 eye, vec2 s, float dof, float edge, vec3 camRight,
     vec2 so = s + vec2(cos(a0), sin(a0)) * rk;
     vec3 dir = camRight * so.x + camUp * so.y + camFwd * camZoom;
     float tt = min(-eye.y / min(dir.y, -0.001), kBlurFarT);
-    acc += pigmentSoft(eye.xz + dir.xz * tt, t);
+    acc += pigmentSoft(eye.xz + dir.xz * tt, t, pal);
   }
   return acc * 0.2;
 }
@@ -696,14 +760,15 @@ void main() {
         camZoom, t, h0, corners);
   }
 
+  Palette pal = makePalette();
   // 3) 每个像素只算一次颜料（用中心视线的落点 / 命中点），亮片反照率与地面都取它
   //    失焦区混入屏幕多点平均后的模糊颜料云
-  vec3 pixSharp = pigment(h0.center, t);
+  vec3 pixSharp = pigment(h0.center, t, pal);
   vec3 pix = pixSharp;
   if (dof > 0.01) {
     pix = mix(pixSharp,
         blurredPigment(eye, s, dof, edge, camRight, camUp, camFwd, camZoom,
-            t), dof);
+            t, pal), dof);
   }
   vec3 ground = pix * 0.55;
 

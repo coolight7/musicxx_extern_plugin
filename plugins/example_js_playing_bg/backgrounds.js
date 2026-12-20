@@ -119,9 +119,9 @@ STYLE_SUBTITLES[STYLE_LATTICE] =
 STYLE_SUBTITLES[STYLE_RING] =
     "64 个频点从正上方顺时针排成一圈，尖角跟着音乐向内/向外突出，相邻尖角用直线连成蛛网，圆心是圆形封面";
 STYLE_SUBTITLES[STYLE_TASSEL] =
-    "Diamond Dust 矿颜料闪粉（参考 temp.glsl）：深蓝底上铺着流动的翡翠绿 / 深青 / 金棕矿颜料，" +
+    "Diamond Dust 矿颜料闪粉（参考 temp.glsl）：深底上铺着流动的封面 4 色矿颜料（跟随当前歌曲封面的取色），" +
     "上面浮着两层随机朝向、自转的小亮片，两盏方向光打出的 GGX 高光一闪一闪；" +
-    "画面中部约 1/3 保持锐利，上下各约 15% 渐变到失焦、最外上下各约 19% 是全失焦的光斑区：颜料模糊成颜色云，" +
+    "画面中部约 3/7 保持锐利，上下各约 1/7 渐变到失焦、最外上下各约 1/7 是全失焦的光斑区：颜料模糊成颜色云，" +
     "亮片化成大小不一的圆形光斑，和亮片一样自转闪烁、6 秒一代生灭并缓慢漂移；" +
     "越靠近上下边缘，圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）";
 STYLE_SUBTITLES[STYLE_BOUND] =
@@ -423,18 +423,18 @@ function ringBackgroundData() {
     };
 }
 
-/// 『流苏』的完整声明（Diamond Dust 参考重做：6 色矿物颜料流纹 + 两层自转小亮片的 GGX 反光
+/// 『流苏』的完整声明（Diamond Dust 参考重做：封面 4 色的矿物颜料流纹 + 两层自转小亮片的 GGX 反光
 /// + 每像素 5 点采样 + 景深失焦（上下两端颜料变模糊，亮片化成同一套着色的圆形光斑，
 /// 越靠外越被整体糊成柔光）+ ACES / 35mm 胶片颗粒）
 ///
-/// 画面照 `temp.glsl` 的 Diamond Dust 场景：颜色用参考场景的固定矿物颜料调色板（不取封面配色），
-/// 也不用封面纹理，所以没有封面解码与显存开销。
+/// 画面照 `temp.glsl` 的 Diamond Dust 场景：颜色用 `mappingColors()` 的 4 个绘制色
+/// （封面经主题映射后的颜色，换歌 / 换配色时跟着变），不用封面纹理，没有封面解码与显存开销。
 /// 时间推进速度由背景动画速率决定（着色器自己乘 `uParams.w`），改倍率立即生效。
 function tasselBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_TASSEL],
         subtitle: STYLE_SUBTITLES[STYLE_TASSEL],
-        view: backgroundView("shader/tassel.shaderbundle", {}, {
+        view: backgroundView("shader/tassel.shaderbundle", mappingColors(), {
             speed: bgSpeedOf(configuredBgRate()),
             maxFps: 24,
             // 亮片很细（亚像素）：渲染分辨率降一档，像素数少一半左右

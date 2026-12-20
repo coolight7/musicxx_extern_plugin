@@ -145,6 +145,27 @@ function scaleRgb(rgb, k) {
     return { r: clamp(rgb.r * k), g: clamp(rgb.g * k), b: clamp(rgb.b * k) };
 }
 
+/// 把颜色调到指定亮度（Rec.709 加权，0~255），尽量保留色相
+///
+/// 按比例缩放；缩放后超过 255 的通道夹住，剩下的亮度差用"往白色混"补回来（饱和色不会因为
+/// 夹住而变暗）。看不出色相的近黑给相同亮度的中性灰。
+function rgbWithLuma(rgb, luma) {
+    const target = Math.max(0, Math.min(255, luma));
+    const source = 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+    if (source <= 0.5) {
+        const v = Math.round(target);
+        return { r: v, g: v, b: v };
+    }
+    const top = Math.max(rgb.r, rgb.g, rgb.b, 1);
+    if (top * (target / source) <= 255) {
+        return scaleRgb(rgb, target / source);
+    }
+    const scaled = scaleRgb(rgb, 255 / top);
+    const scaledLuma = 0.2126 * scaled.r + 0.7152 * scaled.g + 0.0722 * scaled.b;
+    const t = (target - scaledLuma) / Math.max(255 - scaledLuma, 1);
+    return mixRgb(scaled, { r: 255, g: 255, b: 255 }, Math.max(0, Math.min(1, t)));
+}
+
 /// 与白色混合（amount = 0 不变，1 = 全白）
 function lighten(rgb, amount) {
     return {
@@ -264,6 +285,8 @@ const FG_BLOCK_LIGHT = 0.72;
 const FG_BLOCK_MAX_SATURATION = 0.3;
 /// 黑胶盘面的近黑色（与 vinyl.frag 的 kDiscBase 同一档）
 const FG_DISC_BASE = { r: 12, g: 13, b: 15 };
+/// 『流苏』白昼画面的平均亮度（0~255）：固定调色板时实测的平均色 (82,109,104) 的 Rec.709 亮度
+const TASSEL_LUMA = 103;
 
 /// 当前昼夜（true = 夜间）；null = 还不知道（这时不声明前景三色，播放页用主题默认色）
 let isNightNow = null;
@@ -299,7 +322,8 @@ let foregroundRefreshScheduled = false;
 /// - 『黑胶』：文字大多压在近黑的盘面上，底色只在四周，所以按盘面算；
 /// - 『晶格』：模糊封面铺底再叠一层晶格，比原图再压暗一点；
 /// - 『光圈』：4 色渐变底（与『模糊』同一套封面配色），与『模糊』同档；
-/// - 『流苏』：固定调色板的深蓝底矿物颜料 + 闪粉（不取封面配色），按深蓝底估；
+/// - 『流苏』：封面 4 色归一化成深色矿物颜料（着色器把亮度档固定了），亮度基本不随封面变、
+///   色相跟着封面平均色，按"封面平均色的色相 + 实测的固定亮度"估；
 /// - 『插件纹理铺底』：纹理内容插件自己定，按封面平均色估，没有取色结果时用深色兜底。
 function backgroundEstimate(style) {
     const night = (true === isNightNow);
@@ -320,8 +344,10 @@ function backgroundEstimate(style) {
         return night ? scaleRgb(avg, 0.74) : avg;
     }
     if (STYLE_TASSEL === style) {
-        // 固定调色板（不随封面变）的深蓝底闪粉：按实测的平均色估，夜间再乘着色器的 0.72
-        const base = { r: 82, g: 109, b: 104 };
+        // 4 个绘制色在着色器里按亮度归一化成深色颜料：画面亮度不随封面变，只有色相跟着封面走。
+        // 所以取封面平均色的色相，亮度对齐到实测的画面平均亮度 TASSEL_LUMA；
+        // 夜间再乘着色器的 0.72（与 shaders/tassel.frag 的 dim 同一个倍数）
+        const base = rgbWithLuma(avg, TASSEL_LUMA);
         return night ? scaleRgb(base, 0.72) : base;
     }
     if (STYLE_BOUND === style) {

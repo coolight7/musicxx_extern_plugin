@@ -10,7 +10,7 @@
 | 封面类 | 『黑胶』 | 封面主色铺底 + 黑胶唱片与唱臂，盘心是旋转的封面 | `shader/vinyl.shaderbundle` |
 | 图案类 | 『晶格』 | 只有着色器画（Worley 随机点切块 + 4 个绘制色混合） | `shader/bg.shaderbundle` |
 | 图案类 | 『光圈』 | 只有着色器画（64 个频带尖角连成一圈，跟随频谱律动） | `shader/ring.shaderbundle` |
-| 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深蓝底上铺着流动的 6 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；固定调色板，不取封面配色、不用封面纹理） | `shader/tassel.shaderbundle` |
+| 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深底上铺着流动的封面 4 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；颜色跟随当前歌曲封面的取色（`musicxx.icon.themeMapping.0..3` 四个绘制色），不用封面纹理） | `shader/tassel.shaderbundle` |
 | 图案类 | 『插件纹理铺底』 | 同『晶格』的着色器，底层纹理换成插件自己绑定的图 | `shader/bg.shaderbundle`（共用） |
 
 另有**歌曲图内容**四种（槽位 `player.icon.image`：只换歌曲图里那张图，手势 / 形状裁剪 /
@@ -43,7 +43,7 @@
 pwsh -NoProfile -File tools/build_examples.ps1
 
 # 装进应用（也可以用管理页「从压缩包安装」）
-musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1218_19.zip"
+musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1218_21.zip"
 
 # 自检：七种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
 musicxx-cli call probe --plugin example_js_playing_bg

@@ -731,13 +731,24 @@ void main() {
       expect(
         (await shaderOf('tassel'))?['bundle'],
         'shader/tassel.shaderbundle',
-        reason: '第六个是『流苏』（Diamond Dust 闪粉：固定矿物颜料调色板 + 亮片反光）',
+        reason: '第六个是『流苏』（Diamond Dust 闪粉：封面 4 色的矿物颜料调色板 + 亮片反光）',
       );
-      expect(
-        (await shaderOf('tassel'))?['args'],
-        isEmpty,
-        reason: '『流苏』用参考场景的固定矿物颜料调色板：不取封面配色，也不需要纹理',
-      );
+      final Map<String, Object?> tasselArgs =
+          ((await shaderOf('tassel'))?['args'] ?? <String, Object?>{})
+              as Map<String, Object?>;
+      expect(tasselArgs.keys.toList(), <String>[
+        'uColor1',
+        'uColor2',
+        'uColor3',
+        'uColor4',
+      ], reason: '『流苏』的颜料颜色用封面经主题映射后的 4 个绘制色（不用封面纹理）');
+      for (int i = 0; i < 4; ++i) {
+        expect(
+          (tasselArgs['uColor${i + 1}'] as Map<String, Object?>?)?['name'],
+          'musicxx.icon.themeMapping.$i',
+          reason: '第 ${i + 1} 个绘制色的来源是 musicxx.icon.themeMapping.$i',
+        );
+      }
       expect(
         (await memberOf('bound', 'uCoverBack'))['source'],
         'musicxx.image.coverArt',
