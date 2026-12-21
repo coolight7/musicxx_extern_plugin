@@ -120,6 +120,14 @@ const List<MusicxxUiVariableSpec_c> kMusicxxUiVariables = <MusicxxUiVariableSpec
     slots: <String>[],
   ),
   MusicxxUiVariableSpec_c(
+    id: 'musicxx.ui.particleAnimate',
+    type: MusicxxUiVariableType.bool,
+    depict: '粒子动画是否打开',
+    cache: 'latest',
+    coalesce: false,
+    slots: <String>[],
+  ),
+  MusicxxUiVariableSpec_c(
     id: 'musicxx.ui.songIconRotate',
     type: MusicxxUiVariableType.bool,
     depict: '歌曲图是否旋转',
@@ -131,6 +139,14 @@ const List<MusicxxUiVariableSpec_c> kMusicxxUiVariables = <MusicxxUiVariableSpec
     id: 'musicxx.ui.songIconWave',
     type: MusicxxUiVariableType.bool,
     depict: '歌曲图是否随音频起伏',
+    cache: 'latest',
+    coalesce: false,
+    slots: <String>[],
+  ),
+  MusicxxUiVariableSpec_c(
+    id: 'musicxx.ui.indexBarVisible',
+    type: MusicxxUiVariableType.bool,
+    depict: '全局列表右侧的索引栏是否显示',
     cache: 'latest',
     coalesce: false,
     slots: <String>[],
@@ -627,8 +643,10 @@ abstract final class MusicxxUiVariableId_c {
   static const String themeMode = 'musicxx.theme.mode';
   static const String themeCurrent = 'musicxx.theme.current';
   static const String uiAnimatedLevel = 'musicxx.ui.animatedLevel';
+  static const String uiParticleAnimate = 'musicxx.ui.particleAnimate';
   static const String uiSongIconRotate = 'musicxx.ui.songIconRotate';
   static const String uiSongIconWave = 'musicxx.ui.songIconWave';
+  static const String uiIndexBarVisible = 'musicxx.ui.indexBarVisible';
   static const String uiFontFamily = 'musicxx.ui.fontFamily';
   static const String playerState = 'musicxx.player.state';
   static const String playerPlaying = 'musicxx.player.playing';

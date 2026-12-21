@@ -10,8 +10,10 @@
   { "id": "musicxx.theme.current", "type": "string", "depict": "当前主题名" },
 
   { "id": "musicxx.ui.animatedLevel", "type": "string", "depict": "界面动画等级" },
+  { "id": "musicxx.ui.particleAnimate", "type": "bool", "depict": "粒子动画是否打开" },
   { "id": "musicxx.ui.songIconRotate", "type": "bool", "depict": "歌曲图是否旋转" },
   { "id": "musicxx.ui.songIconWave", "type": "bool", "depict": "歌曲图是否随音频起伏" },
+  { "id": "musicxx.ui.indexBarVisible", "type": "bool", "depict": "全局列表右侧的索引栏是否显示" },
   { "id": "musicxx.ui.fontFamily", "type": "string", "depict": "界面字体" },
 
   { "id": "musicxx.player.state", "type": "string", "depict": "播放状态（idle / playing / paused / completed …）" },

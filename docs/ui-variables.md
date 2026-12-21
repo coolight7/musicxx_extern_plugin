@@ -32,8 +32,10 @@
 | `musicxx.theme.mode` | `string` | 主题模式（跟随系统 / 亮 / 暗） |
 | `musicxx.theme.current` | `string` | 当前主题名 |
 | `musicxx.ui.animatedLevel` | `string` | 界面动画等级 |
+| `musicxx.ui.particleAnimate` | `bool` | 粒子动画是否打开 |
 | `musicxx.ui.songIconRotate` | `bool` | 歌曲图是否旋转 |
 | `musicxx.ui.songIconWave` | `bool` | 歌曲图是否随音频起伏 |
+| `musicxx.ui.indexBarVisible` | `bool` | 全局列表右侧的索引栏是否显示 |
 | `musicxx.ui.fontFamily` | `string` | 界面字体 |
 | `musicxx.player.state` | `string` | 播放状态（idle / playing / paused / completed …） |
 | `musicxx.player.playing` | `bool` | 现在是否在播放 |
