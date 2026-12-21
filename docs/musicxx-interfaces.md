@@ -484,7 +484,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | 歌词（5） | `musicxx.lyric.current.get` / `current.update` / `current.updateContent` / `getBySrc` / `search`（读当前歌词；选拟声云歌词 + 改这首歌的偏移；用 LRC 文本临时设置当前歌词；按歌词源读内容；搜索云歌词） |
 | 提示、弹层与页面（4） | `musicxx.ui.toast` / `dialog` / `openRoute` / `playing.openMenu`（打开播放页的「更多」菜单） |
 | 全局字体（3） | `musicxx.ui.setFontFamily` / `getFontFamily` / `loadFont` |
-| 界面开关（5） | `musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` / `setSongIconWave` / `setIndexBarVisible`（全局列表右侧的索引栏显示还是隐藏；只在内存里，重启回到显示） |
+| 界面开关（5） | `musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` / `setSongIconWave` / `setIndexBarVisible`（参数都是 `value`，回答 `{ok: true, value}`；动画等级取枚举名也接受整数编码；索引栏只在内存里，重启回到显示；旧 JS 插件的 `level` / `visible` 由 JS 层改名兼容） |
 | 主题（3） | `musicxx.theme.setCurrent` / `setMode` / `setTempMode` |
 | 渲染槽位（3） | `musicxx.ui.slot.list` / `current` / `set`；播放页前景 `musicxx.ui.playing.foreground.set` |
 | 封面、频谱与内核（7） | `musicxx.media.palette.get` / `cover` / `palette.set` / `spectrum` / `cover.set`（把一张图设为当前歌曲图：`data` / `path` / `url`，`icon96` 可选，只对本次播放有效） / `cover.resolve`（每次歌曲加载决定用哪张图，插件可 `impl` / `before` / `after`） / `kernel`（播放内核信息：版本 / 能写进 `af` 与 `vf` 的过滤器 / 解码器 / 后缀） |

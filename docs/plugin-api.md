@@ -285,6 +285,10 @@ const std::string result = co_await capabilityCall("musicxx.player.toggle");
   （见 [plugin-native-api.md](plugin-native-api.md) §8）。
 - **名字不校验**：插件框架受理任意名字的调用，由应用按"注册了没有"决定理不理它。
   官方能力是 `musicxx.<域>.<名字>`；插件自己的能力建议写成 `plugin.<包名>.*` 以免撞名。
+- **界面开关的参数统一叫 `value`**：`musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` /
+  `setSongIconWave` / `setIndexBarVisible` 都只收一个 `value`（动画等级取枚举名，也接受整数编码；布尔开关接受
+  `true` / `false` / `1` / `0` 文本），回答 `{ok:true, value}`；取值不合法回 `{ok:false, error:"invalid_argument", message}`。
+  旧 JS 插件写的 `level` / `visible` 由 JS 层自动改名成 `value` 并在回答里补回旧字段（只有 JS 层兼容）。
 - **Result 里可能出现 `ok:false` 但调用成功**两种情况要分清：
   - 调用失败（能力没注册 / 处理器抛异常）→ JS 的 Promise **拒绝**（`err.message` 带原因）；C++ 的 `status != 0`；
   - 调用执行了但条件不满足（参数错、找不到歌单）→ Promise 成功、结果里 `{ok:false, error:"..."}`。
@@ -2145,6 +2149,9 @@ off();                                          // 退订 = 停止观察
 | 播放位置 | `musicxx.player.seek` |
 
 写完之后应用会发一次对应的广播，订阅了就能看到新值（不需要自己维护副本）。
+
+界面开关（动画等级、粒子动画、歌曲图旋转、歌曲图波浪、列表索引栏）的参数都是 `value`，回答 `{ok:true, value}`；
+参数取值见 [plugin-capabilities.md](plugin-capabilities.md)。
 
 ---
 

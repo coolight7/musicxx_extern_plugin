@@ -1283,6 +1283,115 @@ void main() {
     );
   });
 
+  test('JS 旧参数名兼容：界面开关的 level / visible 换成 value', () async {
+    if (env == null || !env.hasPlugin('example_js')) {
+      markTestSkipped(
+        '未找到原生插件框架库或示例插件，跳过（先跑 tools/build_examples.ps1（Windows）或 tools/build_examples.sh（Linux/macOS）产出原生库与示例插件）',
+      );
+      return;
+    }
+    // 复制一份示例插件，在末尾追加一个"用调用方给的参数名调应用能力"的测试能力
+    final Directory work = Directory.systemTemp.createTempSync(
+      'musicxx_js_legacy_args_',
+    );
+    addTearDown(() {
+      if (work.existsSync()) {
+        work.deleteSync(recursive: true);
+      }
+    });
+    final Directory plugin = Directory('${work.path}/example_js');
+    _copyDirectory(Directory('${env.pluginRoot}/example_js'), plugin);
+    final File script = File('${plugin.path}/plugin.js');
+    script.writeAsStringSync(
+      '${script.readAsStringSync()}\n'
+      'musicxx.capability.register("legacyAppCall", function (args) {\n'
+      '    return musicxx.capability.call(String(args.id), args.args || {}).then(function (result) {\n'
+      '        return { ok: 1, result: result };\n'
+      '    }, function (err) {\n'
+      '        return { ok: 0, error: err.message };\n'
+      '    });\n'
+      '});\n',
+    );
+
+    final MusicxxPluginRuntime runtime = MusicxxPluginRuntime.create();
+    addTearDown(runtime.dispose);
+    final List<Map<String, Object?>> levelArgs = <Map<String, Object?>>[];
+    final List<Map<String, Object?>> barArgs = <Map<String, Object?>>[];
+    runtime.appCapabilities.register(MusicxxCapabilityId.uiSetAnimatedLevel, (
+      invocation,
+    ) {
+      levelArgs.add(Map<String, Object?>.from(invocation.args));
+      return <String, Object?>{'ok': true, 'value': invocation.args['value']};
+    });
+    runtime.appCapabilities.register(MusicxxCapabilityId.uiSetIndexBarVisible, (
+      invocation,
+    ) {
+      barArgs.add(Map<String, Object?>.from(invocation.args));
+      return <String, Object?>{'ok': true, 'value': invocation.args['value']};
+    });
+    await runtime.init(
+      config: MusicxxPluginRuntimeConfig(
+        appVersion: '0.0.0-test',
+        platform: MusicxxPluginRuntime.currentPlatform,
+        language: 'zh-cn',
+        userPluginDir: work.path,
+      ),
+      libraryPath: env.libraryPath,
+    );
+    await runtime.plugins.scan();
+    await runtime.plugins.load('example_js');
+
+    Future<Map<String, Object?>> callLegacy(
+      String id,
+      Map<String, Object?> args,
+    ) async {
+      final Object? raw = await runtime.plugins.call(
+        'example_js',
+        'plugin.example_js.legacyAppCall',
+        <String, Object?>{'id': id, 'args': args},
+      );
+      expect(raw, isA<Map<Object?, Object?>>());
+      final Map<String, Object?> outer = (raw! as Map).cast<String, Object?>();
+      expect(outer['ok'], 1, reason: '${outer['error']}');
+      expect(outer['result'], isA<Map<Object?, Object?>>());
+      return (outer['result']! as Map).cast<String, Object?>();
+    }
+
+    // 旧写法 { level: "high" }：应用只收到 { value: "high" }，回答里补回 level
+    final Map<String, Object?> levelAnswer = await callLegacy(
+      MusicxxCapabilityId.uiSetAnimatedLevel,
+      <String, Object?>{'level': 'high'},
+    );
+    expect(levelArgs, hasLength(1));
+    expect(levelArgs.single, <String, Object?>{'value': 'high'});
+    expect(levelAnswer, <String, Object?>{
+      'ok': true,
+      'value': 'high',
+      'level': 'high',
+    });
+
+    // 旧写法 { visible: false }：改名为 value，回答里补回 visible
+    final Map<String, Object?> barAnswer = await callLegacy(
+      MusicxxCapabilityId.uiSetIndexBarVisible,
+      <String, Object?>{'visible': false},
+    );
+    expect(barArgs, hasLength(1));
+    expect(barArgs.single, <String, Object?>{'value': false});
+    expect(barAnswer, <String, Object?>{
+      'ok': true,
+      'value': false,
+      'visible': false,
+    });
+
+    // 新写法 { value: ... }：原样发出，回答里不凭空多出旧字段
+    final Map<String, Object?> valueAnswer = await callLegacy(
+      MusicxxCapabilityId.uiSetAnimatedLevel,
+      <String, Object?>{'value': 'low'},
+    );
+    expect(levelArgs.last, <String, Object?>{'value': 'low'});
+    expect(valueAnswer, <String, Object?>{'ok': true, 'value': 'low'});
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
   test('库缺失时抛出可诊断异常', () {
     expect(
       () => MusicxxPluginNativeLibrary.open(

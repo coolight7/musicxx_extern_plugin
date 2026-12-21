@@ -364,9 +364,11 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
 
 ## 7. 改这个包时（框架 / SDK 自身）
 
-- **约定只在一处**：能力与广播（id / 用途 / 能不能参与 / 参与哪一步 / 合并策略 / 派发方式）只定义在
+- **约定只在一处**：能力与广播（id / 用途 / 参数声明 / 能不能参与 / 参与哪一步 / 合并策略 / 派发方式）只定义在
   `tools/capabilities.def.json`，由 `dart run tools/gen_contract.dart` 生成 Dart 常量、C++ 头
   （`capability_ids.g.h`）与插件开发文档 `docs/plugin-capabilities.md` / `docs/plugin-broadcasts.md`。
+  能力的参数写在声明的 `params` 里（name / type / 说明 / required / defaultValue / minimum / maximum /
+  options / itemType）：主程序命令面与 MCP 的参数表也读这份生成物，不另写一份。
   **派发层直接读这份声明**：没有第二份派发表，也没有 `.before` / `.after` 结尾的独立 id。
   改完必须重新生成并提交生成物（`--check` 可校验）。
 - **契约生成器分两层**：`tools/contract/contract_core.dart` 只认结构字段（id / 阶段 / impls / merge / cache /

@@ -176,6 +176,12 @@ constexpr const char *kPrelude = R"JS(
   /// 本插件自己声明的槽位 (槽位 id → kind)
   var slotTable = new Map();
   var appCapabilityWaiters = new Map();
+  /// 旧参数名兼容：界面开关的参数名现在统一是 `value`，旧 JS 插件写的是 `level` / `visible`
+  /// 用了旧名才改名成 `value` 再发，回答里也把 `value` 抄回旧字段
+  var appCallLegacyArgs = {
+    "musicxx.ui.setAnimatedLevel": { from: "level", to: "value" },
+    "musicxx.ui.setIndexBarVisible": { from: "visible", to: "value" }
+  };
   var capabilityWaiters = new Map();
   var timerTable = new Map();
   /// 裁决型能力处理器的 Promise 等待登记 (key = 插件框架给的等待 id)
@@ -541,7 +547,20 @@ var featurePointImpls = new Map();
   function appCall(id, args, budget) {
     assertName(id, "capability.call: capability id");
     return new Promise(function (resolve, reject) {
-      var payload = safeJson(args === undefined || args === null ? {} : args);
+      var callArgs = (args === undefined || args === null) ? {} : args;
+      var legacyReplyKey = null;
+      var legacy = appCallLegacyArgs[id];
+      if (legacy && typeof callArgs === "object" && !Array.isArray(callArgs) &&
+          Object.prototype.hasOwnProperty.call(callArgs, legacy.from) &&
+          !Object.prototype.hasOwnProperty.call(callArgs, legacy.to)) {
+        var renamed = {};
+        Object.keys(callArgs).forEach(function (key) {
+          renamed[key === legacy.from ? legacy.to : key] = callArgs[key];
+        });
+        callArgs = renamed;
+        legacyReplyKey = legacy.from;
+      }
+      var payload = safeJson(callArgs);
       var timeout = (typeof budget === "number" && budget > 0) ? Math.trunc(budget) : 5000;
       var requestId = ext.appCapabilityCall(id, payload, timeout);
       if (typeof requestId !== "number" || requestId < 0) {
@@ -549,7 +568,9 @@ var featurePointImpls = new Map();
         return;
       }
       // 键用字符串: 插件框架回调传进来的 id 是字符串
-      appCapabilityWaiters.set(String(requestId), { resolve: resolve, reject: reject });
+      appCapabilityWaiters.set(String(requestId), {
+        resolve: resolve, reject: reject, legacyReplyKey: legacyReplyKey
+      });
     });
   }
   ext.onAppCapabilityDone = function (id, status, json) {
@@ -560,6 +581,16 @@ var featurePointImpls = new Map();
     var value = null;
     if (json) { try { value = JSON.parse(json); } catch (e) { value = json; } }
     if (Number(status) === 0) {
+      // 用旧参数名调的：回答里补回旧字段（`value` 照旧）
+      if (waiter.legacyReplyKey && value && typeof value === "object" &&
+          !Array.isArray(value) &&
+          Object.prototype.hasOwnProperty.call(value, "value") &&
+          !Object.prototype.hasOwnProperty.call(value, waiter.legacyReplyKey)) {
+        var echoed = {};
+        Object.keys(value).forEach(function (k) { echoed[k] = value[k]; });
+        echoed[waiter.legacyReplyKey] = value.value;
+        value = echoed;
+      }
       waiter.resolve(value);
     } else {
       var reason = (value && value.error) ? value.error : ("status=" + status);

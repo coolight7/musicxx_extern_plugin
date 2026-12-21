@@ -104,6 +104,7 @@
 | `musicxx.ui.particleAnimate` | bool | - | `musicxx.ui.setParticleAnimate` |
 | `musicxx.ui.songIconRotate` | bool | - | `musicxx.ui.setSongIconRotate` |
 | `musicxx.ui.songIconWave` | bool | - | `musicxx.ui.setSongIconWave` |
+| `musicxx.ui.indexBarVisible` | bool | - | `musicxx.ui.setIndexBarVisible` |
 | `musicxx.ui.fontFamily` | string | - | `musicxx.ui.setFontFamily` |
 | `musicxx.theme.available` | json | - | （只读，由应用自己决定） |
 | `musicxx.theme.current` | string | mimicryLight / mimicryNight | `musicxx.theme.setCurrent` / `musicxx.theme.setTempMode` |
@@ -204,7 +205,7 @@
 
 值：`undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，不是本地化文案）。用户或插件改了动画等级后发布，订阅即拿到当前值。
 
-**只读**：要改等级调用能力 `musicxx.ui.setAnimatedLevel`（参数 `level`），那里会校验取值并说明拒绝原因。
+**只读**：要改等级调用能力 `musicxx.ui.setAnimatedLevel`（参数 `value`），那里会校验取值并说明拒绝原因。
 
 ### `musicxx.ui.particleAnimate` 粒子动画
 
@@ -220,7 +221,7 @@
 
 ### `musicxx.ui.indexBarVisible` 列表索引栏
 
-值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `visible`）。
+值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `value`）。
 
 只在内存里：应用重启回到 `true`。
 

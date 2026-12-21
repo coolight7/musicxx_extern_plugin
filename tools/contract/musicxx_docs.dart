@@ -244,6 +244,7 @@ String generateBroadcastDoc(CapabilityContract contract) {
     'musicxx.ui.particleAnimate': '`musicxx.ui.setParticleAnimate`',
     'musicxx.ui.songIconRotate': '`musicxx.ui.setSongIconRotate`',
     'musicxx.ui.songIconWave': '`musicxx.ui.setSongIconWave`',
+    'musicxx.ui.indexBarVisible': '`musicxx.ui.setIndexBarVisible`',
     'musicxx.ui.fontFamily': '`musicxx.ui.setFontFamily`',
     'musicxx.theme.available': '',
     'musicxx.theme.current':

@@ -574,11 +574,23 @@
 
 ### `musicxx.ui.setAnimatedLevel` 设置动画等级
 
-参数 `{level}`：`level` 取 `undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，也接受整数编码 -1/10/20/30/40/50）。走与设置页**完全相同**的写入路径（`theme_s.setEnableAnimatedLevel`），改完发布广播 `musicxx.ui.animatedLevel`。
+参数：
 
-回答 `{ok: true, level}`；取值非法时返回失败并说明原因（`level` 不能识别）。值没变时也算成功（不会重复写库）。
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `value` | enum：undefined / disable / low / medium / high / max | 是 | - | 动画等级（枚举 id；插件调用也接受整数编码 -1 / 10 / 20 / 30 / 40 / 50） |
+
+参数 `{value}`：取 `undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，插件调用也接受整数编码 -1/10/20/30/40/50）。走与设置页**完全相同**的写入路径（`theme_s.setEnableAnimatedLevel`），改完发布广播 `musicxx.ui.animatedLevel`。
+
+回答 `{ok: true, value}`；取值非法时返回失败并说明原因（`value` 不能识别）。值没变时也算成功（不会重复写库）。
 
 ### `musicxx.ui.setParticleAnimate` 设置粒子动画
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `value` | boolean | 是 | - | true = 打开粒子动画，false = 关闭 |
 
 参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableSnappableAnimate.setValue`），改完发布广播 `musicxx.ui.particleAnimate`。
 
@@ -586,11 +598,23 @@
 
 ### `musicxx.ui.setSongIconRotate` 设置歌曲图旋转
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `value` | boolean | 是 | - | true = 打开歌曲图旋转，false = 关闭 |
+
 参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconRotate.setValue`），改完发布广播 `musicxx.ui.songIconRotate`。
 
 回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。
 
 ### `musicxx.ui.setSongIconWave` 设置歌曲图波浪
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `value` | boolean | 是 | - | true = 打开歌曲图波浪，false = 关闭 |
 
 参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconWave.setValue`），改完发布广播 `musicxx.ui.songIconWave`。
 
@@ -602,11 +626,11 @@
 
 | 参数 | 类型 | 必填 | 缺省 | 说明 |
 |---|---|---|---|---|
-| `visible` | boolean | 是 | - | true = 显示列表索引栏，false = 隐藏 |
+| `value` | boolean | 是 | - | true = 显示列表索引栏，false = 隐藏 |
 
-参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。
+参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。
 
-回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。
+回答 `{ok: true, value}`；`value` 解析不出布尔时返回失败并说明原因。
 
 ### `musicxx.theme.setCurrent` 切换当前主题
 

@@ -1777,7 +1777,23 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{level}`：`level` 取 `undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，也接受整数编码 -1/10/20/30/40/50）。走与设置页**完全相同**的写入路径（`theme_s.setEnableAnimatedLevel`），改完发布广播 `musicxx.ui.animatedLevel`。\n\n回答 `{ok: true, level}`；取值非法时返回失败并说明原因（`level` 不能识别）。值没变时也算成功（不会重复写库）。"
+      "doc": "参数 `{value}`：取 `undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，插件调用也接受整数编码 -1/10/20/30/40/50）。走与设置页**完全相同**的写入路径（`theme_s.setEnableAnimatedLevel`），改完发布广播 `musicxx.ui.animatedLevel`。\n\n回答 `{ok: true, value}`；取值非法时返回失败并说明原因（`value` 不能识别）。值没变时也算成功（不会重复写库）。",
+      "params": [
+        {
+          "name": "value",
+          "type": "enum",
+          "description": "动画等级（枚举 id；插件调用也接受整数编码 -1 / 10 / 20 / 30 / 40 / 50）",
+          "required": true,
+          "options": [
+            "undefined",
+            "disable",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ]
+        }
+      ]
     },
     {
       "id": "musicxx.ui.setParticleAnimate",
@@ -1793,7 +1809,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableSnappableAnimate.setValue`），改完发布广播 `musicxx.ui.particleAnimate`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。"
+      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableSnappableAnimate.setValue`），改完发布广播 `musicxx.ui.particleAnimate`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。",
+      "params": [
+        {
+          "name": "value",
+          "type": "boolean",
+          "description": "true = 打开粒子动画，false = 关闭",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.ui.setSongIconRotate",
@@ -1809,7 +1833,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconRotate.setValue`），改完发布广播 `musicxx.ui.songIconRotate`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。"
+      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconRotate.setValue`），改完发布广播 `musicxx.ui.songIconRotate`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。",
+      "params": [
+        {
+          "name": "value",
+          "type": "boolean",
+          "description": "true = 打开歌曲图旋转，false = 关闭",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.ui.setSongIconWave",
@@ -1825,7 +1857,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconWave.setValue`），改完发布广播 `musicxx.ui.songIconWave`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。"
+      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconWave.setValue`），改完发布广播 `musicxx.ui.songIconWave`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。",
+      "params": [
+        {
+          "name": "value",
+          "type": "boolean",
+          "description": "true = 打开歌曲图波浪，false = 关闭",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.ui.setIndexBarVisible",
@@ -1841,10 +1881,10 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。\n\n回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。",
+      "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。\n\n回答 `{ok: true, value}`；`value` 解析不出布尔时返回失败并说明原因。",
       "params": [
         {
-          "name": "visible",
+          "name": "value",
           "type": "boolean",
           "description": "true = 显示列表索引栏，false = 隐藏",
           "required": true
@@ -2835,7 +2875,7 @@
         "high",
         "max"
       ],
-      "doc": "值：`undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，不是本地化文案）。用户或插件改了动画等级后发布，订阅即拿到当前值。\n\n**只读**：要改等级调用能力 `musicxx.ui.setAnimatedLevel`（参数 `level`），那里会校验取值并说明拒绝原因。"
+      "doc": "值：`undefined` / `disable` / `low` / `medium` / `high` / `max`（枚举 id，不是本地化文案）。用户或插件改了动画等级后发布，订阅即拿到当前值。\n\n**只读**：要改等级调用能力 `musicxx.ui.setAnimatedLevel`（参数 `value`），那里会校验取值并说明拒绝原因。"
     },
     {
       "id": "musicxx.ui.particleAnimate",
@@ -2887,7 +2927,7 @@
       "coalesce": false,
       "scope": "app",
       "type": "bool",
-      "doc": "值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `visible`）。\n\n只在内存里：应用重启回到 `true`。"
+      "doc": "值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `value`）。\n\n只在内存里：应用重启回到 `true`。"
     },
     {
       "id": "musicxx.ui.fontFamily",

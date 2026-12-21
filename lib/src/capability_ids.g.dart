@@ -2865,7 +2865,15 @@ abstract final class MusicxxCapabilityCatalogue {
       dispatch: 'async',
       timeoutMs: 5000,
       cache: 'none',
-      params: const <MusicxxCapabilityParamDecl>[],
+      params: const <MusicxxCapabilityParamDecl>[
+        MusicxxCapabilityParamDecl(
+          name: 'value',
+          type: 'enum',
+          description: '动画等级（枚举 id；插件调用也接受整数编码 -1 / 10 / 20 / 30 / 40 / 50）',
+          required: true,
+          options: <String>['undefined', 'disable', 'low', 'medium', 'high', 'max'],
+        ),
+      ],
       cli: true,
       commandTitle: '',
       consent: '',
@@ -2886,7 +2894,14 @@ abstract final class MusicxxCapabilityCatalogue {
       dispatch: 'async',
       timeoutMs: 5000,
       cache: 'none',
-      params: const <MusicxxCapabilityParamDecl>[],
+      params: const <MusicxxCapabilityParamDecl>[
+        MusicxxCapabilityParamDecl(
+          name: 'value',
+          type: 'boolean',
+          description: 'true = 打开粒子动画，false = 关闭',
+          required: true,
+        ),
+      ],
       cli: true,
       commandTitle: '',
       consent: '',
@@ -2907,7 +2922,14 @@ abstract final class MusicxxCapabilityCatalogue {
       dispatch: 'async',
       timeoutMs: 5000,
       cache: 'none',
-      params: const <MusicxxCapabilityParamDecl>[],
+      params: const <MusicxxCapabilityParamDecl>[
+        MusicxxCapabilityParamDecl(
+          name: 'value',
+          type: 'boolean',
+          description: 'true = 打开歌曲图旋转，false = 关闭',
+          required: true,
+        ),
+      ],
       cli: true,
       commandTitle: '',
       consent: '',
@@ -2928,7 +2950,14 @@ abstract final class MusicxxCapabilityCatalogue {
       dispatch: 'async',
       timeoutMs: 5000,
       cache: 'none',
-      params: const <MusicxxCapabilityParamDecl>[],
+      params: const <MusicxxCapabilityParamDecl>[
+        MusicxxCapabilityParamDecl(
+          name: 'value',
+          type: 'boolean',
+          description: 'true = 打开歌曲图波浪，false = 关闭',
+          required: true,
+        ),
+      ],
       cli: true,
       commandTitle: '',
       consent: '',
@@ -2951,7 +2980,7 @@ abstract final class MusicxxCapabilityCatalogue {
       cache: 'none',
       params: const <MusicxxCapabilityParamDecl>[
         MusicxxCapabilityParamDecl(
-          name: 'visible',
+          name: 'value',
           type: 'boolean',
           description: 'true = 显示列表索引栏，false = 隐藏',
           required: true,

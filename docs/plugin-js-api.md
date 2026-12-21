@@ -681,7 +681,7 @@ var off = musicxx.broadcast.subscribe("musicxx.player.position", function (pos) 
 off();                                       // 解绑（句柄随插件停止也会自动撤销）
 
 // 要改它：调能力（广播没有写入口）
-await musicxx.capability.call("musicxx.ui.setAnimatedLevel", { "level": "low" });
+await musicxx.capability.call("musicxx.ui.setAnimatedLevel", { "value": "low" });
 
 // 发布自己的频道（只能发自己命名空间；要当前值先声明 cache: "latest"）
 musicxx.broadcast.declare({ id: "tip.start", cache: "latest", publish: "owner",
@@ -699,6 +699,9 @@ JS 侧要记住的几条：
   或 `drop`（直接丢）；同一个频道可以用不同频率订多次；
 - **广播是只读的**：官方频道只能读与订阅，改应用状态调能力；自己的频道只能自己发布（声明 `publish: "anyone"`
   才是共享频道）；
+- **界面开关的参数统一叫 `value`**（`musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` /
+  `setSongIconWave` / `setIndexBarVisible`，回答 `{ok:true, value}`）。旧脚本写的 `level` / `visible` 仍能调：JS 层
+  把它改名为 `value` 再发给应用，回答里也补回 `level` / `visible`（只有 JS 层兼容，动态库插件 / 命令行 / HTTP 只认 `value`）；
 - 声明跟着插件生命周期走：禁用 / 卸载会撤销自己的全部频道；每次启用脚本都会重新声明一遍；
 - id 写短名（`tip.start`，框架补成 `plugin.<自己 id>.tip.start`）或多级分组都行，写全名也认。
 
