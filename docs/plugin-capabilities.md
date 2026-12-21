@@ -102,6 +102,7 @@
 | `musicxx.ui.setParticleAnimate` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.setSongIconRotate` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.setSongIconWave` | 命令、插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.ui.setIndexBarVisible` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.theme.setCurrent` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.theme.setMode` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.theme.setTempMode` | 命令、插件 | impl | - | async | 5000 ms | - | - |
@@ -297,6 +298,12 @@
 参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconWave.setValue`），改完发布广播 `musicxx.ui.songIconWave`。
 
 回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。
+
+### `musicxx.ui.setIndexBarVisible` 显示/隐藏列表索引栏
+
+参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。
+
+回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。
 
 ### `musicxx.theme.setCurrent` 切换当前主题
 

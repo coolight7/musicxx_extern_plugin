@@ -40,6 +40,7 @@
 | `musicxx.ui.particleAnimate` | latest | owner | 是 | 不合并 | app |
 | `musicxx.ui.songIconRotate` | latest | owner | 是 | 不合并 | app |
 | `musicxx.ui.songIconWave` | latest | owner | 是 | 不合并 | app |
+| `musicxx.ui.indexBarVisible` | latest | owner | 是 | 不合并 | app |
 | `musicxx.ui.fontFamily` | latest | owner | 是 | 不合并 | app |
 | `musicxx.theme.available` | latest | owner | 是 | 不合并 | app |
 | `musicxx.theme.current` | latest | owner | 是 | 不合并 | app |
@@ -216,6 +217,12 @@
 ### `musicxx.ui.songIconWave` 歌曲图波浪
 
 值：`true` / `false`（方形歌曲图下不生效）。设置里改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setSongIconWave`（参数 `value`）。
+
+### `musicxx.ui.indexBarVisible` 列表索引栏
+
+值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `visible`）。
+
+只在内存里：应用重启回到 `true`。
 
 ### `musicxx.ui.fontFamily` 全局字体
 

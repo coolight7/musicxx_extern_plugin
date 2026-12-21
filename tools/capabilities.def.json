@@ -1189,6 +1189,22 @@
       "doc": "参数 `{value}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。走设置页同一条写入路径（`setting_s.enableIconWave.setValue`），改完发布广播 `musicxx.ui.songIconWave`。\n\n回答 `{ok: true, value}`；值解析不出布尔时返回失败并说明原因。"
     },
     {
+      "id": "musicxx.ui.setIndexBarVisible",
+      "dart": "uiSetIndexBarVisible",
+      "title": "显示/隐藏列表索引栏",
+      "depict": "显示或隐藏全局列表右侧的索引栏（字母 / 数字快速定位条）",
+      "impls": "one",
+      "phases": [
+        "impl"
+      ],
+      "dispatch": "async",
+      "timeoutMs": 5000,
+      "cache": "none",
+      "cli": {},
+      "plugin": {},
+      "doc": "参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。\n\n回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。"
+    },
+    {
       "id": "musicxx.theme.setCurrent",
       "dart": "themeSetCurrent",
       "title": "切换当前主题",
@@ -2071,6 +2087,19 @@
       "scope": "app",
       "type": "bool",
       "doc": "值：`true` / `false`（方形歌曲图下不生效）。设置里改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setSongIconWave`（参数 `value`）。"
+    },
+    {
+      "id": "musicxx.ui.indexBarVisible",
+      "dart": "uiIndexBarVisible",
+      "title": "列表索引栏",
+      "depict": "全局列表右侧的索引栏是否显示；只读，改开关调用能力 musicxx.ui.setIndexBarVisible",
+      "cache": "latest",
+      "publish": "owner",
+      "pushOnSubscribe": true,
+      "coalesce": false,
+      "scope": "app",
+      "type": "bool",
+      "doc": "值：`true` / `false`（默认 `true` = 显示）。插件调 `musicxx.ui.setIndexBarVisible` 改了之后发布，订阅即拿到当前值。**只读**：要改调用能力 `musicxx.ui.setIndexBarVisible`（参数 `visible`）。\n\n只在内存里：应用重启回到 `true`。"
     },
     {
       "id": "musicxx.ui.fontFamily",

@@ -2044,7 +2044,8 @@ musicxx.broadcast.end("task", { reason: "done" });
 ## 5. 官方广播频道（应用是所有者，插件只能读与订阅）
 
 > **这一节讲应用发布的、带当前值的官方频道**：`musicxx.app.lifecycle`、
-> `musicxx.ui.animatedLevel` / `particleAnimate` / `songIconRotate` / `songIconWave` / `fontFamily`、
+> `musicxx.ui.animatedLevel` / `particleAnimate` / `songIconRotate` / `songIconWave` / `indexBarVisible` /
+> `fontFamily`、
 > `musicxx.theme.available` / `current` / `mode`、`musicxx.player.position`。它们都是 `cache: latest`：
 > 订阅即拿到当前值，也能随时读缓存。**完整目录、字段与取值域见
 > [plugin-broadcasts.md](plugin-broadcasts.md)**（生成物）。
@@ -2138,6 +2139,7 @@ off();                                          // 退订 = 停止观察
 |---|---|
 | 动画等级 | `musicxx.ui.setAnimatedLevel` |
 | 粒子动画 / 歌曲图旋转 / 歌曲图波浪 | `musicxx.ui.setParticleAnimate` / `setSongIconRotate` / `setSongIconWave` |
+| 全局列表的索引栏（显示 / 隐藏） | `musicxx.ui.setIndexBarVisible` |
 | 全局字体 | `musicxx.ui.setFontFamily` |
 | 当前主题 / 切换模式 / 临时切一下 | `musicxx.theme.setCurrent` / `setMode` / `tempSwitch` |
 | 播放位置 | `musicxx.player.seek` |

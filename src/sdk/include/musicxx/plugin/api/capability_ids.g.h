@@ -148,6 +148,7 @@
 #define MUSICXX_CAPABILITY_UI_SET_PARTICLE_ANIMATE "musicxx.ui.setParticleAnimate"
 #define MUSICXX_CAPABILITY_UI_SET_SONG_ICON_ROTATE "musicxx.ui.setSongIconRotate"
 #define MUSICXX_CAPABILITY_UI_SET_SONG_ICON_WAVE "musicxx.ui.setSongIconWave"
+#define MUSICXX_CAPABILITY_UI_SET_INDEX_BAR_VISIBLE "musicxx.ui.setIndexBarVisible"
 #define MUSICXX_CAPABILITY_THEME_SET_CURRENT "musicxx.theme.setCurrent"
 #define MUSICXX_CAPABILITY_THEME_SET_MODE "musicxx.theme.setMode"
 #define MUSICXX_CAPABILITY_THEME_SET_TEMP_MODE "musicxx.theme.setTempMode"
@@ -207,6 +208,7 @@
 #define MUSICXX_BROADCAST_UI_PARTICLE_ANIMATE "musicxx.ui.particleAnimate"
 #define MUSICXX_BROADCAST_UI_SONG_ICON_ROTATE "musicxx.ui.songIconRotate"
 #define MUSICXX_BROADCAST_UI_SONG_ICON_WAVE "musicxx.ui.songIconWave"
+#define MUSICXX_BROADCAST_UI_INDEX_BAR_VISIBLE "musicxx.ui.indexBarVisible"
 #define MUSICXX_BROADCAST_UI_FONT_FAMILY "musicxx.ui.fontFamily"
 #define MUSICXX_BROADCAST_THEME_AVAILABLE "musicxx.theme.available"
 #define MUSICXX_BROADCAST_THEME_CURRENT "musicxx.theme.current"
@@ -356,6 +358,7 @@ static const MusicxxCapabilityDecl musicxxCapabilityDecls[] = {
     {"musicxx.ui.setParticleAnimate", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.ui.setSongIconRotate", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.ui.setSongIconWave", 0, 0, 1u, 1, 5000, 0, 5u},
+    {"musicxx.ui.setIndexBarVisible", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.theme.setCurrent", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.theme.setMode", 0, 0, 1u, 1, 5000, 0, 5u},
     {"musicxx.theme.setTempMode", 0, 0, 1u, 1, 5000, 0, 5u},
@@ -420,6 +423,7 @@ static const MusicxxBroadcastDecl musicxxBroadcastDecls[] = {
     {"musicxx.ui.particleAnimate", 1, 0, 1, 0, 0},
     {"musicxx.ui.songIconRotate", 1, 0, 1, 0, 0},
     {"musicxx.ui.songIconWave", 1, 0, 1, 0, 0},
+    {"musicxx.ui.indexBarVisible", 1, 0, 1, 0, 0},
     {"musicxx.ui.fontFamily", 1, 0, 1, 0, 0},
     {"musicxx.theme.available", 1, 0, 1, 0, 0},
     {"musicxx.theme.current", 1, 0, 1, 0, 0},

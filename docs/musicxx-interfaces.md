@@ -365,14 +365,14 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
   -ContentType 'application/json' -Body '{"cmd":"musicxx.player.state"}'
 ```
 
-## 4. 命令面（当前 109 条 = 应用自己的命令 36 + 能力命令 71 + 广播 2）
+## 4. 命令面（当前 110 条 = 应用自己的命令 36 + 能力命令 72 + 广播 2）
 
 > **条数会随注册表增长，一律以 `musicxx-cli list`（GET `/cli/list` 的 `commandCount`）为准**，
 > 下面各节的数字只是写这份文档时的快照。
 >
-> 能力命令 = 声明表里带 `cli` 块的能力（77 条）：其中 `musicxx.player.playSrc` / `musicxx.songlist.play` /
+> 能力命令 = 声明表里带 `cli` 块的能力（78 条）：其中 `musicxx.player.playSrc` / `musicxx.songlist.play` /
 > `musicxx.media.kernel` / `musicxx.source.list` 这 4 条由应用自己的命令实现（算在 `builtin` 里），
-> `musicxx.net.fetch` / `download` 两条由插件框架直接回答，实际登记为 `action` 的 71 条。只有插件能调的（23 条，声明里只有 `plugin` 块）与
+> `musicxx.net.fetch` / `download` 两条由插件框架直接回答，实际登记为 `action` 的 72 条。只有插件能调的（23 条，声明里只有 `plugin` 块）与
 > 只给模型用的（3 条，只有 `mcp` 块）不在这个数里。
 
 ### 4.1 命令从哪来
@@ -380,7 +380,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | 来源（`kind`） | 条数 | 谁登记的 | 内容 |
 |---|---|---|---|
 | `builtin` | 36 | `MusicxxAppCommands` + `MusicxxCliCommandsSetup` + `MusicxxEntryCommands` + `MusicxxEntries` + `MusicxxLanCommands` + `MusicxxFileCommands` | 播放状态、歌词文本、歌单播放与同步、播放记录、定时停止、前后台状态、系统命令登记、外部插件管理、日志、能力自省（`musicxx.capability.*`）、音源清单、局域网（`musicxx.lan.*`）、静态文件（`musicxx.net.file.*`）、统一入口的播放音源 / 跳搜索页 / 执行启动参数（`musicxx.entry.argv`） |
-| `action` | 71 | 应用能力表 | 与插件、MCP 共用同一份实现；**命令 id 就是能力名**；声明里没写 `cli` 块的能力不登记 |
+| `action` | 72 | 应用能力表 | 与插件、MCP 共用同一份实现；**命令 id 就是能力名**；声明里没写 `cli` 块的能力不登记 |
 | `broadcast` | 2 | 广播频道 | `musicxx.broadcast.list` / `musicxx.broadcast.read`（写状态调能力） |
 
 命令表**自描述**：`musicxx-cli list --json`（或 GET `/cli/list`）里 `commands[]` 每项是
@@ -468,7 +468,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 
 广播是**只读**的：所有者发布，别人只能读与订阅；要改应用状态请调对应的能力。
 
-### 4.5 应用实现的能力（命令 id = 能力名，66 条）
+### 4.5 应用实现的能力（命令 id = 能力名，67 条）
 
 参数与返回的完整说明在 [plugin-api.md](plugin-api.md) §3.2（本文不重复，避免两处不一致）。
 这一节只给"有哪些、大致做什么"（下表是**能当命令调**的那些；只有插件能调、只给模型用的不在其中）：
@@ -484,7 +484,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17001/cli' `
 | 歌词（5） | `musicxx.lyric.current.get` / `current.update` / `current.updateContent` / `getBySrc` / `search`（读当前歌词；选拟声云歌词 + 改这首歌的偏移；用 LRC 文本临时设置当前歌词；按歌词源读内容；搜索云歌词） |
 | 提示、弹层与页面（4） | `musicxx.ui.toast` / `dialog` / `openRoute` / `playing.openMenu`（打开播放页的「更多」菜单） |
 | 全局字体（3） | `musicxx.ui.setFontFamily` / `getFontFamily` / `loadFont` |
-| 界面开关（4） | `musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` / `setSongIconWave` |
+| 界面开关（5） | `musicxx.ui.setAnimatedLevel` / `setParticleAnimate` / `setSongIconRotate` / `setSongIconWave` / `setIndexBarVisible`（全局列表右侧的索引栏显示还是隐藏；只在内存里，重启回到显示） |
 | 主题（3） | `musicxx.theme.setCurrent` / `setMode` / `setTempMode` |
 | 渲染槽位（3） | `musicxx.ui.slot.list` / `current` / `set`；播放页前景 `musicxx.ui.playing.foreground.set` |
 | 封面、频谱与内核（7） | `musicxx.media.palette.get` / `cover` / `palette.set` / `spectrum` / `cover.set`（把一张图设为当前歌曲图：`data` / `path` / `url`，`icon96` 可选，只对本次播放有效） / `cover.resolve`（每次歌曲加载决定用哪张图，插件可 `impl` / `before` / `after`） / `kernel`（播放内核信息：版本 / 能写进 `af` 与 `vf` 的过滤器 / 解码器 / 后缀） |

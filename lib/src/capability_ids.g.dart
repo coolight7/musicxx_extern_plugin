@@ -224,6 +224,8 @@ abstract final class MusicxxCapabilityId {
   static const String uiSetSongIconRotate = 'musicxx.ui.setSongIconRotate';
   /// 设置歌曲图波浪
   static const String uiSetSongIconWave = 'musicxx.ui.setSongIconWave';
+  /// 显示/隐藏列表索引栏
+  static const String uiSetIndexBarVisible = 'musicxx.ui.setIndexBarVisible';
   /// 切换当前主题
   static const String themeSetCurrent = 'musicxx.theme.setCurrent';
   /// 设置主题模式
@@ -390,6 +392,7 @@ abstract final class MusicxxCapabilityId {
     uiSetParticleAnimate,
     uiSetSongIconRotate,
     uiSetSongIconWave,
+    uiSetIndexBarVisible,
     themeSetCurrent,
     themeSetMode,
     themeSetTempMode,
@@ -466,6 +469,8 @@ abstract final class MusicxxBroadcastId {
   static const String uiSongIconRotate = 'musicxx.ui.songIconRotate';
   /// 歌曲图波浪
   static const String uiSongIconWave = 'musicxx.ui.songIconWave';
+  /// 列表索引栏
+  static const String uiIndexBarVisible = 'musicxx.ui.indexBarVisible';
   /// 全局字体
   static const String uiFontFamily = 'musicxx.ui.fontFamily';
   /// 可用主题
@@ -582,6 +587,7 @@ abstract final class MusicxxBroadcastId {
     uiParticleAnimate,
     uiSongIconRotate,
     uiSongIconWave,
+    uiIndexBarVisible,
     uiFontFamily,
     themeAvailable,
     themeCurrent,
@@ -2282,6 +2288,26 @@ abstract final class MusicxxCapabilityCatalogue {
       depict: '开关播放时歌曲图随节拍起伏',
     ),
     MusicxxCapabilityDecl(
+      id: 'musicxx.ui.setIndexBarVisible',
+      impls: 'one',
+      merge: '',
+      phases: <String>['impl'],
+      dispatch: 'async',
+      timeoutMs: 5000,
+      cache: 'none',
+      cli: true,
+      commandTitle: '',
+      consent: '',
+      mcp: false,
+      mcpName: '',
+      mcpFormat: 'json',
+      mcpTitle: '',
+      mcpDepict: '',
+      plugin: true,
+      title: '显示/隐藏列表索引栏',
+      depict: '显示或隐藏全局列表右侧的索引栏（字母 / 数字快速定位条）',
+    ),
+    MusicxxCapabilityDecl(
       id: 'musicxx.theme.setCurrent',
       impls: 'one',
       merge: '',
@@ -3340,6 +3366,18 @@ abstract final class MusicxxCapabilityCatalogue {
       options: <String>[],
       title: '歌曲图波浪',
       depict: '播放时歌曲图随节拍起伏的开关；只读，改开关调用能力 musicxx.ui.setSongIconWave',
+    ),
+    MusicxxBroadcastDecl(
+      id: 'musicxx.ui.indexBarVisible',
+      cache: 'latest',
+      publish: 'owner',
+      pushOnSubscribe: true,
+      coalesce: false,
+      scope: 'app',
+      type: 'bool',
+      options: <String>[],
+      title: '列表索引栏',
+      depict: '全局列表右侧的索引栏是否显示；只读，改开关调用能力 musicxx.ui.setIndexBarVisible',
     ),
     MusicxxBroadcastDecl(
       id: 'musicxx.ui.fontFamily',
