@@ -18,6 +18,9 @@
 | `mcp` | 进 MCP 工具表。块内可写 `name`（工具名，PascalCase）、`format`（`text` / `json`） |
 | `plugin` | 插件可以在 `musicxx.capability.call(id, args)` 里调 |
 
+有入参的能力在「载荷与回答」里给出参数表（名字 / 类型 / 必填 / 缺省 / 说明），
+与定义文件里的 `params` 一致；没写参数的能力不列参数表。
+
 ## 怎么读这张表
 
 - **通道**列就是"谁能调它"：`命令` = 命令行 / `/cli` / 链接；`MCP 工具` = 给模型的工具；`插件` = 插件能调；`-` = 只能应用内部调（纯实现 / 干预类，插件只能注册前后链）；
@@ -165,6 +168,14 @@
 
 ### `musicxx.player.seek` 跳转播放位置
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `positionMs` | integer | 否 | - | 目标位置（毫秒） |
+| `position` | integer | 否 | - | 目标位置（毫秒；与 positionMs 同义，MCP 用这个名） |
+| `percent` | number（0~1） | 否 | - | 目标位置（占总时长的比例，0~1；没给位置时用它） |
+
 载荷 `{sid, from, to, durationMs}`：应用**要把播放位置改到 `to`（毫秒）**时派发一次。拖动进度条、点歌词、快捷键快进快退、局域网控制、命令行 / 能力 / 脚本、恢复播放进度都会走这里。`from` = 改之前的进度，`durationMs` = 总时长（未知为 0），`sid` = 当前歌曲会话 id。**跳转本身由应用执行（实现固定），插件只能插手两头**：`before` 回答 `{"patch":{"to":60000}}` = 换这次的目标位置，`{"action":"cancel"}` = 这次不跳（界面回弹）；`after` 回答 `{"value":{"patch":{"to":60000}}}` = 改最终位置，`{"action":"drop"}` = 这次的值作废（仍按 `before` 之后的目标位置跳：这次改动已经做过了，后链拦不下它）。`impl` 阶段不开放（注册被拒，返回码 -4）：跳不跳不能让插件换掉。目标位置最终会被夹到 0~总时长。**异步派发、最多等 0.5 s**：超时或不回答 = 按原目标跳；等待期间切歌则本次裁决作废（插件不用自己判断 `sid`）。处理器里不要再调 `musicxx.player.seek`（会再派发一次）。
 
 ### `musicxx.player.volume` 调整音量
@@ -221,29 +232,157 @@
 
 ### `musicxx.feature.point.call` 调用功能埋点
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | 功能埋点 id（见 `musicxx.feature.point.list`） |
+| `args` | object | 否 | - | 交给实现的参数（键由该功能埋点定义） |
+| `refresh` | boolean | 否 | `false` | 跳过值缓存重新算 |
+
 三个阶段都在同一条通道上（`before` / `impl` / `after`），载荷都带 `phase` 以便同一个处理器分辨自己被叫的阶段：`before` 是 `{point, phase, args, caller}`（回答 `{"patch": {"args": {...}}}` 改这次调用的参数、`{"action": "cancel"}` 这次不执行实现）、`impl` 是 `{point, phase, args, caller}`（回答见下）、`after` 是 `{point, phase, args, value, caller}`（回答 `{"value": ...}` 改最终结果、`{"action": "drop"}` 这次没有结果）。以下是实现链（`impl`）的规则：有人要算一个**外置插件声明的功能埋点**时派发一次（`point` = 功能埋点 id，`args` = 调用方给的参数，`caller` = 调用方插件 id，空串 = 应用自己或命令行）。这是**一条通用的实现通道**：插件声明的功能埋点共用它，而不是每个点各占一条能力 id（插件框架只认固定的能力表，见 docs/plugin-guide.md）。处理器只实现自己负责的点：不是自己的点直接返回空（空 = 不回答）；是自己的点就返回 `{"patch": {"value": <任意 JSON>}}` —— **必须用 `patch` 包一层**，插件框架的 firstNonNull 只在收到 `patch` 或 `action` 时才停止遍历，否则后面的处理器会覆盖你的结果。`value` 键就是“实现方给出了结果”的判据（值可以是 null，例如“算过了、结果是空”）。返回 `{"action":"cancel"}` 是拦下这次调用：这次不再问别的实现。**同一条通道上所有实现都会收到同一次调用**，请按 `point` 过滤，不要假设只有自己收到。不要回答自己发起的调用（`caller` 等于自己的插件 id 时返回空；SDK 糖会自动做）。主程序不设超时，最多等到调用方自己的动作超时；同一个功能埋点 + 同一个调用方的上一次调用没结束时，调用方拿到 `busy`。功能埋点由插件用动作 `musicxx.feature.point.define` 声明、`musicxx.feature.point.undefine` 收回，声明跟着插件生命周期走。
 
 ### `musicxx.user.info` 当前用户
 
 读当前登录用户：`{ok, login, uid, name, avatar}`。`login` = 是否已登录（未登录时 `uid` 为 -1、`name` 为空串、`avatar.hasAvatar` 为 false）；`avatar` = `{hasAvatar, kind, src}`，`kind` 与封面同一套说法（`local` / `cache` / `content` / `asset` / `network`），`src` 是头像来源本身（网络地址或本地路径；要图片字节就按 `kind` 自己读，本地用 `musicxx.fs.read`、网络用 `musicxx.net.fetch`）。只读：没有修改用户资料的入口。
 
+### `musicxx.player.setVolume` 设置应用内音量
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `volume` | number（0~100） | 是 | - | 应用内音量（0~1；大于 1 按百分比处理） |
+
+### `musicxx.player.setSpeed` 设置播放速度
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `speed` | number（0.25~8） | 是 | - | 播放速度（1 = 原速） |
+
+### `musicxx.player.setPitch` 设置音调
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pitch` | number（0.25~2） | 是 | - | 音调（1 = 原调） |
+
+### `musicxx.player.setQuality` 设置音质
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `quality` | string | 是 | - | 音质（AudioQuality_e 的名字） |
+
+### `musicxx.player.setLoopMode` 设置播放模式
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `mode` | enum：Order / RealRand / Only / SimulateRand / SimulateRandReflush | 是 | - | 播放模式（PlaylistLoopMode_e 的名字） |
+
 ### `musicxx.player.mpv.get` 读 mpv 属性
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - | mpv 属性名（原样交给 mpv，节点型属性用 `track-list/0/codec` 这种路径） |
 
 参数 `name`（mpv 属性名，原样交给 mpv）。返回 `{ok, name, value}`，`value` 是 mpv 的文本形态（布尔是 yes / no）。**不做禁读**：`http-header-fields`（当前音源的请求头）、`path`（解析后的播放地址）也能读，里面可能有 token / cookie。节点型属性（`track-list` / `chapter-list`）要读子属性路径（`track-list/0/codec`），读不了时 `error` 是 `invalid_argument`。**高危接口**：直接操作播放内核，写错、执行错命令的后果由调用方承担（见 `docs/plugin-api.md` 的「mpv 控制接口」）。要观察属性变化就订阅广播 `musicxx.player.mpv.<属性名>`，不用调这条能力。
 
 ### `musicxx.player.mpv.set` 写 mpv 属性
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - | mpv 属性名 |
+| `value` | string | 是 | - | 要写的值（文本；布尔写 yes / no） |
+
 参数 `name` / `value`（都是文本；布尔写 `yes` / `no`）。返回 `{ok, name, value, mpvCode}`，`mpvCode` 是 libmpv 的返回（0 = 成功）。**不判断属性归属**：`volume` / `pause` / `time-pos` / `af` / `demuxer-cache-dir` 这类会和应用抢同一个值、或往磁盘写东西的属性也能写；应用自管的属性写完之后界面与设置里的值不会跟着变（下一次应用设置会覆盖回来）。要长期生效的滤镜用 `musicxx.player.mpv.filter`（按槽位加），直接写 `af` 是整串替换。**高危接口**：后果由调用方承担。
 
 ### `musicxx.player.mpv.command` 执行 mpv 命令
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `args` | array<string> | 是 | - | mpv 命令的参数数组（第一项是命令名，例如 ["frame-step"]） |
 
 动词 `command` 是 mpv 自己的说法（`mpv_command`）：这条能力就是「执行一条 mpv 命令」，不另起语义动词。参数 `args`（字符串数组，第一项是命令名，后面是参数，至少 1 项），原样交给 `mpv_command_async`。**没有白名单**：`run` / `subprocess`（执行本机程序）、`loadfile`（换片源）、`screenshot-to-file` / `dump-cache`（写任意路径）、`script-*`、`quit`、`playlist-*` 都会真的执行。返回 `{ok, command, mpvCode}`。不支持「一整行文本」的写法（libmpv 只有同步的 `mpv_command_string`，本接口只用异步接口）。**高危接口**：后果由调用方承担。
 
 ### `musicxx.player.mpv.filter` 音视频滤镜槽位
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `action` | enum：set / remove / list | 否 | `set` | 加 / 删槽位，或列当前槽位 |
+| `target` | enum：audio / video | 否 | `audio` | 音频滤镜（af）或视频滤镜（vf） |
+| `name` | string | 否 | - | 槽位名（1~64 位字母数字与 _ - .；list 时不用） |
+| `value` | string | 否 | - | 滤镜串（set 必填，例如 stereotools=mlev=1:slev=1.8） |
+
 动词 `filter` 是 mpv 自己的说法（`af` / `vf` 的滤镜链）：这条能力管的就是滤镜槽位。参数 `action`（`set` / `remove` / `list`，缺省 `set`）、`target`（`audio` / `video`，缺省 `audio`）、`name`（槽位名，1~64 位字母数字与 `_ - .`）、`value`（滤镜串，`set` 必填）。插件调用时槽位键自动加 `plugin:<插件 id>:` 前缀，两个插件不会撞名、卸载时按前缀摘掉；应用自己的三段（均衡器 / 音效 / 音调）排在插件槽位前面。写入被 mpv 拒绝时先把槽位还原再写一次，应用原本的音效仍然生效。返回 `{ok, target, name, slot, value, chain}`；`list` 返回 `{ok, audio:{槽位:滤镜串}, video:{...}}`。**高危接口**：滤镜串写错的后果由调用方承担。
 
+### `musicxx.songlist.listSongs` 读歌单歌曲
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 歌单 pid |
+| `type` | string | 否 | - | 歌单类型提示（local / 其它）；pid 不在当前歌单表里时用它构造 |
+| `limit` | integer（≥ 1） | 否 | `200` | 最多返回几首 |
+| `offset` | integer（≥ 0） | 否 | `0` | 从第几首开始 |
+| `detail` | boolean | 否 | `false` | 给完整字段（改歌信息前先读一遍用） |
+
+### `musicxx.songlist.play` 播放歌单
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 歌单 pid |
+| `index` | integer（≥ 0） | 否 | - | 从第几首开始（缺省 / 越界都是第一首） |
+
+### `musicxx.songlist.addSong`
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 目标歌单 pid |
+| `songs` | array<any> | 否 | - | 要加的歌（与 song 二选一） |
+| `song` | any | 否 | - | 单首写成对象（与 songs 二选一） |
+| `dedup` | boolean | 否 | `true` | 跳过已经在歌单里的歌 |
+
+### `musicxx.songlist.removeSong` 从歌单移除歌曲
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 歌单 pid |
+| `sid` | integer | 否 | - | 要删的一首（与 sids 二选一） |
+| `sids` | array<any> | 否 | - | 要删的多首 sid |
+
 ### `musicxx.songlist.create` 新建歌单
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - | 歌单名称 |
+| `type` | string | 否 | `local` | `local`（本地）或 `net` / `online`（在线，需要先登录） |
+| `songs` | array<any> | 否 | - | 顺手加进来的歌（与 song 二选一） |
+| `song` | any | 否 | - | 单首写成对象（与 songs 二选一） |
+| `dedup` | boolean | 否 | `true` | 跳过已经在歌单里的歌 |
 
 新建一张本地（`type: local`，缺省）或在线（`type: net`，需要先登录）歌单；`songs` 的写法与 `musicxx.songlist.addSong` 完全一样（建完顺手加进去）。
 
@@ -251,11 +390,30 @@
 
 ### `musicxx.songlist.update` 改歌单信息
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 要改的歌单 pid |
+| `name` | string | 否 | - | 新名称（1~50 个字符） |
+| `depict` | string | 否 | - | 简介（空串 = 清空） |
+| `access` | enum：private / protected / public | 否 | - | 可见性 |
+| `passwd` | string | 否 | - | 访问密码（access 为 protected 时 4~10 位数字字母） |
+| `icon` | string | 否 | - | 封面：本地绝对路径或 http(s) 链接，空串 = 清空 |
+| `sort` | enum：custom / name / artist / album / year / size / fileName / createdTime / lastedTime / appendTime / duration | 否 | - | 歌单自己的排序方式（不是当前播放队列） |
+| `sortReverse` | boolean | 否 | - | 倒序 |
+
 参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。
 
 **提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将提交这张歌单的信息**时派发一次，插件可以改这次提交的信息或拦下。载荷与回答格式同 `musicxx.songlist.create` 的拦截段落（`pid` > 0，`type` 是这张歌单的类型，其余字段是**即将提交的整份信息**，不是只给改动的字段）。范围：歌单编辑页（名称 / 简介 / 可见性 / 访问密码 / 封面）、歌曲列表页的排序方式与音源绑定保存、歌单脚本绑定、本能力。**保存歌曲内容（加歌 / 删歌 / 同步原音源合并）不派发这个阶段**。`{"action":"cancel"}` = 这次不保存（界面提示 `reason`，改了的东西留在界面上不回滚）。
 
 ### `musicxx.songlist.remove` 删除歌单
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 要删的歌单 pid |
 
 参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。
 
@@ -269,11 +427,150 @@
 
 行为与播放页的收藏按钮一致：未登录时不会收藏（应用自己提示登录），当前播放列表就是「我喜欢」时同步增删播放队列。
 
+### `musicxx.songlist.sync` 同步歌单音源
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `pid` | integer | 是 | - | 要同步的歌单 pid |
+
+### `musicxx.playlist.listSongs` 读播放列表歌曲
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `limit` | integer（≥ 1） | 否 | `200` | 最多返回几首 |
+| `offset` | integer（≥ 0） | 否 | `0` | 从第几首开始 |
+| `detail` | boolean | 否 | `false` | 给完整字段（改歌信息前先读一遍用） |
+
+### `musicxx.playlist.playSong` 播播放列表里的歌
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `sid` | integer | 是 | - | 当前播放列表里的歌曲 sid |
+
+### `musicxx.playlist.addSong`
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `songs` | array<any> | 否 | - | 要加的歌（与 song 二选一） |
+| `song` | any | 否 | - | 单首写成对象（与 songs 二选一） |
+| `dedup` | boolean | 否 | `true` | 跳过已经在播放列表里的歌 |
+| `afterSid` | integer | 否 | - | 插到这一首后面（缺省插在最前） |
+
+### `musicxx.playlist.removeSong` 从播放列表移除歌曲
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `sid` | integer | 否 | - | 要删的一首（与 sids 二选一） |
+| `sids` | array<any> | 否 | - | 要删的多首 sid |
+
+### `musicxx.lyric.current.get` 当前歌词
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `limit` | integer（≥ 0） | 否 | - | 最多返回几行（0 = 全部） |
+| `word` | boolean | 否 | `false` | 带逐字时间 |
+
+### `musicxx.lyric.current.update` 换当前歌词
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `lrcid` | integer | 否 | - | 拟声云歌词 id（只接受云歌词） |
+| `offsetMs` | number（-600000~600000） | 否 | - | 这首歌的歌词偏移（毫秒，±600000） |
+
+### `musicxx.lyric.current.updateContent` 换显示歌词
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `lrc` | string | 否 | - | 新的歌词文本（与 content 二选一） |
+| `content` | string | 否 | - | 新的歌词文本（与 lrc 同义） |
+
+### `musicxx.lyric.getBySrc` 按来源取歌词
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `src` | string | 否 | - | 歌词来源（与 type 一起给） |
+| `type` | string | 否 | - | 歌词来源类型名 |
+| `lrcid` | integer | 否 | - | 拟声云歌词 id（与 type + src 二选一） |
+| `limit` | integer（≥ 0） | 否 | - | 最多返回几行（0 = 全部） |
+| `word` | boolean | 否 | `false` | 带逐字时间 |
+| `refresh` | boolean | 否 | `false` | 跳过缓存重新读 |
+
+### `musicxx.lyric.search` 搜索歌词
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `keyword` | string | 否 | - | 搜索词（与 name + artist 二选一） |
+| `q` | string | 否 | - | 搜索词（与 keyword 同义） |
+| `info` | string | 否 | - | 整条搜索串（给了就不再看歌名歌手） |
+| `name` | string | 否 | - | 歌名 |
+| `artist` | string | 否 | - | 歌手 |
+| `limit` | integer（≥ 1） | 否 | `20` | 最多几条结果 |
+
+### `musicxx.ui.toast` 轻提示
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `text` | string | 否 | - | 提示文字（与 message 同义） |
+| `message` | string | 否 | - | 提示文字（与 text 同义） |
+| `kind` | string | 否 | - | `error` 时用错误样式，其余是普通轻提示 |
+
+### `musicxx.ui.dialog` 确认弹窗
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `title` | string | 否 | - | 标题 |
+| `content` | string | 否 | - | 正文（与 blocks 二选一） |
+| `message` | string | 否 | - | 正文（与 content 同义） |
+| `blocks` | array<any> | 否 | - | 富内容块（与 content 二选一） |
+| `textConfirm` | string | 否 | - | 确认键文字 |
+| `textCancel` | string | 否 | - | 取消键文字 |
+
+### `musicxx.ui.openRoute` 打开页面
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `route` | string | 是 | - | 页面地址（官方路由名，或 `ext://<插件id>/<内容 id>`） |
+| `arguments` | object | 否 | - | 交给页面的参数 |
+
 ### `musicxx.ui.playing.openMenu` 播放页「更多」菜单
 
 无参数，打开菜单后**立即**返回 `{ok:true}`（不等用户关掉菜单）。
 
 菜单内容与内置的完全一样：歌词来源 / 选择歌词 / 刷新歌词 / 局域网投送 / 加入歌单 / 移除当前歌曲 / 快捷功能 / 视频开关 / 播放模式 / 时长显示 / 沉浸模式。插件替换了整块控制按钮栏（`musicxx.ui.playing.controlBar`）又想保留这个入口时用它。
+
+### `musicxx.ui.setFontFamily` 切换字体
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `fontFamily` | string | 否 | - | 要用的字体名（空串 = 恢复默认） |
 
 ### `musicxx.ui.setAnimatedLevel` 设置动画等级
 
@@ -301,6 +598,12 @@
 
 ### `musicxx.ui.setIndexBarVisible` 显示/隐藏列表索引栏
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `visible` | boolean | 是 | - | true = 显示列表索引栏，false = 隐藏 |
+
 参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。
 
 回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。
@@ -323,6 +626,17 @@
 
 它表达的是一次操作、没有当前值，所以只有能力、没有对应广播。回答 `{ok: true, id}`；`target` 既不是主题 id 也不是 `toggle` 时返回失败并说明原因。
 
+### `musicxx.ui.loadFont` 加载字体
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `family` | string | 是 | - | 注册到主程序的字体名 |
+| `path` | string | 否 | - | 字体文件路径（与 data 二选一） |
+| `data` | string | 否 | - | 字体字节的 base64（与 path 二选一） |
+| `apply` | boolean | 否 | `true` | 加载后立即使用（false = 只注册） |
+
 ### `musicxx.fs.stat` 查看本地路径
 
 载荷 `{path}`：`path` 可以是绝对路径、`file://` 地址，也可以是以插件目录为基准的相对路径（与 `musicxx.ui.loadFont` 的 `path` 同一套写法）。回答 `{ok, path, name, exists, isDir, isFile, size, modifiedMs}`：路径不存在时 `ok:true` + `exists:false`（不是错误）；`size` / `modifiedMs` 只对文件有意义。只读能力，不改任何东西。插件可以读出本机文件是插件的固有权限（动态库插件与主程序同进程，本来就能读写整台机器），这条能力只是把 JS 插件也放到同一水平；不需要读文件的插件不要调它。
@@ -335,7 +649,30 @@
 
 载荷 `{path, offset?, size?}`：从 `offset`（字节，缺省 0）读 `size` 字节（缺省 256 KiB，最多 4 MiB，超过按上限截断）。回答 `{ok, path, offset, bytes, size, data, eof}`：`size` 是整个文件的大小，`bytes` 是这次读到的字节数，`data` 是这部分的 base64，`eof` 表示已经读到文件末尾。`offset` 超过文件大小时 `ok:true` + `bytes:0` + `eof:true`。只读能力；大文件请分多次读（每次都会过一遍 Dart 与 JS，单次不要超过几百 KB）。
 
+### `musicxx.ui.slot.list` 列出可选槽位
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `slot` | string | 否 | - | 只看一个槽位（缺省看全部） |
+
+### `musicxx.ui.slot.current` 当前槽位项
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `slot` | string | 否 | - | 槽位 id（缺省用默认槽位） |
+
 ### `musicxx.ui.slot.set` 设置槽位项
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `slot` | string | 否 | - | 槽位 id（缺省用默认槽位） |
+| `id` | string | 是 | - | 候选 id（见 `musicxx.ui.slot.list`） |
 
 参数：`slot`（槽位 id，缺省是播放页背景 `player.background`；还可以是 `player.icon` / `player.visualizer`）；`id`（候选 id：内置项 `musicxx.*`、插件项 `plugin.<插件id>.<名字>`，以及 `musicxx.default` 写回默认值、`musicxx.previous` 交还控制权）。**切换本身由应用执行（`impl` 只有应用一个实现）**：`before` 回答 `{"patch":{"id":"musicxx.auto","slot":"player.icon"}}` 换这次的目标，`{"action":"cancel"}` = 这次不换；`after` 拿到结果（`{ok, slot, id}`）后可以 `value` 改写或 `drop` 作废。**所有入口都走这一条能力**：设置页 / 动效页 / 插件按钮 / 命令行 / MCP 都是同一个调用点，所以插件把样式切走这件事也能在后面改回来。失败码：`unknown_slot` / `invalid_argument` / `failed`（候选不存在或不可用时 `error` 是原因）。
 
@@ -353,6 +690,14 @@
 
 ### `musicxx.ui.playing.foreground.set` 设置播放页前景
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `style` | string | 否 | - | mask（默认）/ neumorphism |
+| `colors` | object | 否 | - | {main?, cross?, block?}，颜色串 #rrggbb 或 #aarrggbb |
+| `clear` | boolean | 否 | - | true = 清空回主题默认 |
+
 参数：style（mask 浅色遮罩样式，默认 / neumorphism 常规轻拟物，未知值按 mask）；colors（对象，main 普通色 / cross 减淡色 / block 块背景色，颜色串 #rrggbb 或 #aarrggbb，缺的用主题默认补齐；给了 colors 就一定用遮罩样式）；clear: true 清空回主题默认。**三色怎么用由应用执行（`impl` 只有应用一个实现）**：`before` 可以 `patch.colors` / `patch.style` 改这次的值或 `cancel`，`after` 拿到结果后可以 `value` 改写或 `drop`。失败码：not_active = 调用方不是当前生效的播放页背景插件；not_selected = 它的背景样式当前没被选中；invalid_argument = 参数非法。生效项换人 / 插件停用 / 卸载时应用会自动清空；同一个插件里切歌、切昼夜不清。
 
 ### `musicxx.player.audioEffect.list` 列出音效
@@ -365,7 +710,21 @@
 
 ### `musicxx.player.audioEffect.set` 设置音效
 
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | 音效 id（`musicxx.<短名>` 或插件 UI 项 id；`musicxx.none` = 取消） |
+
 `id` 必须来自 `musicxx.player.audioEffect.list`；未知 id 返回 `unknown_item`。设置会写库并立即应用（写 mpv `af`，与界面里选音效完全同一条路）。音效与均衡器、自定义音调互斥：选用音效会关掉均衡器；带 `pitch` 的音效会先把用户音调复位。`enabled` 为假表示『音效』插件没启用，配置已写入但当前不生效。停用 / 卸载插件后选中的插件音效会回退成「没有音效」。
+
+### `musicxx.media.palette.get` 封面取色
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `force` | boolean | 否 | `false` | 跳过缓存重新取色 |
 
 ### `musicxx.media.cover.set` 设置当前歌曲图片
 
@@ -375,6 +734,40 @@
 
 主程序要决定**当前这首歌用哪张图**时派发一次。**每一次这首歌加载都会问一次**：切歌、重播、切走再切回来、换音源 / 切音质导致的重新解析、`musicxx.media.cover.set` 的 `clear` 之后、以及当前没有可用封面时的重试，各算一次。读封面的代码（播放页、通知栏、锁屏、桌面小组件、封面取色、`musicxx.media.cover`、着色器块里的封面纹理声明）只读应用保存的那一张，**不会触发这条能力**。载荷 `{sid, srcKey, name, artist, album, durationMs, audio, parsed, path, icon, icon96, cache, current, reason, force, caller}`：`audio` = 本轮音源视图（`type/src/customType/fileName/size/durationMs/quality`）；`parsed` = 实际播放用的那一份（本地缓存文件或临时直链，字段同上 + `kind`）；`path` 只有本地 / 缓存 / `content://` / asset 才有值（网络来源是空串，要直链请走 `musicxx.net`）；`icon` / `icon96` = 歌曲元数据里的封面（`song.icon` / `icon_96`），只报 `{hasCover, kind}`（`kind` = `local` / `cache` / `content` / `asset` / `network`；本地 / 缓存类要求文件存在，网络地址不探远程）；`cache` = `{exists, exists96}`，应用图片缓存里这首歌的图在不在；`current` = **现在实际显示的那张图** `{origin, by, icon, icon96}`（`origin` = `initial`（切歌时的初值：元数据封面 / 缓存 id）/ `builtin`（应用的三段取值给的）/ `plugin`（插件给的）/ `set`（插件 `set` 定的）/ `none`（已经清空）；`by` = 产出方 owner 或插件名，初值为空串；`icon` / `icon96` 只报 `{kind, type, src}`，不给直链）；`reason` = `load`（切歌 / 重播 / 切回来）/ `reparse`（换音源、切音质导致的重新解析，同一首歌的重新加载都算）/ `reload`（封面加载失败且当前没有可用图）/ `clear`（`set clear` 之后重算）；`force` = 真时内置实现跳过「缓存已存在」这条短路、重新提取；`caller` = 谁在问（空串 = 应用自己或命令行）。**回答**：`{"patch": {"cover": {"icon": {"data": "<base64>", "format": "png"}}}}`（图片写法与 `musicxx.media.cover.set` 完全一样，`icon` 必给、`icon96` 可选；**必须用 `patch` 包一层**：插件框架的 firstNonNull 只在收到 `patch` 或 `action` 时才停止遍历）；`{"action": "cancel"}` = **这次不修改当前图片**（不取图、不刷通知栏与背景色，界面保持现在显示的那张）。`cancel` 同时就是「就用现在这张」的回答：`current` 显示的是缓存图时它等于「别提取了，就用缓存」，显示的是你上次给的图时它等于「继续用它」。空回答 / 格式不对 / 单张超过 16 MiB = 这次不提供，主程序接着问内置实现（歌曲信息 → 图片缓存 → 媒体内嵌图）。**后链**（`after`）拿到 `value`（`{origin, icon, icon96, width, height}` 的只读摘要，不带图片字节），回答 `{"value": {"cover": {…}}}` 换图（可以只换 `icon96`），或 `{"action": "drop"}` 让这次没有封面。**前链**（`before`）只认 `{"patch": {"force": true}}`（要求内置实现跳过缓存、重新提取）与 `{"action": "cancel"}`（这次不修改）。**三种结果**：有 `cover` = 就用它；前链或实现链 `cancel` = 什么都不做，保持当前图；后链 `drop` 或整条链都没有实现给值（最终为 null）= **清空**（界面回到默认图，没有单独的「没有封面」标记）。**记住结果不阻止下次询问**：这条能力每次加载都会被问到，应用只记住「这一次用了哪张」，用于失败重试与 `set clear`，不会因为记过就不再问你；唯一不重问的情况是插件用 `musicxx.media.cover.set` 定了这首歌的图（本次播放内锁住）。异步派发：最多等 3 s（超时按没给处理），不阻塞起播；插件实现**不受**内置实现那 1 秒延迟影响。处理器里不要再调 `musicxx.media.cover.set`（会多刷一次封面）。常见写法：完全接管用 `impl` 直接回答 `cover`；只在应用取不到时补一张时先看 `icon.hasCover` 与 `cache.exists`，两者都为假才回答；要改写应用已有的封面（加水印、换色、统一风格）用 `after`（它只在实现链拿到值时才会跑，应用本来就没有封面时请走 `impl`）。
 
+### `musicxx.media.kernel` 媒体内核信息
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `part` | string | 否 | `all` | 要读的段（缺省 all） |
+| `refresh` | boolean | 否 | `false` | 重新探测（不用上次的结果） |
+
+### `musicxx.feature.point.list` 功能埋点清单
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 否 | - | 只看一个功能埋点（缺省看全部） |
+| `provided` | boolean | 否 | `false` | 只看有人提供实现的 |
+
 ### `musicxx.capability.subscribers` 能力订阅 / 实现行
 
 参数 `id` = 能力 id（例如 `musicxx.media.spectrum.extract`），可选 `phase`（before / impl / after）。返回 `{capability, count, handlers}`，每项带 `phase`。命令面是 `capability.subscribers`（同一份实现，参数名同样是 `id`）；插件调用时用全名 `musicxx.capability.subscribers`（能力 id 以 musicxx. / plugin. 开头，命令名没有这个前缀）。
+
+### `musicxx.host.openUrl` 打开链接
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `url` | string | 是 | - | 交给系统打开的地址（协议不限） |
+
+### `musicxx.host.clipboard` 写剪贴板
+
+参数：
+
+| 参数 | 类型 | 必填 | 缺省 | 说明 |
+|---|---|---|---|---|
+| `text` | string | 是 | - | 要写入剪贴板的文本 |

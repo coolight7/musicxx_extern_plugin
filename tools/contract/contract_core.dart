@@ -73,6 +73,21 @@ final RegExp _mcpNamePattern = RegExp(r'^[A-Z][A-Za-z0-9]*$');
 /// MCP 工具说明的格式：`text`（排好版的文本）/ `json`（结构化，缺省）
 const Map<String, int> _mcpFormatCodes = <String, int>{'json': 0, 'text': 1};
 
+/// 能力入参的类型（与 Dart 侧 `MusicxxFeatureParam_c.parse` 一致）
+const List<String> _paramTypes = <String>[
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'enum',
+  'array',
+  'object',
+  'any',
+];
+
+/// 数组入参的元素类型（`string` 校验元素类型；`any` 不检查元素）
+const List<String> _paramItemTypes = <String>['string', 'any'];
+
 /* ==================== 声明模型 ==================== */
 
 /// 按 id 生成默认的 MCP 工具名：`musicxx.player.toggle` → `PlayerToggle`
@@ -93,6 +108,46 @@ String defaultMcpNameOf(String id) {
   return sb.toString();
 }
 
+/// 一条能力的入参声明
+final class CapabilityParamDeclaration {
+  CapabilityParamDeclaration({
+    required this.name,
+    required this.type,
+    required this.description,
+    required this.required,
+    required this.defaultValue,
+    required this.minimum,
+    required this.maximum,
+    required this.options,
+    required this.itemType,
+  });
+
+  /// 参数名
+  final String name;
+
+  /// `string` / `number` / `integer` / `boolean` / `enum` / `array` / `object` / `any`
+  final String type;
+
+  /// 说明
+  final String description;
+
+  /// 必填（与 `defaultValue` 二选一）
+  final bool required;
+
+  /// 缺省值（`null` = 没有）
+  final Object? defaultValue;
+
+  /// 数值范围（只用于 `number` / `integer`）
+  final num? minimum;
+  final num? maximum;
+
+  /// 枚举候选（只用于 `enum`）
+  final List<String> options;
+
+  /// 数组元素类型（只用于 `array`）
+  final String itemType;
+}
+
 /// 一条能力声明
 final class CapabilityDeclaration {
   CapabilityDeclaration({
@@ -106,6 +161,7 @@ final class CapabilityDeclaration {
     required this.dispatch,
     required this.timeoutMs,
     required this.cache,
+    required this.params,
     required this.cli,
     required this.commandTitle,
     required this.consent,
@@ -140,6 +196,9 @@ final class CapabilityDeclaration {
 
   /// `none` / `byIdentity`
   final String cache;
+
+  /// 入参声明（没写 `params` 时为空表）
+  final List<CapabilityParamDeclaration> params;
 
   /// 命令面能调（声明里有 `cli` 块）
   final bool cli;
@@ -410,6 +469,169 @@ bool _optionalBool(Map<String, Object?> json, String key, String where) {
   return raw;
 }
 
+num? _optionalNum(Map<String, Object?> json, String key, String where) {
+  final Object? raw = json[key];
+  if (raw == null) {
+    return null;
+  }
+  if (raw is! num) {
+    throw StateError('$where: `$key` 必须是数字');
+  }
+  return raw;
+}
+
+/// 读一条能力的 `params`（没写返回空表）
+///
+/// 校验的是参数声明本身是否自洽：名字不重复、类型认得、枚举有候选值、
+/// 缺省值类型对得上、范围与数组元素类型只写在适用的类型上。
+List<CapabilityParamDeclaration> _readParams(
+  Map<String, Object?> json,
+  String where,
+) {
+  final Object? raw = json['params'];
+  if (raw == null) {
+    return const <CapabilityParamDeclaration>[];
+  }
+  if (raw is! List) {
+    throw StateError('$where: `params` 必须是数组');
+  }
+  const List<String> fields = <String>[
+    'name',
+    'type',
+    'description',
+    'required',
+    'defaultValue',
+    'minimum',
+    'maximum',
+    'options',
+    'itemType',
+  ];
+  final List<CapabilityParamDeclaration> params =
+      <CapabilityParamDeclaration>[];
+  final Set<String> names = <String>{};
+  for (final Object? item in raw) {
+    if (item is! Map) {
+      throw StateError('$where: `params` 的每一项必须是对象');
+    }
+    final Map<String, Object?> param = item.cast<String, Object?>();
+    final String name = _requireString(param, 'name', '$where 的参数');
+    final String paramWhere = '$where 的参数 $name';
+    for (final String field in param.keys) {
+      if (!fields.contains(field)) {
+        throw StateError(
+          '$paramWhere: 出现未知字段 `$field`（可用 ${fields.join(", ")}）',
+        );
+      }
+    }
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
+      throw StateError('$paramWhere: `name` 只能是字母、数字与下划线，且不以数字开头');
+    }
+    if (!names.add(name)) {
+      throw StateError('$where: 参数名重复 `$name`');
+    }
+    final String type = _requireString(param, 'type', paramWhere);
+    if (!_paramTypes.contains(type)) {
+      throw StateError(
+        '$paramWhere: `type` 取值非法 `$type`（可用 ${_paramTypes.join(", ")}）',
+      );
+    }
+    final bool required = _optionalBool(param, 'required', paramWhere);
+    final Object? defaultValue = param['defaultValue'];
+    if (required && null != defaultValue) {
+      throw StateError('$paramWhere: `required` 与 `defaultValue` 只能写一个');
+    }
+    final num? minimum = _optionalNum(param, 'minimum', paramWhere);
+    final num? maximum = _optionalNum(param, 'maximum', paramWhere);
+    if (null != minimum || null != maximum) {
+      if (type != 'number' && type != 'integer') {
+        throw StateError(
+          '$paramWhere: `minimum` / `maximum` 只用于 number / integer',
+        );
+      }
+      if (null != minimum && null != maximum && minimum > maximum) {
+        throw StateError('$paramWhere: `minimum` 不能大于 `maximum`');
+      }
+    }
+    final List<String> options = _freeStringList(param, 'options', paramWhere);
+    if (type == 'enum') {
+      if (options.isEmpty) {
+        throw StateError('$paramWhere: enum 参数必须写 `options`');
+      }
+    } else if (options.isNotEmpty) {
+      throw StateError('$paramWhere: `options` 只用于 enum 参数');
+    }
+    final bool hasItemType = param.containsKey('itemType');
+    final String itemType = hasItemType
+        ? _requireString(param, 'itemType', paramWhere)
+        : 'string';
+    if (hasItemType) {
+      if (type != 'array') {
+        throw StateError('$paramWhere: `itemType` 只用于 array 参数');
+      }
+      if (!_paramItemTypes.contains(itemType)) {
+        throw StateError(
+          '$paramWhere: `itemType` 取值非法 `$itemType`（可用 ${_paramItemTypes.join(", ")}）',
+        );
+      }
+    }
+    if (null != defaultValue) {
+      _checkParamDefault(type, defaultValue, options, paramWhere);
+    }
+    params.add(
+      CapabilityParamDeclaration(
+        name: name,
+        type: type,
+        description: _optionalString(param, 'description'),
+        required: required,
+        defaultValue: defaultValue,
+        minimum: minimum,
+        maximum: maximum,
+        options: options,
+        itemType: itemType,
+      ),
+    );
+  }
+  return params;
+}
+
+/// 缺省值是否与参数类型对得上（`array` / `object` / `any` 不检查）
+void _checkParamDefault(
+  String type,
+  Object? value,
+  List<String> options,
+  String where,
+) {
+  if (type == 'string') {
+    if (value is! String) {
+      throw StateError('$where: `defaultValue` 必须是字符串');
+    }
+    return;
+  }
+  if (type == 'integer') {
+    if (value is! int) {
+      throw StateError('$where: `defaultValue` 必须是整数');
+    }
+    return;
+  }
+  if (type == 'number') {
+    if (value is! num) {
+      throw StateError('$where: `defaultValue` 必须是数字');
+    }
+    return;
+  }
+  if (type == 'boolean') {
+    if (value is! bool) {
+      throw StateError('$where: `defaultValue` 必须是布尔值');
+    }
+    return;
+  }
+  if (type == 'enum') {
+    if (value is! String || !options.contains(value)) {
+      throw StateError('$where: `defaultValue` 必须是 `options` 里的一个值');
+    }
+  }
+}
+
 String _requireEnum(
   Map<String, Object?> json,
   String key,
@@ -632,7 +854,7 @@ CapabilityContract loadContract(String path) {
       json,
       'cli',
       where,
-      allowed: <String>['title', 'consent', 'params'],
+      allowed: <String>['title', 'consent'],
     );
     final Map<String, Object?>? mcpBlock = _optionalBlock(
       json,
@@ -646,12 +868,6 @@ CapabilityContract loadContract(String path) {
       where,
       allowed: const <String>[],
     );
-    if (null != cliBlock && null != cliBlock['params']) {
-      final Object? rawParams = cliBlock['params'];
-      if (rawParams is! List) {
-        throw StateError('$where: `cli.params` 必须是数组');
-      }
-    }
     final String mcpName = _blockString(mcpBlock, 'name', '$where 的 mcp 块');
     if (mcpName.isNotEmpty && !_mcpNamePattern.hasMatch(mcpName)) {
       throw StateError('$where: `mcp.name` 必须是 PascalCase（当前 `$mcpName`）');
@@ -668,6 +884,7 @@ CapabilityContract loadContract(String path) {
         dispatch: dispatch,
         timeoutMs: timeoutMs,
         cache: _requireEnum(json, 'cache', where, _cacheCodes),
+        params: _readParams(json, where),
         cli: null != cliBlock,
         commandTitle: _blockString(cliBlock, 'title', '$where 的 cli 块'),
         consent: _blockString(cliBlock, 'consent', '$where 的 cli 块'),
@@ -802,6 +1019,53 @@ String _cppConstant(String prefix, String id) {
 /// Dart 侧列表字面量：`<String>['a', 'b']`
 String _dartStringList(List<String> values) =>
     '<String>[${values.map(_dartLiteral).join(', ')}]';
+
+/// Dart 侧常量字面量（缺省值用：字符串 / 数字 / 布尔）
+String _dartValueLiteral(Object value) {
+  if (value is String) {
+    return _dartLiteral(value);
+  }
+  if (value is bool) {
+    return value ? 'true' : 'false';
+  }
+  return '$value';
+}
+
+/// 一条能力的参数声明列表（Dart 侧字面量；每项按 8 空格缩进，结尾带换行）
+String _dartParamList(List<CapabilityParamDeclaration> params) {
+  final StringBuffer sb = StringBuffer();
+  for (final CapabilityParamDeclaration param in params) {
+    sb
+      ..writeln('        MusicxxCapabilityParamDecl(')
+      ..writeln('          name: ${_dartLiteral(param.name)},')
+      ..writeln('          type: ${_dartLiteral(param.type)},');
+    if (param.description.isNotEmpty) {
+      sb.writeln('          description: ${_dartLiteral(param.description)},');
+    }
+    if (param.required) {
+      sb.writeln('          required: true,');
+    }
+    if (null != param.defaultValue) {
+      sb.writeln(
+        '          defaultValue: ${_dartValueLiteral(param.defaultValue!)},',
+      );
+    }
+    if (null != param.minimum) {
+      sb.writeln('          minimum: ${param.minimum},');
+    }
+    if (null != param.maximum) {
+      sb.writeln('          maximum: ${param.maximum},');
+    }
+    if (param.options.isNotEmpty) {
+      sb.writeln('          options: ${_dartStringList(param.options)},');
+    }
+    if (param.type == 'array' && param.itemType != 'string') {
+      sb.writeln('          itemType: ${_dartLiteral(param.itemType)},');
+    }
+    sb.writeln('        ),');
+  }
+  return sb.toString();
+}
 
 /* ==================== Dart 生成物 ==================== */
 
@@ -955,6 +1219,47 @@ String generateDartIds(CapabilityContract contract) {
     ..writeln('  return sb.toString();')
     ..writeln('}')
     ..writeln()
+    ..writeln('final class MusicxxCapabilityParamDecl {')
+    ..writeln('  const MusicxxCapabilityParamDecl({')
+    ..writeln('    required this.name,')
+    ..writeln('    required this.type,')
+    ..writeln('    this.description = \'\',')
+    ..writeln('    this.required = false,')
+    ..writeln('    this.defaultValue,')
+    ..writeln('    this.minimum,')
+    ..writeln('    this.maximum,')
+    ..writeln('    this.options = const <String>[],')
+    ..writeln('    this.itemType = \'string\',')
+    ..writeln('  });')
+    ..writeln()
+    ..writeln('  /// 参数名')
+    ..writeln('  final String name;')
+    ..writeln()
+    ..writeln(
+      '  /// 类型：`string` / `number` / `integer` / `boolean` / `enum` / `array` / `object` / `any`',
+    )
+    ..writeln('  final String type;')
+    ..writeln()
+    ..writeln('  /// 说明')
+    ..writeln('  final String description;')
+    ..writeln()
+    ..writeln('  /// 必填（与 [defaultValue] 二选一）')
+    ..writeln('  final bool required;')
+    ..writeln()
+    ..writeln('  /// 缺省值（`null` = 没有）')
+    ..writeln('  final Object? defaultValue;')
+    ..writeln()
+    ..writeln('  /// 数值范围（`number` / `integer`）')
+    ..writeln('  final num? minimum;')
+    ..writeln('  final num? maximum;')
+    ..writeln()
+    ..writeln('  /// 枚举候选（`enum`）')
+    ..writeln('  final List<String> options;')
+    ..writeln()
+    ..writeln('  /// 数组元素类型（`array` 用）')
+    ..writeln('  final String itemType;')
+    ..writeln('}')
+    ..writeln()
     ..writeln('final class MusicxxCapabilityDecl {')
     ..writeln('  const MusicxxCapabilityDecl({')
     ..writeln('    required this.id,')
@@ -964,6 +1269,7 @@ String generateDartIds(CapabilityContract contract) {
     ..writeln('    required this.dispatch,')
     ..writeln('    required this.timeoutMs,')
     ..writeln('    required this.cache,')
+    ..writeln('    required this.params,')
     ..writeln('    required this.cli,')
     ..writeln('    required this.commandTitle,')
     ..writeln('    required this.consent,')
@@ -996,6 +1302,9 @@ String generateDartIds(CapabilityContract contract) {
     ..writeln()
     ..writeln('  /// `none` / `byIdentity`')
     ..writeln('  final String cache;')
+    ..writeln()
+    ..writeln('  /// 入参声明（按定义顺序；没声明参数的能力是空表）')
+    ..writeln('  final List<MusicxxCapabilityParamDecl> params;')
     ..writeln()
     ..writeln('  /// `cli` / `mcp` / `plugin` 三个通道块：有哪一块，谁就能调它')
     ..writeln(
@@ -1148,7 +1457,16 @@ String generateDartIds(CapabilityContract contract) {
       ..writeln('      phases: ${_dartStringList(decl.phases)},')
       ..writeln('      dispatch: ${_dartLiteral(decl.dispatch)},')
       ..writeln('      timeoutMs: ${decl.timeoutMs},')
-      ..writeln('      cache: ${_dartLiteral(decl.cache)},')
+      ..writeln('      cache: ${_dartLiteral(decl.cache)},');
+    if (decl.params.isEmpty) {
+      sb.writeln('      params: const <MusicxxCapabilityParamDecl>[],');
+    } else {
+      sb
+        ..writeln('      params: const <MusicxxCapabilityParamDecl>[')
+        ..write(_dartParamList(decl.params))
+        ..writeln('      ],');
+    }
+    sb
       ..writeln('      cli: ${decl.cli},')
       ..writeln('      commandTitle: ${_dartLiteral(decl.commandTitle)},')
       ..writeln('      consent: ${_dartLiteral(decl.consent)},')
@@ -1231,8 +1549,11 @@ String generateDartIds(CapabilityContract contract) {
     ..writeln('///')
     ..writeln('/// 与能力同名的变量（`musicxx.player.speed` 这类）不能占频道：派发入口会把它当广播。')
     ..writeln('/// 它们的值发到内部频道，读、订阅与发布都按这张表换。')
-    ..writeln('const Map<String, String> kMusicxxUiValueChannels = <String, String>{');
-  for (final MapEntry<String, String> entry in contract.uiValueChannels.entries) {
+    ..writeln(
+      'const Map<String, String> kMusicxxUiValueChannels = <String, String>{',
+    );
+  for (final MapEntry<String, String> entry
+      in contract.uiValueChannels.entries) {
     sb.writeln('  ${_dartLiteral(entry.key)}: ${_dartLiteral(entry.value)},');
   }
   sb
@@ -1468,8 +1789,11 @@ String generateCppIds(CapabilityContract contract) {
     ..writeln('    const char* channel_id;')
     ..writeln('} MusicxxUiValueChannel;')
     ..writeln()
-    ..writeln('static const MusicxxUiValueChannel musicxxUiValueChannels[] = {');
-  for (final MapEntry<String, String> entry in contract.uiValueChannels.entries) {
+    ..writeln(
+      'static const MusicxxUiValueChannel musicxxUiValueChannels[] = {',
+    );
+  for (final MapEntry<String, String> entry
+      in contract.uiValueChannels.entries) {
     sb.writeln('    {"${entry.key}", "${entry.value}"},');
   }
   if (contract.uiValueChannels.isEmpty) {

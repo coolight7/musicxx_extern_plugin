@@ -23,6 +23,41 @@ String _phaseTextOf(CapabilityDeclaration decl) {
   }
   return decl.phases.join(' / ');
 }
+
+/// 参数类型（带枚举取值或数值范围）
+String _paramTypeText(CapabilityParamDeclaration param) {
+  final StringBuffer sb = StringBuffer(param.type);
+  if (param.type == 'array' && param.itemType.isNotEmpty) {
+    sb.write('<${param.itemType}>');
+  }
+  if (param.type == 'enum' && param.options.isNotEmpty) {
+    sb.write('：${param.options.join(" / ")}');
+  }
+  if (param.type == 'number' || param.type == 'integer') {
+    if (null != param.minimum && null != param.maximum) {
+      sb.write('（${param.minimum}~${param.maximum}）');
+    } else if (null != param.minimum) {
+      sb.write('（≥ ${param.minimum}）');
+    } else if (null != param.maximum) {
+      sb.write('（≤ ${param.maximum}）');
+    }
+  }
+  return sb.toString();
+}
+
+/// 参数缺省值（没有写 `-`）
+String _paramDefaultText(CapabilityParamDeclaration param) {
+  final Object? value = param.defaultValue;
+  if (null == value) {
+    return '-';
+  }
+  return '`$value`';
+}
+
+/// 表格单元格：压成一行并转义竖线
+String _tableCellText(String text) {
+  return text.replaceAll(RegExp(r'\s+'), ' ').trim().replaceAll('|', r'\|');
+}
 /* ==================== 插件开发文档 ==================== */
 
 String generateCapabilityDoc(CapabilityContract contract) {
@@ -70,6 +105,9 @@ String generateCapabilityDoc(CapabilityContract contract) {
     )
     ..writeln('| `plugin` | 插件可以在 `musicxx.capability.call(id, args)` 里调 |')
     ..writeln()
+    ..writeln('有入参的能力在「载荷与回答」里给出参数表（名字 / 类型 / 必填 / 缺省 / 说明），')
+    ..writeln('与定义文件里的 `params` 一致；没写参数的能力不列参数表。')
+    ..writeln('')
     ..writeln('## 怎么读这张表')
     ..writeln()
     ..writeln(
@@ -107,15 +145,33 @@ String generateCapabilityDoc(CapabilityContract contract) {
     ..writeln('## 载荷与回答');
 
   for (final CapabilityDeclaration decl in contract.capabilities) {
-    if (decl.doc.trim().isEmpty) {
+    if (decl.doc.trim().isEmpty && decl.params.isEmpty) {
       continue;
     }
     final String heading = decl.title.isEmpty ? '' : ' ${decl.title}';
     sb
       ..writeln()
-      ..writeln('### `${decl.id}`$heading')
-      ..writeln()
-      ..writeln(decl.doc.trim());
+      ..writeln('### `${decl.id}`$heading');
+    if (decl.params.isNotEmpty) {
+      sb
+        ..writeln()
+        ..writeln('参数：')
+        ..writeln()
+        ..writeln('| 参数 | 类型 | 必填 | 缺省 | 说明 |')
+        ..writeln('|---|---|---|---|---|');
+      for (final CapabilityParamDeclaration param in decl.params) {
+        sb.writeln(
+          '| `${param.name}` | ${_paramTypeText(param)} | '
+          '${param.required ? "是" : "否"} | ${_paramDefaultText(param)} | '
+          '${_tableCellText(param.description)} |',
+        );
+      }
+    }
+    if (decl.doc.trim().isNotEmpty) {
+      sb
+        ..writeln()
+        ..writeln(decl.doc.trim());
+    }
   }
   return sb.toString();
 }

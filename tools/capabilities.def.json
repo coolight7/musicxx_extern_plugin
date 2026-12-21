@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "comment": "能力与广播的单一定义来源。tools/gen_contract.dart 由此生成 Dart 常量（capability_ids.g.dart）、C++ 头（capability_ids.g.h）与两份插件开发文档；改动后必须重新生成并提交生成物。\n\n能力（capabilities）= 调用方发一次请求、等一个结果：`impls` 说明有几个槽位（one = 后登记覆盖先登记；many = 多实现按 (层, priority, 登记顺序) 组成链），`merge` 只在 impls=many 且 phases 含 impl 时写，`phases` 省略 impl 表示实现固定由应用提供（插件只能注册 before / after）。\n\n能力的外部通道用三个可选的块表达，没有块 = 只能应用内部调：\n- `cli`：命令面能调（命令行、/cli、链接）；可选 `title`（命令标题，不写用声明的 title）、`consent`（从链接调时先问用户的原因，写一句为什么）。\n- `mcp`：进 MCP 工具表；可选 `name`（工具名，PascalCase，不写按 id 生成）、`format`（text / json，缺省 json）、`title` / `depict`（给模型看的说明）。\n- `plugin`：允许插件在 `musicxx.capability.call(id, args)` 里调；现在没有字段，写 `{}`。\n\n广播（broadcasts）= 所有者改了东西、通知所有关心的人：`cache` 区分事件（none）与快照（latest），`publish` 说明谁能发布（owner = 只有所有者 / anyone = 任何人都能发布），`pushOnSubscribe` 表示订阅时是否立刻收到当前值。\n\n广播可选的 `type` / `options` 只是值的类型与枚举取值提示（只用于文档与自省，不参与派发）。\n\n同一个 id 允许同时出现在两张表里（各自寻址、互不覆盖），现在没有这样的条目：`musicxx.app.foreground` / `musicxx.app.background` 曾经既是广播、又是切前后台的命令，广播那两条已删除（与 `musicxx.app.lifecycle` 重复），只留能力。声明了就代表主程序已经接入：没有实现的名字不写在这里。",
+  "version": 3,
+  "comment": "能力与广播的单一定义来源。tools/gen_contract.dart 由此生成 Dart 常量（capability_ids.g.dart）、C++ 头（capability_ids.g.h）与两份插件开发文档；改动后必须重新生成并提交生成物。\n\n能力（capabilities）= 调用方发一次请求、等一个结果：`impls` 说明有几个槽位（one = 后登记覆盖先登记；many = 多实现按 (层, priority, 登记顺序) 组成链），`merge` 只在 impls=many 且 phases 含 impl 时写，`phases` 省略 impl 表示实现固定由应用提供（插件只能注册 before / after）。\n\n能力的外部通道用三个可选的块表达，没有块 = 只能应用内部调：\n- `cli`：命令面能调（命令行、/cli、链接）；可选 `title`（命令标题，不写用声明的 title）、`consent`（从链接调时先问用户的原因，写一句为什么）。\n- `mcp`：进 MCP 工具表；可选 `name`（工具名，PascalCase，不写按 id 生成）、`format`（text / json，缺省 json）、`title` / `depict`（给模型看的说明）。\n- `plugin`：允许插件在 `musicxx.capability.call(id, args)` 里调；现在没有字段，写 `{}`。\n\n广播（broadcasts）= 所有者改了东西、通知所有关心的人：`cache` 区分事件（none）与快照（latest），`publish` 说明谁能发布（owner = 只有所有者 / anyone = 任何人都能发布），`pushOnSubscribe` 表示订阅时是否立刻收到当前值。\n\n广播可选的 `type` / `options` 只是值的类型与枚举取值提示（只用于文档与自省，不参与派发）。\n\n同一个 id 允许同时出现在两张表里（各自寻址、互不覆盖），现在没有这样的条目：`musicxx.app.foreground` / `musicxx.app.background` 曾经既是广播、又是切前后台的命令，广播那两条已删除（与 `musicxx.app.lifecycle` 重复），只留能力。声明了就代表主程序已经接入：没有实现的名字不写在这里。\n\n能力可选 `params` 数组声明入参：`name` / `type` / `description` / `required` / `defaultValue` / `minimum` / `maximum` / `options` / `itemType`（`required` 与 `defaultValue` 二选一；类型取 string / number / integer / boolean / enum / array / object / any）。生成物带这份声明，命令面与 MCP 共用；文档里的参数表也由它生成。",
   "capabilities": [
     {
       "id": "musicxx.player.beforePlaySong",
@@ -62,7 +62,29 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "载荷 `{sid, from, to, durationMs}`：应用**要把播放位置改到 `to`（毫秒）**时派发一次。拖动进度条、点歌词、快捷键快进快退、局域网控制、命令行 / 能力 / 脚本、恢复播放进度都会走这里。`from` = 改之前的进度，`durationMs` = 总时长（未知为 0），`sid` = 当前歌曲会话 id。**跳转本身由应用执行（实现固定），插件只能插手两头**：`before` 回答 `{\"patch\":{\"to\":60000}}` = 换这次的目标位置，`{\"action\":\"cancel\"}` = 这次不跳（界面回弹）；`after` 回答 `{\"value\":{\"patch\":{\"to\":60000}}}` = 改最终位置，`{\"action\":\"drop\"}` = 这次的值作废（仍按 `before` 之后的目标位置跳：这次改动已经做过了，后链拦不下它）。`impl` 阶段不开放（注册被拒，返回码 -4）：跳不跳不能让插件换掉。目标位置最终会被夹到 0~总时长。**异步派发、最多等 0.5 s**：超时或不回答 = 按原目标跳；等待期间切歌则本次裁决作废（插件不用自己判断 `sid`）。处理器里不要再调 `musicxx.player.seek`（会再派发一次）。"
+      "doc": "载荷 `{sid, from, to, durationMs}`：应用**要把播放位置改到 `to`（毫秒）**时派发一次。拖动进度条、点歌词、快捷键快进快退、局域网控制、命令行 / 能力 / 脚本、恢复播放进度都会走这里。`from` = 改之前的进度，`durationMs` = 总时长（未知为 0），`sid` = 当前歌曲会话 id。**跳转本身由应用执行（实现固定），插件只能插手两头**：`before` 回答 `{\"patch\":{\"to\":60000}}` = 换这次的目标位置，`{\"action\":\"cancel\"}` = 这次不跳（界面回弹）；`after` 回答 `{\"value\":{\"patch\":{\"to\":60000}}}` = 改最终位置，`{\"action\":\"drop\"}` = 这次的值作废（仍按 `before` 之后的目标位置跳：这次改动已经做过了，后链拦不下它）。`impl` 阶段不开放（注册被拒，返回码 -4）：跳不跳不能让插件换掉。目标位置最终会被夹到 0~总时长。**异步派发、最多等 0.5 s**：超时或不回答 = 按原目标跳；等待期间切歌则本次裁决作废（插件不用自己判断 `sid`）。处理器里不要再调 `musicxx.player.seek`（会再派发一次）。",
+      "params": [
+        {
+          "name": "positionMs",
+          "type": "integer",
+          "description": "目标位置（毫秒）",
+          "required": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "description": "目标位置（毫秒；与 positionMs 同义，MCP 用这个名）",
+          "required": false
+        },
+        {
+          "name": "percent",
+          "type": "number",
+          "description": "目标位置（占总时长的比例，0~1；没给位置时用它）",
+          "required": false,
+          "minimum": 0,
+          "maximum": 1
+        }
+      ]
     },
     {
       "id": "musicxx.player.volume",
@@ -298,7 +320,28 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "三个阶段都在同一条通道上（`before` / `impl` / `after`），载荷都带 `phase` 以便同一个处理器分辨自己被叫的阶段：`before` 是 `{point, phase, args, caller}`（回答 `{\"patch\": {\"args\": {...}}}` 改这次调用的参数、`{\"action\": \"cancel\"}` 这次不执行实现）、`impl` 是 `{point, phase, args, caller}`（回答见下）、`after` 是 `{point, phase, args, value, caller}`（回答 `{\"value\": ...}` 改最终结果、`{\"action\": \"drop\"}` 这次没有结果）。以下是实现链（`impl`）的规则：有人要算一个**外置插件声明的功能埋点**时派发一次（`point` = 功能埋点 id，`args` = 调用方给的参数，`caller` = 调用方插件 id，空串 = 应用自己或命令行）。这是**一条通用的实现通道**：插件声明的功能埋点共用它，而不是每个点各占一条能力 id（插件框架只认固定的能力表，见 docs/plugin-guide.md）。处理器只实现自己负责的点：不是自己的点直接返回空（空 = 不回答）；是自己的点就返回 `{\"patch\": {\"value\": <任意 JSON>}}` —— **必须用 `patch` 包一层**，插件框架的 firstNonNull 只在收到 `patch` 或 `action` 时才停止遍历，否则后面的处理器会覆盖你的结果。`value` 键就是“实现方给出了结果”的判据（值可以是 null，例如“算过了、结果是空”）。返回 `{\"action\":\"cancel\"}` 是拦下这次调用：这次不再问别的实现。**同一条通道上所有实现都会收到同一次调用**，请按 `point` 过滤，不要假设只有自己收到。不要回答自己发起的调用（`caller` 等于自己的插件 id 时返回空；SDK 糖会自动做）。主程序不设超时，最多等到调用方自己的动作超时；同一个功能埋点 + 同一个调用方的上一次调用没结束时，调用方拿到 `busy`。功能埋点由插件用动作 `musicxx.feature.point.define` 声明、`musicxx.feature.point.undefine` 收回，声明跟着插件生命周期走。"
+      "doc": "三个阶段都在同一条通道上（`before` / `impl` / `after`），载荷都带 `phase` 以便同一个处理器分辨自己被叫的阶段：`before` 是 `{point, phase, args, caller}`（回答 `{\"patch\": {\"args\": {...}}}` 改这次调用的参数、`{\"action\": \"cancel\"}` 这次不执行实现）、`impl` 是 `{point, phase, args, caller}`（回答见下）、`after` 是 `{point, phase, args, value, caller}`（回答 `{\"value\": ...}` 改最终结果、`{\"action\": \"drop\"}` 这次没有结果）。以下是实现链（`impl`）的规则：有人要算一个**外置插件声明的功能埋点**时派发一次（`point` = 功能埋点 id，`args` = 调用方给的参数，`caller` = 调用方插件 id，空串 = 应用自己或命令行）。这是**一条通用的实现通道**：插件声明的功能埋点共用它，而不是每个点各占一条能力 id（插件框架只认固定的能力表，见 docs/plugin-guide.md）。处理器只实现自己负责的点：不是自己的点直接返回空（空 = 不回答）；是自己的点就返回 `{\"patch\": {\"value\": <任意 JSON>}}` —— **必须用 `patch` 包一层**，插件框架的 firstNonNull 只在收到 `patch` 或 `action` 时才停止遍历，否则后面的处理器会覆盖你的结果。`value` 键就是“实现方给出了结果”的判据（值可以是 null，例如“算过了、结果是空”）。返回 `{\"action\":\"cancel\"}` 是拦下这次调用：这次不再问别的实现。**同一条通道上所有实现都会收到同一次调用**，请按 `point` 过滤，不要假设只有自己收到。不要回答自己发起的调用（`caller` 等于自己的插件 id 时返回空；SDK 糖会自动做）。主程序不设超时，最多等到调用方自己的动作超时；同一个功能埋点 + 同一个调用方的上一次调用没结束时，调用方拿到 `busy`。功能埋点由插件用动作 `musicxx.feature.point.define` 声明、`musicxx.feature.point.undefine` 收回，声明跟着插件生命周期走。",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "功能埋点 id（见 `musicxx.feature.point.list`）",
+          "required": true
+        },
+        {
+          "name": "args",
+          "type": "object",
+          "description": "交给实现的参数（键由该功能埋点定义）",
+          "required": false
+        },
+        {
+          "name": "refresh",
+          "type": "boolean",
+          "description": "跳过值缓存重新算",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.app.foreground",
@@ -471,7 +514,17 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "应用内音量（0~1；大于 1 按百分比处理）",
+          "required": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      ]
     },
     {
       "id": "musicxx.player.setSpeed",
@@ -487,7 +540,17 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "speed",
+          "type": "number",
+          "description": "播放速度（1 = 原速）",
+          "required": true,
+          "minimum": 0.25,
+          "maximum": 8
+        }
+      ]
     },
     {
       "id": "musicxx.player.setPitch",
@@ -503,7 +566,17 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pitch",
+          "type": "number",
+          "description": "音调（1 = 原调）",
+          "required": true,
+          "minimum": 0.25,
+          "maximum": 2
+        }
+      ]
     },
     {
       "id": "musicxx.player.setQuality",
@@ -519,7 +592,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "quality",
+          "type": "string",
+          "description": "音质（AudioQuality_e 的名字）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.player.setLoopMode",
@@ -535,7 +616,16 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "mode",
+          "type": "enum",
+          "description": "播放模式（PlaylistLoopMode_e 的名字）",
+          "required": true,
+          "options": ["Order", "RealRand", "Only", "SimulateRand", "SimulateRandReflush"]
+        }
+      ]
     },
     {
       "id": "musicxx.player.mpv.get",
@@ -555,7 +645,15 @@
         "format": "json"
       },
       "plugin": {},
-      "doc": "参数 `name`（mpv 属性名，原样交给 mpv）。返回 `{ok, name, value}`，`value` 是 mpv 的文本形态（布尔是 yes / no）。**不做禁读**：`http-header-fields`（当前音源的请求头）、`path`（解析后的播放地址）也能读，里面可能有 token / cookie。节点型属性（`track-list` / `chapter-list`）要读子属性路径（`track-list/0/codec`），读不了时 `error` 是 `invalid_argument`。**高危接口**：直接操作播放内核，写错、执行错命令的后果由调用方承担（见 `docs/plugin-api.md` 的「mpv 控制接口」）。要观察属性变化就订阅广播 `musicxx.player.mpv.<属性名>`，不用调这条能力。"
+      "doc": "参数 `name`（mpv 属性名，原样交给 mpv）。返回 `{ok, name, value}`，`value` 是 mpv 的文本形态（布尔是 yes / no）。**不做禁读**：`http-header-fields`（当前音源的请求头）、`path`（解析后的播放地址）也能读，里面可能有 token / cookie。节点型属性（`track-list` / `chapter-list`）要读子属性路径（`track-list/0/codec`），读不了时 `error` 是 `invalid_argument`。**高危接口**：直接操作播放内核，写错、执行错命令的后果由调用方承担（见 `docs/plugin-api.md` 的「mpv 控制接口」）。要观察属性变化就订阅广播 `musicxx.player.mpv.<属性名>`，不用调这条能力。",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "mpv 属性名（原样交给 mpv，节点型属性用 `track-list/0/codec` 这种路径）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.player.mpv.set",
@@ -575,7 +673,21 @@
         "format": "json"
       },
       "plugin": {},
-      "doc": "参数 `name` / `value`（都是文本；布尔写 `yes` / `no`）。返回 `{ok, name, value, mpvCode}`，`mpvCode` 是 libmpv 的返回（0 = 成功）。**不判断属性归属**：`volume` / `pause` / `time-pos` / `af` / `demuxer-cache-dir` 这类会和应用抢同一个值、或往磁盘写东西的属性也能写；应用自管的属性写完之后界面与设置里的值不会跟着变（下一次应用设置会覆盖回来）。要长期生效的滤镜用 `musicxx.player.mpv.filter`（按槽位加），直接写 `af` 是整串替换。**高危接口**：后果由调用方承担。"
+      "doc": "参数 `name` / `value`（都是文本；布尔写 `yes` / `no`）。返回 `{ok, name, value, mpvCode}`，`mpvCode` 是 libmpv 的返回（0 = 成功）。**不判断属性归属**：`volume` / `pause` / `time-pos` / `af` / `demuxer-cache-dir` 这类会和应用抢同一个值、或往磁盘写东西的属性也能写；应用自管的属性写完之后界面与设置里的值不会跟着变（下一次应用设置会覆盖回来）。要长期生效的滤镜用 `musicxx.player.mpv.filter`（按槽位加），直接写 `af` 是整串替换。**高危接口**：后果由调用方承担。",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "mpv 属性名",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "要写的值（文本；布尔写 yes / no）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.player.mpv.command",
@@ -595,7 +707,16 @@
         "format": "json"
       },
       "plugin": {},
-      "doc": "动词 `command` 是 mpv 自己的说法（`mpv_command`）：这条能力就是「执行一条 mpv 命令」，不另起语义动词。参数 `args`（字符串数组，第一项是命令名，后面是参数，至少 1 项），原样交给 `mpv_command_async`。**没有白名单**：`run` / `subprocess`（执行本机程序）、`loadfile`（换片源）、`screenshot-to-file` / `dump-cache`（写任意路径）、`script-*`、`quit`、`playlist-*` 都会真的执行。返回 `{ok, command, mpvCode}`。不支持「一整行文本」的写法（libmpv 只有同步的 `mpv_command_string`，本接口只用异步接口）。**高危接口**：后果由调用方承担。"
+      "doc": "动词 `command` 是 mpv 自己的说法（`mpv_command`）：这条能力就是「执行一条 mpv 命令」，不另起语义动词。参数 `args`（字符串数组，第一项是命令名，后面是参数，至少 1 项），原样交给 `mpv_command_async`。**没有白名单**：`run` / `subprocess`（执行本机程序）、`loadfile`（换片源）、`screenshot-to-file` / `dump-cache`（写任意路径）、`script-*`、`quit`、`playlist-*` 都会真的执行。返回 `{ok, command, mpvCode}`。不支持「一整行文本」的写法（libmpv 只有同步的 `mpv_command_string`，本接口只用异步接口）。**高危接口**：后果由调用方承担。",
+      "params": [
+        {
+          "name": "args",
+          "type": "array",
+          "description": "mpv 命令的参数数组（第一项是命令名，例如 [\"frame-step\"]）",
+          "required": true,
+          "itemType": "string"
+        }
+      ]
     },
     {
       "id": "musicxx.player.mpv.filter",
@@ -615,7 +736,37 @@
         "format": "json"
       },
       "plugin": {},
-      "doc": "动词 `filter` 是 mpv 自己的说法（`af` / `vf` 的滤镜链）：这条能力管的就是滤镜槽位。参数 `action`（`set` / `remove` / `list`，缺省 `set`）、`target`（`audio` / `video`，缺省 `audio`）、`name`（槽位名，1~64 位字母数字与 `_ - .`）、`value`（滤镜串，`set` 必填）。插件调用时槽位键自动加 `plugin:<插件 id>:` 前缀，两个插件不会撞名、卸载时按前缀摘掉；应用自己的三段（均衡器 / 音效 / 音调）排在插件槽位前面。写入被 mpv 拒绝时先把槽位还原再写一次，应用原本的音效仍然生效。返回 `{ok, target, name, slot, value, chain}`；`list` 返回 `{ok, audio:{槽位:滤镜串}, video:{...}}`。**高危接口**：滤镜串写错的后果由调用方承担。"
+      "doc": "动词 `filter` 是 mpv 自己的说法（`af` / `vf` 的滤镜链）：这条能力管的就是滤镜槽位。参数 `action`（`set` / `remove` / `list`，缺省 `set`）、`target`（`audio` / `video`，缺省 `audio`）、`name`（槽位名，1~64 位字母数字与 `_ - .`）、`value`（滤镜串，`set` 必填）。插件调用时槽位键自动加 `plugin:<插件 id>:` 前缀，两个插件不会撞名、卸载时按前缀摘掉；应用自己的三段（均衡器 / 音效 / 音调）排在插件槽位前面。写入被 mpv 拒绝时先把槽位还原再写一次，应用原本的音效仍然生效。返回 `{ok, target, name, slot, value, chain}`；`list` 返回 `{ok, audio:{槽位:滤镜串}, video:{...}}`。**高危接口**：滤镜串写错的后果由调用方承担。",
+      "params": [
+        {
+          "name": "action",
+          "type": "enum",
+          "description": "加 / 删槽位，或列当前槽位",
+          "required": false,
+          "defaultValue": "set",
+          "options": ["set", "remove", "list"]
+        },
+        {
+          "name": "target",
+          "type": "enum",
+          "description": "音频滤镜（af）或视频滤镜（vf）",
+          "required": false,
+          "defaultValue": "audio",
+          "options": ["audio", "video"]
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "槽位名（1~64 位字母数字与 _ - .；list 时不用）",
+          "required": false
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "滤镜串（set 必填，例如 stereotools=mlev=1:slev=1.8）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.list",
@@ -647,7 +798,44 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "歌单 pid",
+          "required": true
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "歌单类型提示（local / 其它）；pid 不在当前歌单表里时用它构造",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "最多返回几首",
+          "required": false,
+          "defaultValue": 200,
+          "minimum": 1
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "description": "从第几首开始",
+          "required": false,
+          "defaultValue": 0,
+          "minimum": 0
+        },
+        {
+          "name": "detail",
+          "type": "boolean",
+          "description": "给完整字段（改歌信息前先读一遍用）",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.play",
@@ -663,7 +851,22 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "歌单 pid",
+          "required": true
+        },
+        {
+          "name": "index",
+          "type": "integer",
+          "description": "从第几首开始（缺省 / 越界都是第一首）",
+          "required": false,
+          "minimum": 0
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.addSong",
@@ -679,7 +882,35 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "目标歌单 pid",
+          "required": true
+        },
+        {
+          "name": "songs",
+          "type": "array",
+          "description": "要加的歌（与 song 二选一）",
+          "required": false,
+          "itemType": "any"
+        },
+        {
+          "name": "song",
+          "type": "any",
+          "description": "单首写成对象（与 songs 二选一）",
+          "required": false
+        },
+        {
+          "name": "dedup",
+          "type": "boolean",
+          "description": "跳过已经在歌单里的歌",
+          "required": false,
+          "defaultValue": true
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.removeSong",
@@ -695,7 +926,28 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "歌单 pid",
+          "required": true
+        },
+        {
+          "name": "sid",
+          "type": "integer",
+          "description": "要删的一首（与 sids 二选一）",
+          "required": false
+        },
+        {
+          "name": "sids",
+          "type": "array",
+          "description": "要删的多首 sid",
+          "required": false,
+          "itemType": "any"
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.create",
@@ -711,7 +963,42 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "新建一张本地（`type: local`，缺省）或在线（`type: net`，需要先登录）歌单；`songs` 的写法与 `musicxx.songlist.addSong` 完全一样（建完顺手加进去）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将新建一张歌单**时派发一次，插件可以改这次提交的信息或拦下。载荷 `{pid, type, name, depict, access, accessName, hasPasswd, icon, sort, sortType, sortReverse, songCount, caller}`：`pid` 是 0（还没有 pid），`type` 是 `local` / `net`，`access` 是 `0` / `100` / `200`（对应 `accessName` 的 `private` / `protected` / `public`），`hasPasswd` = 有没有设访问密码（**密码正文不交给插件**，要改就在 `patch.passwd` 里给新值），`icon` = 封面来源（本地路径或 http(s) 链接，空串 = 没有封面），`sort` / `sortType` / `sortReverse` = 歌单自己的排序方式，`songCount` = 曲目数，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次新建的插件 id）。回答 `{\"patch\":{\"name\":\"…\",\"depict\":\"…\",\"access\":\"public\",\"passwd\":\"…\",\"icon\":\"…\",\"sort\":\"name\",\"sortReverse\":true}}` 改这次提交的信息（按界面同一套规则校验：名称 1~50 字符、密码 4~10 位数字字母、封面本地路径要存在；不合法的字段保持原值），`{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不新建（界面把 `reason` 提示给用户，外部调用拿到 `error: canceled`）。异步派发、最多等 5 s：超时或不回答 = 按原信息提交。范围：新建歌单页（在线 / 本地）、按文件夹批量导入新歌单、本能力（命令行 / MCP / 链接 / 插件调用都会经过）。注意：**新建本地歌单时可见性会被固定成「公开」**，插件改 `access` 对本地歌单没有效果。"
+      "doc": "新建一张本地（`type: local`，缺省）或在线（`type: net`，需要先登录）歌单；`songs` 的写法与 `musicxx.songlist.addSong` 完全一样（建完顺手加进去）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将新建一张歌单**时派发一次，插件可以改这次提交的信息或拦下。载荷 `{pid, type, name, depict, access, accessName, hasPasswd, icon, sort, sortType, sortReverse, songCount, caller}`：`pid` 是 0（还没有 pid），`type` 是 `local` / `net`，`access` 是 `0` / `100` / `200`（对应 `accessName` 的 `private` / `protected` / `public`），`hasPasswd` = 有没有设访问密码（**密码正文不交给插件**，要改就在 `patch.passwd` 里给新值），`icon` = 封面来源（本地路径或 http(s) 链接，空串 = 没有封面），`sort` / `sortType` / `sortReverse` = 歌单自己的排序方式，`songCount` = 曲目数，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次新建的插件 id）。回答 `{\"patch\":{\"name\":\"…\",\"depict\":\"…\",\"access\":\"public\",\"passwd\":\"…\",\"icon\":\"…\",\"sort\":\"name\",\"sortReverse\":true}}` 改这次提交的信息（按界面同一套规则校验：名称 1~50 字符、密码 4~10 位数字字母、封面本地路径要存在；不合法的字段保持原值），`{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不新建（界面把 `reason` 提示给用户，外部调用拿到 `error: canceled`）。异步派发、最多等 5 s：超时或不回答 = 按原信息提交。范围：新建歌单页（在线 / 本地）、按文件夹批量导入新歌单、本能力（命令行 / MCP / 链接 / 插件调用都会经过）。注意：**新建本地歌单时可见性会被固定成「公开」**，插件改 `access` 对本地歌单没有效果。",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "歌单名称",
+          "required": true
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "`local`（本地）或 `net` / `online`（在线，需要先登录）",
+          "required": false,
+          "defaultValue": "local"
+        },
+        {
+          "name": "songs",
+          "type": "array",
+          "description": "顺手加进来的歌（与 song 二选一）",
+          "required": false,
+          "itemType": "any"
+        },
+        {
+          "name": "song",
+          "type": "any",
+          "description": "单首写成对象（与 songs 二选一）",
+          "required": false
+        },
+        {
+          "name": "dedup",
+          "type": "boolean",
+          "description": "跳过已经在歌单里的歌",
+          "required": false,
+          "defaultValue": true
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.update",
@@ -727,7 +1014,59 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将提交这张歌单的信息**时派发一次，插件可以改这次提交的信息或拦下。载荷与回答格式同 `musicxx.songlist.create` 的拦截段落（`pid` > 0，`type` 是这张歌单的类型，其余字段是**即将提交的整份信息**，不是只给改动的字段）。范围：歌单编辑页（名称 / 简介 / 可见性 / 访问密码 / 封面）、歌曲列表页的排序方式与音源绑定保存、歌单脚本绑定、本能力。**保存歌曲内容（加歌 / 删歌 / 同步原音源合并）不派发这个阶段**。`{\"action\":\"cancel\"}` = 这次不保存（界面提示 `reason`，改了的东西留在界面上不回滚）。"
+      "doc": "参数 `{pid, name?, depict?, access?, passwd?, icon?, sort?, sortReverse?}`：`pid` 必填，其余只写要改的字段。`name` 与 `passwd` 用界面同一套规则校验（`PlaylistStore.reg_playlist_name` / `reg_playlist_passwd`）；`access` 收 `private` / `protected` / `public`，`protected` 时校验密码；`icon` 给本地绝对路径或 http(s) 链接，空串 = 清空封面（只写来源，不复制、不上传）；`sort` 收 `custom` / `name` / `artist` / `album` / `year` / `size` / `fileName` / `createdTime` / `lastedTime` / `appendTime` / `duration`，`sortReverse` 为真表示倒序。改的是歌单自己的排序方式（不是当前播放队列，队列请用局域网控制指令 `SetPlaylistSort` 或界面）。可改 = 本地歌单、自己创建的在线歌单（「我喜欢」也算自己的）；收藏的别人的在线歌单不可改。保存本地写库、在线提交服务端（`post_setListInfo`）。回答 `{ok, pid, name, type: local|net, access, sortType, sortReverse, total, changed:[字段名…]}`；失败回答 `{ok: false, error: …}`，`error` 取 `invalid_argument`（参数不合法）/ `not_found`（没有这张歌单）/ `not_allowed`（不是自己的歌单）/ `failed`（保存失败）。\n\n**提交前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：主程序**即将提交这张歌单的信息**时派发一次，插件可以改这次提交的信息或拦下。载荷与回答格式同 `musicxx.songlist.create` 的拦截段落（`pid` > 0，`type` 是这张歌单的类型，其余字段是**即将提交的整份信息**，不是只给改动的字段）。范围：歌单编辑页（名称 / 简介 / 可见性 / 访问密码 / 封面）、歌曲列表页的排序方式与音源绑定保存、歌单脚本绑定、本能力。**保存歌曲内容（加歌 / 删歌 / 同步原音源合并）不派发这个阶段**。`{\"action\":\"cancel\"}` = 这次不保存（界面提示 `reason`，改了的东西留在界面上不回滚）。",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "要改的歌单 pid",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "新名称（1~50 个字符）",
+          "required": false
+        },
+        {
+          "name": "depict",
+          "type": "string",
+          "description": "简介（空串 = 清空）",
+          "required": false
+        },
+        {
+          "name": "access",
+          "type": "enum",
+          "description": "可见性",
+          "required": false,
+          "options": ["private", "protected", "public"]
+        },
+        {
+          "name": "passwd",
+          "type": "string",
+          "description": "访问密码（access 为 protected 时 4~10 位数字字母）",
+          "required": false
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "description": "封面：本地绝对路径或 http(s) 链接，空串 = 清空",
+          "required": false
+        },
+        {
+          "name": "sort",
+          "type": "enum",
+          "description": "歌单自己的排序方式（不是当前播放队列）",
+          "required": false,
+          "options": ["custom", "name", "artist", "album", "year", "size", "fileName", "createdTime", "lastedTime", "appendTime", "duration"]
+        },
+        {
+          "name": "sortReverse",
+          "type": "boolean",
+          "description": "倒序",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.updateSong",
@@ -759,7 +1098,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。\n\n**删除之前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：载荷 `{pid, type, name, songCount, unstarred, current, caller}`：`unstarred` 为真表示收藏的别人的在线歌单这次是**取消收藏**（歌单在服务器上还在），`current` 为真表示它正好是当前播放队列，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次删除的插件 id）。只认 `{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不删除（界面把 `reason` 提示给用户）；别的回答都不影响删除。范围：歌单列表页的勾选删除、本能力。"
+      "doc": "参数 `{pid}`（必填）。本地歌单删库记录与它的歌曲列表；自己创建的在线歌单删服务端记录；收藏的别人的在线歌单是**取消收藏**（`unstarred: true`，歌单在服务器上仍然存在）——两者与界面列表里的删除/移除是同一套语义。不能删的：「我喜欢」（`invalid_state`）、历史 / 临时 / 排行榜这类内置列表（`not_allowed`）、正在同步音源的歌单（`busy`）、找不到的 pid（`not_found`）。删掉的正好是当前播放队列对应的歌单时返回 `current: true`，正在播的歌不受影响。回答 `{ok, pid, name, type: local|net, removed: true, unstarred, current}`；失败回答 `{ok: false, error: …}`（错误名同上，另加 `busy` / `invalid_state`）。\n\n**删除之前的拦截**（能力阶段只有 `before`：实现固定由应用提供，`impl` 不对插件开放）：载荷 `{pid, type, name, songCount, unstarred, current, caller}`：`unstarred` 为真表示收藏的别人的在线歌单这次是**取消收藏**（歌单在服务器上还在），`current` 为真表示它正好是当前播放队列，`caller` = 谁发起（空串 = 界面或应用自己，非空 = 触发这次删除的插件 id）。只认 `{\"action\":\"cancel\",\"reason\":\"…\"}` = 这次不删除（界面把 `reason` 提示给用户）；别的回答都不影响删除。范围：歌单列表页的勾选删除、本能力。",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "要删的歌单 pid",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.songlist.favorite",
@@ -791,7 +1138,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "pid",
+          "type": "integer",
+          "description": "要同步的歌单 pid",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.playlist.listSongs",
@@ -807,7 +1162,32 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "最多返回几首",
+          "required": false,
+          "defaultValue": 200,
+          "minimum": 1
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "description": "从第几首开始",
+          "required": false,
+          "defaultValue": 0,
+          "minimum": 0
+        },
+        {
+          "name": "detail",
+          "type": "boolean",
+          "description": "给完整字段（改歌信息前先读一遍用）",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.playlist.playSong",
@@ -823,7 +1203,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "sid",
+          "type": "integer",
+          "description": "当前播放列表里的歌曲 sid",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.playlist.addSong",
@@ -839,7 +1227,35 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "songs",
+          "type": "array",
+          "description": "要加的歌（与 song 二选一）",
+          "required": false,
+          "itemType": "any"
+        },
+        {
+          "name": "song",
+          "type": "any",
+          "description": "单首写成对象（与 songs 二选一）",
+          "required": false
+        },
+        {
+          "name": "dedup",
+          "type": "boolean",
+          "description": "跳过已经在播放列表里的歌",
+          "required": false,
+          "defaultValue": true
+        },
+        {
+          "name": "afterSid",
+          "type": "integer",
+          "description": "插到这一首后面（缺省插在最前）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.playlist.removeSong",
@@ -855,7 +1271,22 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "sid",
+          "type": "integer",
+          "description": "要删的一首（与 sids 二选一）",
+          "required": false
+        },
+        {
+          "name": "sids",
+          "type": "array",
+          "description": "要删的多首 sid",
+          "required": false,
+          "itemType": "any"
+        }
+      ]
     },
     {
       "id": "musicxx.playlist.updateSong",
@@ -887,7 +1318,23 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "最多返回几行（0 = 全部）",
+          "required": false,
+          "minimum": 0
+        },
+        {
+          "name": "word",
+          "type": "boolean",
+          "description": "带逐字时间",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.lyric.current.update",
@@ -903,7 +1350,23 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "lrcid",
+          "type": "integer",
+          "description": "拟声云歌词 id（只接受云歌词）",
+          "required": false
+        },
+        {
+          "name": "offsetMs",
+          "type": "number",
+          "description": "这首歌的歌词偏移（毫秒，±600000）",
+          "required": false,
+          "minimum": -600000,
+          "maximum": 600000
+        }
+      ]
     },
     {
       "id": "musicxx.lyric.current.updateContent",
@@ -919,7 +1382,21 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "lrc",
+          "type": "string",
+          "description": "新的歌词文本（与 content 二选一）",
+          "required": false
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "description": "新的歌词文本（与 lrc 同义）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.lyric.getBySrc",
@@ -935,7 +1412,48 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "src",
+          "type": "string",
+          "description": "歌词来源（与 type 一起给）",
+          "required": false
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "歌词来源类型名",
+          "required": false
+        },
+        {
+          "name": "lrcid",
+          "type": "integer",
+          "description": "拟声云歌词 id（与 type + src 二选一）",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "最多返回几行（0 = 全部）",
+          "required": false,
+          "minimum": 0
+        },
+        {
+          "name": "word",
+          "type": "boolean",
+          "description": "带逐字时间",
+          "required": false,
+          "defaultValue": false
+        },
+        {
+          "name": "refresh",
+          "type": "boolean",
+          "description": "跳过缓存重新读",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.lyric.search",
@@ -951,7 +1469,47 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "keyword",
+          "type": "string",
+          "description": "搜索词（与 name + artist 二选一）",
+          "required": false
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "description": "搜索词（与 keyword 同义）",
+          "required": false
+        },
+        {
+          "name": "info",
+          "type": "string",
+          "description": "整条搜索串（给了就不再看歌名歌手）",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "歌名",
+          "required": false
+        },
+        {
+          "name": "artist",
+          "type": "string",
+          "description": "歌手",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "最多几条结果",
+          "required": false,
+          "defaultValue": 20,
+          "minimum": 1
+        }
+      ]
     },
     {
       "id": "musicxx.ui.toast",
@@ -967,7 +1525,27 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "提示文字（与 message 同义）",
+          "required": false
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "description": "提示文字（与 text 同义）",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "description": "`error` 时用错误样式，其余是普通轻提示",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.dialog",
@@ -983,7 +1561,46 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "标题",
+          "required": false
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "description": "正文（与 blocks 二选一）",
+          "required": false
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "description": "正文（与 content 同义）",
+          "required": false
+        },
+        {
+          "name": "blocks",
+          "type": "array",
+          "description": "富内容块（与 content 二选一）",
+          "required": false,
+          "itemType": "any"
+        },
+        {
+          "name": "textConfirm",
+          "type": "string",
+          "description": "确认键文字",
+          "required": false
+        },
+        {
+          "name": "textCancel",
+          "type": "string",
+          "description": "取消键文字",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.overlay.show",
@@ -1029,7 +1646,21 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "route",
+          "type": "string",
+          "description": "页面地址（官方路由名，或 `ext://<插件id>/<内容 id>`）",
+          "required": true
+        },
+        {
+          "name": "arguments",
+          "type": "object",
+          "description": "交给页面的参数",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.playing.openMenu",
@@ -1106,7 +1737,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "fontFamily",
+          "type": "string",
+          "description": "要用的字体名（空串 = 恢复默认）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.getFontFamily",
@@ -1202,7 +1841,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。\n\n回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。"
+      "doc": "参数 `{visible}`：布尔开关（也接受 `1` / `0` / `true` / `false` 文本）。控制全应用列表右侧的索引栏（歌曲 / 歌单 / 目录 / 音乐云盘列表）显示还是隐藏；**只存在内存里**，应用重启回到显示（`true`），也没有设置页的开关。改完发布广播 `musicxx.ui.indexBarVisible`。\n\n回答 `{ok: true, visible}`；`visible` 解析不出布尔时返回失败并说明原因。",
+      "params": [
+        {
+          "name": "visible",
+          "type": "boolean",
+          "description": "true = 显示列表索引栏，false = 隐藏",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.theme.setCurrent",
@@ -1266,7 +1913,34 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "family",
+          "type": "string",
+          "description": "注册到主程序的字体名",
+          "required": true
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "description": "字体文件路径（与 data 二选一）",
+          "required": false
+        },
+        {
+          "name": "data",
+          "type": "string",
+          "description": "字体字节的 base64（与 path 二选一）",
+          "required": false
+        },
+        {
+          "name": "apply",
+          "type": "boolean",
+          "description": "加载后立即使用（false = 只注册）",
+          "required": false,
+          "defaultValue": true
+        }
+      ]
     },
     {
       "id": "musicxx.storage.get",
@@ -1419,7 +2093,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "slot",
+          "type": "string",
+          "description": "只看一个槽位（缺省看全部）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.slot.current",
@@ -1435,7 +2117,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "slot",
+          "type": "string",
+          "description": "槽位 id（缺省用默认槽位）",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.ui.slot.set",
@@ -1453,7 +2143,21 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数：`slot`（槽位 id，缺省是播放页背景 `player.background`；还可以是 `player.icon` / `player.visualizer`）；`id`（候选 id：内置项 `musicxx.*`、插件项 `plugin.<插件id>.<名字>`，以及 `musicxx.default` 写回默认值、`musicxx.previous` 交还控制权）。**切换本身由应用执行（`impl` 只有应用一个实现）**：`before` 回答 `{\"patch\":{\"id\":\"musicxx.auto\",\"slot\":\"player.icon\"}}` 换这次的目标，`{\"action\":\"cancel\"}` = 这次不换；`after` 拿到结果（`{ok, slot, id}`）后可以 `value` 改写或 `drop` 作废。**所有入口都走这一条能力**：设置页 / 动效页 / 插件按钮 / 命令行 / MCP 都是同一个调用点，所以插件把样式切走这件事也能在后面改回来。失败码：`unknown_slot` / `invalid_argument` / `failed`（候选不存在或不可用时 `error` 是原因）。"
+      "doc": "参数：`slot`（槽位 id，缺省是播放页背景 `player.background`；还可以是 `player.icon` / `player.visualizer`）；`id`（候选 id：内置项 `musicxx.*`、插件项 `plugin.<插件id>.<名字>`，以及 `musicxx.default` 写回默认值、`musicxx.previous` 交还控制权）。**切换本身由应用执行（`impl` 只有应用一个实现）**：`before` 回答 `{\"patch\":{\"id\":\"musicxx.auto\",\"slot\":\"player.icon\"}}` 换这次的目标，`{\"action\":\"cancel\"}` = 这次不换；`after` 拿到结果（`{ok, slot, id}`）后可以 `value` 改写或 `drop` 作废。**所有入口都走这一条能力**：设置页 / 动效页 / 插件按钮 / 命令行 / MCP 都是同一个调用点，所以插件把样式切走这件事也能在后面改回来。失败码：`unknown_slot` / `invalid_argument` / `failed`（候选不存在或不可用时 `error` 是原因）。",
+      "params": [
+        {
+          "name": "slot",
+          "type": "string",
+          "description": "槽位 id（缺省用默认槽位）",
+          "required": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "description": "候选 id（见 `musicxx.ui.slot.list`）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.ui.slot.info",
@@ -1516,7 +2220,27 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "参数：style（mask 浅色遮罩样式，默认 / neumorphism 常规轻拟物，未知值按 mask）；colors（对象，main 普通色 / cross 减淡色 / block 块背景色，颜色串 #rrggbb 或 #aarrggbb，缺的用主题默认补齐；给了 colors 就一定用遮罩样式）；clear: true 清空回主题默认。**三色怎么用由应用执行（`impl` 只有应用一个实现）**：`before` 可以 `patch.colors` / `patch.style` 改这次的值或 `cancel`，`after` 拿到结果后可以 `value` 改写或 `drop`。失败码：not_active = 调用方不是当前生效的播放页背景插件；not_selected = 它的背景样式当前没被选中；invalid_argument = 参数非法。生效项换人 / 插件停用 / 卸载时应用会自动清空；同一个插件里切歌、切昼夜不清。"
+      "doc": "参数：style（mask 浅色遮罩样式，默认 / neumorphism 常规轻拟物，未知值按 mask）；colors（对象，main 普通色 / cross 减淡色 / block 块背景色，颜色串 #rrggbb 或 #aarrggbb，缺的用主题默认补齐；给了 colors 就一定用遮罩样式）；clear: true 清空回主题默认。**三色怎么用由应用执行（`impl` 只有应用一个实现）**：`before` 可以 `patch.colors` / `patch.style` 改这次的值或 `cancel`，`after` 拿到结果后可以 `value` 改写或 `drop`。失败码：not_active = 调用方不是当前生效的播放页背景插件；not_selected = 它的背景样式当前没被选中；invalid_argument = 参数非法。生效项换人 / 插件停用 / 卸载时应用会自动清空；同一个插件里切歌、切昼夜不清。",
+      "params": [
+        {
+          "name": "style",
+          "type": "string",
+          "description": "mask（默认）/ neumorphism",
+          "required": false
+        },
+        {
+          "name": "colors",
+          "type": "object",
+          "description": "{main?, cross?, block?}，颜色串 #rrggbb 或 #aarrggbb",
+          "required": false
+        },
+        {
+          "name": "clear",
+          "type": "boolean",
+          "description": "true = 清空回主题默认",
+          "required": false
+        }
+      ]
     },
     {
       "id": "musicxx.player.audioEffect.list",
@@ -1564,7 +2288,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": "`id` 必须来自 `musicxx.player.audioEffect.list`；未知 id 返回 `unknown_item`。设置会写库并立即应用（写 mpv `af`，与界面里选音效完全同一条路）。音效与均衡器、自定义音调互斥：选用音效会关掉均衡器；带 `pitch` 的音效会先把用户音调复位。`enabled` 为假表示『音效』插件没启用，配置已写入但当前不生效。停用 / 卸载插件后选中的插件音效会回退成「没有音效」。"
+      "doc": "`id` 必须来自 `musicxx.player.audioEffect.list`；未知 id 返回 `unknown_item`。设置会写库并立即应用（写 mpv `af`，与界面里选音效完全同一条路）。音效与均衡器、自定义音调互斥：选用音效会关掉均衡器；带 `pitch` 的音效会先把用户音调复位。`enabled` 为假表示『音效』插件没启用，配置已写入但当前不生效。停用 / 卸载插件后选中的插件音效会回退成「没有音效」。",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "音效 id（`musicxx.<短名>` 或插件 UI 项 id；`musicxx.none` = 取消）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.media.palette.get",
@@ -1580,7 +2312,16 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "force",
+          "type": "boolean",
+          "description": "跳过缓存重新取色",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.media.cover",
@@ -1711,7 +2452,23 @@
         "format": "text"
       },
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "part",
+          "type": "string",
+          "description": "要读的段（缺省 all）",
+          "required": false,
+          "defaultValue": "all"
+        },
+        {
+          "name": "refresh",
+          "type": "boolean",
+          "description": "重新探测（不用上次的结果）",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.feature.point.list",
@@ -1727,7 +2484,22 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "只看一个功能埋点（缺省看全部）",
+          "required": false
+        },
+        {
+          "name": "provided",
+          "type": "boolean",
+          "description": "只看有人提供实现的",
+          "required": false,
+          "defaultValue": false
+        }
+      ]
     },
     {
       "id": "musicxx.feature.point.define",
@@ -1849,7 +2621,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "description": "交给系统打开的地址（协议不限）",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.host.clipboard",
@@ -1865,7 +2645,15 @@
       "cache": "none",
       "cli": {},
       "plugin": {},
-      "doc": ""
+      "doc": "",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "要写入剪贴板的文本",
+          "required": true
+        }
+      ]
     },
     {
       "id": "musicxx.host.getPath",
