@@ -60,10 +60,6 @@ inline constexpr pluginxx::ui::ClientFieldMeta kClientFields[] = {
     {"maxFps", "int", "", ""},
     {"animate", "bool", "", "true"},
     {"resolutionScale", "float", "", "1"},
-    // musicxx.LocalVars
-    {"id", "string", "", ""},
-    {"values", "json", "", ""},
-    {"child", "item", "", ""},
     // musicxx.AnimatedBuilder
     {"values", "json", "", ""},
     {"maxFps", "int", "", ""},
@@ -104,13 +100,12 @@ inline constexpr pluginxx::ui::ClientBlockMeta kClientBlocks[] = {
     {"musicxx.SongListView", "musicxx", pluginxx::ui::AdaptRule::PlainTextMono, "", pluginxx::ui::ClientPlainTextKind::Items, "items", "", kClientFields + 13, 8},
     {"musicxx.AdaptLayout", "musicxx", pluginxx::ui::AdaptRule::Flatten, "rowBody", pluginxx::ui::ClientPlainTextKind::Blocks, "rowBody", "", kClientFields + 21, 7},
     {"musicxx.Shader", "musicxx", pluginxx::ui::AdaptRule::Skip, "", pluginxx::ui::ClientPlainTextKind::Fallback, "", "args", kClientFields + 28, 6},
-    {"musicxx.LocalVars", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 34, 3},
-    {"musicxx.AnimatedBuilder", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 37, 3},
-    {"musicxx.SizeTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 40, 5},
-    {"musicxx.FadeTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 45, 3},
-    {"musicxx.SlideTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 48, 5},
-    {"musicxx.ScaleTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 53, 5},
-    {"musicxx.RotationTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 58, 5},
+    {"musicxx.AnimatedBuilder", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 34, 3},
+    {"musicxx.SizeTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 37, 5},
+    {"musicxx.FadeTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 42, 3},
+    {"musicxx.SlideTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 45, 5},
+    {"musicxx.ScaleTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 50, 5},
+    {"musicxx.RotationTransition", "musicxx", pluginxx::ui::AdaptRule::Flatten, "child", pluginxx::ui::ClientPlainTextKind::Blocks, "child", "", kClientFields + 55, 5},
 };
 inline constexpr std::size_t kClientBlockCount =
     sizeof(kClientBlocks) / sizeof(kClientBlocks[0]);

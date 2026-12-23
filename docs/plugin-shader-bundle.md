@@ -19,7 +19,7 @@
 > `example_js_playing_bg` 一个插件就有十一个 bundle（背景七个 + 歌曲图内容四个），背景的两种用法各有一组：
 > - **封面类**（纹理来自当前歌曲封面）：「模糊」`shaders/heat.frag`、「沉浸」`shaders/card.frag`、
 >   「黑胶」`shaders/vinyl.frag`、「倒影」`shaders/reflection.frag`（立着的 3D 方形相框 + 底部木支架 +
->   地面倒影，`uDrag` 读背景自己的局部变量 `orbit`（`musicxx.LocalVars` + `GestureDetector`）转相机：
+>   地面倒影，`uDrag` 读背景自己声明的可写值 `orbit`（`ValueScope` + `GestureDetector`）转相机：
 >   左右绕相框，上下 ±15°）；
 > - **图案类**（不碰封面纹理）：「晶格」`shaders/bg.frag`（随机点最近邻切块，配色用主程序的 4 个绘制色）、
 >   **「光圈」**`shaders/ring.frag`（从正上方开始顺时针排 64 个点、一个点一个
@@ -562,7 +562,7 @@ musicxx.ui.content.register({
 - **`routes` 的取舍**：写了这个路由的项优先于“所有页面”的项；同一优先级里**注册顺序最靠后**的生效
   （同名重新注册 = 覆盖，保留原位置；注销后重新注册 = 新注册，排到最后）。只画一项，不叠加。
 - **根块就是画布**：直接写一块 `musicxx.Shader`（或 `Stack`）就铺满整页 —— 渲染层发现根块要铺满时
-  会给它紧约束（外面包 `musicxx.LocalVars` / 手势块这类透传包装块时看里面的子块）。
+  会给它紧约束（外面包 `ValueScope` / 手势块这类透传包装块时看里面的子块）。
   “用 `Expanded` 包一层”不需要（包了也照样能用，根上的 `Expanded` 会被解开）；
   把着色器放进滚动的 `Column` 里时仍要包 `Expanded`。
 - 想不显示就 `musicxx.ui.slot.unregister`；用户要关就停用插件或关闭『拟声++』。
@@ -706,12 +706,12 @@ void main() {
 
 - **`musicxx.*` 是框架/应用保留的**：派生来源（主题色 / 封面取色 / 频谱 / 环境量）与官方广播频道
   （`musicxx.ui.*` / `musicxx.theme.*` 这类，只能读）；插件不要用这个前缀声明自己的频道；
-- **其它名字（允许含 `.`）是自定义的**：`AnimatedBuilder.values` 里的局部通道，或广播频道的当前值
+- **其它名字（允许含 `.`）是自定义的**：`AnimatedBuilder.values` 的通道、`ValueScope` 声明的名字，或广播频道的当前值
   （应用登记的官方频道、插件自己声明并发布的 `plugin.<插件id>.<名>`）；名字里的 `.` 不再用来判别"系统还是自定义"；
-- `source` 取值的顺序：**局部作用域（最近一层 `AnimatedBuilder`）→ 广播频道当前值 → 派生来源**；
+- `source` 取值的顺序：**值作用域（最近一层 `AnimatedBuilder` / `ValueScope`）→ 广播频道当前值 → 派生来源**；
   都取不到就用 `fallback` / 零值，并记一条日志；
-- 需要绕开顺序时写 `scope`：`"auto"`（缺省，按上面的顺序）、`"local"`（只看局部）、
-  `"var"`（跳过局部，只看广播当前值与派生来源，历史名字保留）。
+- 需要绕开顺序时写 `scope`：`"auto"`（缺省，按上面的顺序）、`"local"`（只看值作用域）、
+  `"var"`（跳过值作用域，只看广播当前值与派生来源，历史名字保留）。
 
 **值的类型**：只有两类 —— `vec4`（数值 / 颜色 / 向量；标量位置取 `.x`）与**文本**；
 开关用 `vec4` 的 0/1（非 0 即真）；尺寸位置可用 `unit: "percent"`（或不带 `kind` 的
@@ -803,12 +803,12 @@ void main() {
 | `musicxx.spectrum.bins.0` .. `musicxx.spectrum.bins.63` | 当前音频的**全部 256 个频点**（低频在前，0~1；每项 4 个连续频点写在 xyzw） |
 | `musicxx.env.night` / `musicxx.env.hasPalette` / `musicxx.env.hasSpectrum` / `musicxx.env.hasCover` | 环境量：是否夜间 / 有没有封面配色 / 有没有频谱数据 / 有没有封面图（0 或 1，写在 4 个分量）；配 `mix` 就能写出"按环境切换"的值 |
 | **其它任意名字（可含 `.`）** | 广播频道的当前值（`read`）：应用登记的官方广播频道、插件自己声明并发布的 `plugin.<插件id>.<名>`（发布前要 `cache: "latest"` 才有当前值）；值是数字 / 布尔 / 文本，主程序按字段期望的类型转换 |
-| **局部变量名（`musicxx.LocalVars` 的 `values` 键）** / **局部通道名（`AnimatedBuilder.values` 的键）** | 优先于上面两类；只在那一层作用域里可见（局部变量的写法与手势写入见 `plugin-ui.md` §2.5.3） |
+| **值作用域里的名字（`ValueScope` 的 `values[].id`）** / **通道名（`AnimatedBuilder.values` 的键）** | 优先于上面两类；只在那一层作用域里可见（`ValueScope` 的写法与写入见 `plugin-ui.md` §2.5.3） |
 
-**局部变量（`musicxx.LocalVars`）**：着色器 `args` 里的 `source` 可以读同一棵块树里声明的局部变量。
-手势拖动的常见写法是 `musicxx.LocalVars` 包 `GestureDetector` 包 `musicxx.Shader`：拖动回调通过
-本地动作 `musicxx.ui.local` 写局部变量（位移用 `event.unitDeltaX/Y`，按手势块宽高归一化），着色器
-用 `{"kind":"source","name":"<变量名>"}` 读它。倒影示例的 `uDrag` 就是这样：`orbit` 的 x / y 是
+**值作用域（`ValueScope`）**：着色器 `args` 里的 `source` 可以读同一棵块树里声明的值（可写值与只读值都能读）。
+手势拖动的常见写法是 `ValueScope` 包 `GestureDetector` 包 `musicxx.Shader`：拖动回调通过
+写入动作 `musicxx.ui.valueScope.write` 写可写值（位移用 `event.unitDeltaX/Y`，按手势块宽高归一化），着色器
+用 `{"kind":"source","name":"<名字>"}` 读它。倒影示例的 `uDrag` 就是这样：`orbit` 的 x / y 是
 累计横向 / 纵向拖动 ÷ 画面宽高（x 不夹、y 夹在 -1..1）、z 是正在拖动。
 
 ```jsonc
@@ -821,8 +821,8 @@ void main() {
   DPR、分辨率比例无关；
 - 纵向自己用 `min` / `max` 节点夹紧（示例夹在 -1..1：到边界后继续拖不会越积越多，反向拖立刻回来）；
   横向不夹，适合绕物体转圈（用 `sin` / `cos` 不会因为角度变大出问题）；
-- 局部变量按内容项与 `id` 保留，换背景样式 / 重新进播放页时回到初值；完整规则（初值、事件来源
-  `event.*`、生命周期、只读通道）见 `plugin-ui.md` §2.5.3；
+- 可写值按内容项与块 `id` 保留，换背景样式 / 重新进播放页时回到初值；完整规则（初值、`final: true` 只读值、
+  事件来源 `event.*`、生命周期）见 `plugin-ui.md` §2.5.3；
 - 旧的播放页背景拖动来源 `musicxx.pointer.drag` 已删除（不保留别名），旧内容读它取不到值、回退成 0；
 - 着色器块要声明 `animate: true` 才会在拖动时继续出帧。
 

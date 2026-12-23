@@ -8,7 +8,7 @@
 | 封面类 | 『模糊』 | 当前歌曲封面（预模糊后放大铺满、缓慢漂移，可加轻微扭曲） | `shader/heat.shaderbundle` |
 | 封面类 | 『沉浸』 | 封面主色渐变底 + 贴边铺开的清晰封面（自由边模糊） | `shader/card.shaderbundle` |
 | 封面类 | 『黑胶』 | 封面主色铺底 + 黑胶唱片与唱臂，盘心是旋转的封面 | `shader/vinyl.shaderbundle` |
-| 封面类 | 『倒影』 | 当前歌曲封面装在一个立着的 3D 方形相框里（木纹边框 + 底部支架），深色反光地板映出倒影；默认相机在相框左前方 30°，左右拖动绕相框转视角（`musicxx.LocalVars` 局部变量 + `GestureDetector`，竖向拖动在播放页上归整页下滑关闭），上下视角限制在 ±15° | `shader/reflection.shaderbundle` |
+| 封面类 | 『倒影』 | 当前歌曲封面装在一个立着的 3D 方形相框里（木纹边框 + 底部支架），深色反光地板映出倒影；默认相机在相框左前方 30°，左右拖动绕相框转视角（`ValueScope` 值作用域 + `GestureDetector`，竖向拖动在播放页上归整页下滑关闭），上下视角限制在 ±15° | `shader/reflection.shaderbundle` |
 | 图案类 | 『晶格』 | 只有着色器画（Worley 随机点切块 + 4 个绘制色混合） | `shader/bg.shaderbundle` |
 | 图案类 | 『光圈』 | 只有着色器画（64 个频带尖角连成一圈，跟随频谱律动） | `shader/ring.shaderbundle` |
 | 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深底上铺着流动的封面 4 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；颜色跟随当前歌曲封面的取色（`musicxx.icon.themeMapping.0..3` 四个绘制色），不用封面纹理） | `shader/tassel.shaderbundle` |
@@ -84,7 +84,7 @@ musicxx-cli call probe --plugin example_js_playing_bg
 | 文件 | 只做什么 |
 |---|---|
 | `pluginxx_ui_kit.js` / `musicxx_ui_kit.js` | 界面 kit（`pwsh tools/sync_ui_kit.ps1` 复制，不要手改） |
-| `backgrounds.js` | 八个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理、倒影的手势与局部变量与块速度）、样式与 UI 项 id 的对照表、注册函数 |
+| `backgrounds.js` | 八个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理、倒影的手势与值作用域与块速度）、样式与 UI 项 id 的对照表、注册函数 |
 | `icons.js` | 歌曲图内容的四种效果（`iconHeat` / `iconOil` / `iconPixel` / `iconRain`）的声明与注册函数、设置页用的状态文字 |
 | `palette.js` | 封面取色：八种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
 | `views.js` | 说明页 / 设置页 / 频谱页的视图（含「歌曲图内容」那一栏），以及频谱动作的异步状态 |
@@ -142,11 +142,11 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
   插件停用 / 卸载后自动回退内置样式；
 - 频谱读的是主程序已有的数据（`musicxx.state.spectrum` 广播 + `musicxx.media.spectrum` 能力），
   插件不另做分析。
-- 『倒影』的相机拖动是背景自己的交互：`musicxx.LocalVars`（`id: "orbit"`，值 `[横向, 纵向, 正在拖动, 0]`）包住 `GestureDetector` 包住 `musicxx.Shader`；
-  `onPanStart` / `onPanUpdate` / `onPanEnd` / `onPanCancel` 用 `musicxx.ui.local` 写 `orbit`（`onPanUpdate` 累加
+- 『倒影』的相机拖动是背景自己的交互：`ValueScope`（`id: "orbit"`，`values` 一项可写值 `orbit`，初值 `[横向, 纵向, 正在拖动, 0]`）包住 `GestureDetector` 包住 `musicxx.Shader`；
+  `onPanStart` / `onPanUpdate` / `onPanEnd` / `onPanCancel` 用 `musicxx.ui.valueScope.write` 写 `orbit`（`onPanUpdate` 累加
   `event.unitDeltaX/Y`，纵向夹在 -1..1），着色器的 `uDrag` 读 `{"kind":"source","name":"orbit"}`。
   背景槽位上只有播放页前景没命中的区域收到手势（被内容命中的地方仍归前景），写法和语义见包内
-  `docs/plugin-ui.md` 的局部变量一节。
+  `docs/plugin-ui.md` 的值作用域一节。
 
 ## 5. 容易踩的坑
 

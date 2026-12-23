@@ -727,17 +727,22 @@ void main() {
       expect(
         (await memberOf('reflection', 'uDrag'))['name'],
         'orbit',
-        reason: '『倒影』的相机拖动读背景自己声明的局部变量 orbit',
+        reason: '『倒影』的相机拖动读背景自己声明的可写值 orbit',
       );
       final Map<String, Object?> reflectionRoot = await contentProbe.jsonOf(
         'plugin.example_js_playing_bg.reflection',
       );
       expect(
         reflectionRoot['kind'],
-        'musicxx.LocalVars',
-        reason: '『倒影』的拖动用背景自己的局部变量（musicxx.LocalVars）+ 手势块',
+        'ValueScope',
+        reason: '『倒影』的拖动用背景自己的值作用域（ValueScope）+ 手势块',
       );
-      expect(reflectionRoot['id'], 'orbit', reason: '局部变量声明名与 uDrag 的来源名一致');
+      expect(reflectionRoot['id'], 'orbit', reason: '块 id 与 uDrag 的来源名一致');
+      expect(
+        reflectionRoot['values'],
+        isA<List<Object?>>(),
+        reason: 'values 是条目数组，每项 { id, value, final? }',
+      );
       final Map<String, Object?> reflectionGesture =
           (reflectionRoot['child'] as Map).cast<String, Object?>();
       expect(
@@ -748,7 +753,7 @@ void main() {
       expect(
         reflectionGesture['onPanUpdate'],
         isNotNull,
-        reason: '拖动更新用 musicxx.ui.local 写 orbit',
+        reason: '拖动更新用 musicxx.ui.valueScope.write 写 orbit',
       );
       expect(
         (await shaderOf('lattice'))?['bundle'],

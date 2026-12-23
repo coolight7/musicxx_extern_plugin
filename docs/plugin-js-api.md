@@ -1189,8 +1189,8 @@ musicxx.capability.register("toggleMySwitch", function () {
   （用户选中之前就要在设置里看到名字）；
 - 动作写法：`call`（字符串短写也算 `call`）/ `route` / `none`，
   字段见 [plugin-ui.md](plugin-ui.md) §1.4；
-- 手势改画面不用回插件脚本：块树里用 `musicxx.LocalVars` 声明局部变量，`GestureDetector` / `GestureListener` /
-  `MouseRegion` 的回调写本地动作 `musicxx.ui.local`（`args.set`），任何组件的同步计算表达式
+- 手势改画面不用回插件脚本：块树里用 `ValueScope` 声明值，`GestureDetector` / `GestureListener` /
+  `MouseRegion` 的回调写 `musicxx.ui.valueScope.write`（`args.set` 是 `[{ id, value }]` 条目数组），任何组件的同步计算表达式
   （`{"kind": …}`）都能读它；本次事件的位移等字段在写入表达式里是 `event.*`（含按手势块宽高归一化的
   `event.unitDeltaX` / `event.unitDeltaY`）。写法和边界见 [plugin-ui.md](plugin-ui.md) §2.5.3；
 - UI 项的类型与 `data` 字段、页面块类型、按 `host.info().ui` 降级、图标要自带 svg ——

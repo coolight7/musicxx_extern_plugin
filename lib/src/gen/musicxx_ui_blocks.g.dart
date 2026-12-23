@@ -81,19 +81,6 @@ const List<ClientBlockMeta> kClientBlocks = <ClientBlockMeta>[
     ],
   ),
   ClientBlockMeta(
-    kind: 'musicxx.LocalVars',
-    client: 'musicxx',
-    rule: AdaptRule.flatten,
-    flattenFrom: 'child',
-    plainText: ClientPlainTextKind.blocks,
-    plainTextField: 'child',
-    fields: <ClientFieldMeta>[
-      ClientFieldMeta(name: 'id', type: 'string'),
-      ClientFieldMeta(name: 'values', type: 'json'),
-      ClientFieldMeta(name: 'child', type: 'item'),
-    ],
-  ),
-  ClientBlockMeta(
     kind: 'musicxx.AnimatedBuilder',
     client: 'musicxx',
     rule: AdaptRule.flatten,

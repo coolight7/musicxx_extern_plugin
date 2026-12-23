@@ -24,11 +24,14 @@
   旋转 / 速度 / 压力）。客户端不声明这三个块时自动展开子块，内容照常显示。
   缩放 / 平移 / 单向拖动三组不能同时生效（同时写只接优先级高的那一组，日志里有警告）；
   中键只有 down / up / cancel（Flutter 没提供“中键单击完成”回调）。写法见 `docs/plugin-ui.md` §2.5.2。
-- 客户端专属块 `musicxx.LocalVars`（局部变量）+ 本地动作 `musicxx.ui.local` + 事件来源 `event.*`
-  （含 `event.unitDeltaX/Y`）：手势直接写局部变量，所有组件的同步计算表达式当场读到新值（只在 musicxx
-  客户端生效）。槽位不再一律包 `IgnorePointer`：纯展示块自动不参与命中，写了手势 / 按钮 / `action` 的块
+- 描述层新增共享基础块 `ValueScope`（界面组件版本抬到 7）：在子树里声明一组具名值，`values` 是条目数组
+  `[{ id, value, final? }]`；`final: true` 是只读值，其余是可写值（初值取一次、按块 `id` 保留，由
+  `musicxx.ui.valueScope.write` 写入，`args.set` 是 `[{ id, value }]` 条目数组）。`event.*` 事件来源
+  （含 `event.unitDeltaX/Y`）与写入只在 musicxx 客户端生效；手势直接写值，所有组件的同步计算表达式
+  当场读到新值。不声明 `ValueScope` 的客户端按 `adapt` 展开 `child`。
+- 槽位不再一律包 `IgnorePointer`：纯展示块自动不参与命中，写了手势 / 按钮 / `action` 的块
   可以响应（铺在内容下面的槽位仍只在前景没命中的区域生效）。播放页背景拖动来源 `musicxx.pointer.drag`
-  已删除（示例『倒影』改用局部变量 + `GestureDetector` 平移：与播放页整页下滑在同一指针上竞争，
+  已删除（示例『倒影』改用 `ValueScope` + `GestureDetector` 平移：与播放页整页下滑在同一指针上竞争，
   竖向拖动归整页下滑，横向等其它方向归背景；`GestureListener` 原始指针不参加竞争，会和整页下滑同时响应）。
   写法见 `docs/plugin-ui.md` §2.5.3。
 

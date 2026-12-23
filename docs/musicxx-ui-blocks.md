@@ -11,7 +11,6 @@
 | `musicxx.SongListView` | plainTextMono | — | items（items） |
 | `musicxx.AdaptLayout` | flatten | rowBody | blocks（rowBody） |
 | `musicxx.Shader` | skip | — | fallback |
-| `musicxx.LocalVars` | flatten | child | blocks（child） |
 | `musicxx.AnimatedBuilder` | flatten | child | blocks（child） |
 | `musicxx.SizeTransition` | flatten | child | blocks（child） |
 | `musicxx.FadeTransition` | flatten | child | blocks（child） |
@@ -80,16 +79,6 @@
 | `maxFps` | int | 否 | — |
 | `animate` | bool | 否 | true |
 | `resolutionScale` | float | 否 | 1 |
-
-## `musicxx.LocalVars`
-
-局部变量（客户端专属，其他客户端展开子节点）：在子树里声明一组可写的局部变量。values 是名字 → 初值（字面量或值表达式；表达式在外层作用域下求值一次）；子树里所有组件的值表达式（文本 / 尺寸 / 进度 / visible / 过渡值 / AnimatedBuilder 通道 / Shader args 等）都能用 source 读到这些名字。块里的手势块、按钮、控件、列表行等用本地动作 musicxx.ui.local 写入：args.set 是名字 → 值（字面量或值表达式，按写入前的值同时求值，手势回调里另有 event.* 事件来源）。状态按 id 存在当前内容项里（内容刷新只要还有同一个 id 就保留当前值，换内容项 / 离开页面重置）
-
-| 字段 | 类型 | 必填 | 默认值 |
-|---|---|---|---|
-| `id` | string | 是 | — |
-| `values` | json | 否 | — |
-| `child` | item | 否 | — |
 
 ## `musicxx.AnimatedBuilder`
 
