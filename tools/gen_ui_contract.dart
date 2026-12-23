@@ -574,10 +574,12 @@ String _docVariables(List<Map<String, Object?>> variables) {
   );
   out.writeln();
   out.writeln('变量可以写在界面的任何值位置：`{"var": "音乐歌曲名变量"}` 或字符串里的 `{变量 id}`。');
+  out.writeln('值位置也可以写计算表达式：同步计算表达式 `{"kind": …}`（应用渲染时求值）与异步计算表达式');
+  out.writeln('`{"\$bind": …}`（插件框架内容刷新时求值），见 [plugin-ui.md](plugin-ui.md) §1.1。');
   out.writeln('内容注册时在 `inputs` 里声明**生成函数要读的**变量：这些变量变化时主程序先重新绑定');
   out.writeln('（立刻看到新值），再让插件重新生成一次结构（串行，只保留最新一次）。');
-  out.writeln('界面里 `\$bind` / `{"var": …}` / 插值引用到的值不用写进 `inputs`：主程序从生成结果里');
-  out.writeln('自己收集并订阅，它们变了只重新求值，不重跑生成函数。');
+  out.writeln('界面里异步计算表达式（`\$bind`）/ 变量绑定（`{"var": …}`）/ 字符串插值引用到的值不用写进 `inputs`：');
+  out.writeln('主程序从生成结果里自己收集并订阅，它们变了只重新求值，不重跑生成函数。');
   out.writeln();
   out.writeln('三种前缀：');
   out.writeln();

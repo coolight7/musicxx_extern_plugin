@@ -267,11 +267,11 @@
   // 参数：cover(string, 必填)、title(text, 必填)、subtitle(text)、trailing(text)、size(size, 默认 40)、action(action)
   kit.coverRow = function (params, env) { return expand("coverRow", params || {}, env); };
 
-  // 动画作用域：声明通道表（名字 → 值表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）
+  // 动画作用域：声明通道表（名字 → 同步计算表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）
   // 参数：values(json, 必填)、maxFps(int)、child(item, 必填)
   kit.animScope = function (params, env) { return expand("animScope", params || {}, env); };
 
-  // 透明度过渡：按 value（0~1，字面量或值表达式）淡入淡出；curve 是简写缓动
+  // 透明度过渡：按 value（0~1，字面量或同步计算表达式）淡入淡出；curve 是简写缓动
   // 参数：value(value, 必填)、curve(enum:ease)、child(item, 必填)
   kit.fadeTransition = function (params, env) { return expand("fadeTransition", params || {}, env); };
 

@@ -1,8 +1,9 @@
-/// example_js_playing_bg 的样式脚本: 七种播放页背景样式的声明
+/// example_js_playing_bg 的样式脚本: 八种播放页背景样式的声明
 ///
-/// 本插件的七种样式占同一个渲染槽位（`player.background`），用户在
+/// 本插件的八种样式占同一个渲染槽位（`player.background`），用户在
 /// 『设置 → 主题 → 播放页面背景』里同时只能选中一个：
-/// - 封面类：『模糊』（heat）/『沉浸』（card）/『黑胶』（vinyl）—— 画面是当前歌曲封面做的；
+/// - 封面类：『模糊』（heat）/『沉浸』（card）/『黑胶』（vinyl）/『倒影』（reflection）——
+///   画面是当前歌曲封面做的；
 /// - 图案类：『晶格』（lattice）/『光圈』（ring）/『流苏』（tassel）/『插件纹理铺底』（bound）——
 ///   画面是着色器画的；『晶格』与『插件纹理铺底』共用一个 bundle，区别在底层纹理从哪来。
 ///
@@ -19,10 +20,11 @@
 const PLUGIN_ID = musicxx.pluginId;
 const PLUGIN_TITLE = "示例播放页背景";
 
-/// 七个样式的名字（状态行与页面按钮用它，不用到处写字符串）
+/// 八个样式的名字（状态行与页面按钮用它，不用到处写字符串）
 const STYLE_BLUR = "blur";
 const STYLE_CARD = "card";
 const STYLE_VINYL = "vinyl";
+const STYLE_REFLECTION = "reflection";
 const STYLE_LATTICE = "lattice";
 const STYLE_RING = "ring";
 const STYLE_TASSEL = "tassel";
@@ -38,6 +40,7 @@ const STYLE_OTHER = "other";
 const ITEM_NAME_BLUR = "bg";
 const ITEM_NAME_CARD = "bgCard";
 const ITEM_NAME_VINYL = "bgVinyl";
+const ITEM_NAME_REFLECTION = "reflection";
 const ITEM_NAME_LATTICE = "lattice";
 const ITEM_NAME_RING = "ring";
 const ITEM_NAME_TASSEL = "tassel";
@@ -49,6 +52,7 @@ const ITEM_NAME_HOME = "home";
 const ITEM_ID_BLUR = "plugin." + PLUGIN_ID + "." + ITEM_NAME_BLUR;
 const ITEM_ID_CARD = "plugin." + PLUGIN_ID + "." + ITEM_NAME_CARD;
 const ITEM_ID_VINYL = "plugin." + PLUGIN_ID + "." + ITEM_NAME_VINYL;
+const ITEM_ID_REFLECTION = "plugin." + PLUGIN_ID + "." + ITEM_NAME_REFLECTION;
 const ITEM_ID_LATTICE = "plugin." + PLUGIN_ID + "." + ITEM_NAME_LATTICE;
 const ITEM_ID_RING = "plugin." + PLUGIN_ID + "." + ITEM_NAME_RING;
 const ITEM_ID_TASSEL = "plugin." + PLUGIN_ID + "." + ITEM_NAME_TASSEL;
@@ -73,6 +77,7 @@ const ITEM_OF_STYLE = {};
 ITEM_OF_STYLE[STYLE_BLUR] = ITEM_ID_BLUR;
 ITEM_OF_STYLE[STYLE_CARD] = ITEM_ID_CARD;
 ITEM_OF_STYLE[STYLE_VINYL] = ITEM_ID_VINYL;
+ITEM_OF_STYLE[STYLE_REFLECTION] = ITEM_ID_REFLECTION;
 ITEM_OF_STYLE[STYLE_LATTICE] = ITEM_ID_LATTICE;
 ITEM_OF_STYLE[STYLE_RING] = ITEM_ID_RING;
 ITEM_OF_STYLE[STYLE_TASSEL] = ITEM_ID_TASSEL;
@@ -82,6 +87,7 @@ const STYLE_OF_ITEM = {};
 STYLE_OF_ITEM[ITEM_ID_BLUR] = STYLE_BLUR;
 STYLE_OF_ITEM[ITEM_ID_CARD] = STYLE_CARD;
 STYLE_OF_ITEM[ITEM_ID_VINYL] = STYLE_VINYL;
+STYLE_OF_ITEM[ITEM_ID_REFLECTION] = STYLE_REFLECTION;
 STYLE_OF_ITEM[ITEM_ID_LATTICE] = STYLE_LATTICE;
 STYLE_OF_ITEM[ITEM_ID_RING] = STYLE_RING;
 STYLE_OF_ITEM[ITEM_ID_TASSEL] = STYLE_TASSEL;
@@ -91,6 +97,7 @@ const STYLE_TITLES = {};
 STYLE_TITLES[STYLE_BLUR] = PLUGIN_TITLE + " · 模糊";
 STYLE_TITLES[STYLE_CARD] = PLUGIN_TITLE + " · 沉浸";
 STYLE_TITLES[STYLE_VINYL] = PLUGIN_TITLE + " · 黑胶";
+STYLE_TITLES[STYLE_REFLECTION] = PLUGIN_TITLE + " · 倒影";
 STYLE_TITLES[STYLE_LATTICE] = PLUGIN_TITLE + " · 晶格";
 STYLE_TITLES[STYLE_RING] = PLUGIN_TITLE + " · 光圈";
 STYLE_TITLES[STYLE_TASSEL] = PLUGIN_TITLE + " · 流苏";
@@ -101,6 +108,7 @@ const STYLE_SHORT = {};
 STYLE_SHORT[STYLE_BLUR] = "模糊";
 STYLE_SHORT[STYLE_CARD] = "沉浸";
 STYLE_SHORT[STYLE_VINYL] = "黑胶";
+STYLE_SHORT[STYLE_REFLECTION] = "倒影";
 STYLE_SHORT[STYLE_LATTICE] = "晶格";
 STYLE_SHORT[STYLE_RING] = "光圈";
 STYLE_SHORT[STYLE_TASSEL] = "流苏";
@@ -114,6 +122,9 @@ STYLE_SUBTITLES[STYLE_CARD] =
 STYLE_SUBTITLES[STYLE_VINYL] =
     "封面主色铺底，中间一张黑胶唱片（音轨纹路 + 左上柔光），盘心是缓慢旋转的歌曲封面，" +
     "盘沿上方一支白色唱臂（转轴 + 折线臂管 + 一小段唱头壳，轻拟物淡阴影）压在盘面外圈；转速档位可调";
+STYLE_SUBTITLES[STYLE_REFLECTION] =
+    "当前歌曲封面装在一个立着的 3D 方形相框里（木纹边框 + 底部木支架，深色反光地板映出倒影）；" +
+    "默认相机在相框左前方 30°，左右拖动绕相框转视角，上下拖动限制在 ±15°";
 STYLE_SUBTITLES[STYLE_LATTICE] =
     "跟随封面配色的晶格化动态背景（固定格子大小的随机点切块 + 模糊封面铺底，只随时间缓慢漂移）";
 STYLE_SUBTITLES[STYLE_RING] =
@@ -146,6 +157,8 @@ const BLUR_COVER_SIZE = 512;
 const CARD_COVER_SIZE = 768;
 /// 『黑胶』盘心是圆裁的封面：纹理声明成正方形（`square: true`），圆内正好是它的内切圆
 const VINYL_COVER_SIZE = 768;
+/// 『倒影』相框里的封面：正方形裁剪、清晰原图
+const REFLECTION_COVER_SIZE = 768;
 /// 『晶格』的铺底是预模糊的封面；『光圈』圆心是清晰封面
 const LATTICE_COVER_SIZE = 384;
 const LATTICE_COVER_BLUR = 28;
@@ -382,6 +395,41 @@ function vinylBackgroundData() {
     };
 }
 
+/// 『倒影』的完整声明（3D 方形相框 + 支架 + 地面倒影，可拖动转视角）
+///
+/// `uDrag` 是播放页背景的拖动累计量（着色器来源 `musicxx.pointer.drag`）：
+/// x = 累计横向拖动 ÷ 画面宽（向右为正，不夹）、y = 累计纵向拖动 ÷ 画面高（向下为正，
+/// 主程序夹在 -1..1）、z = 正在拖动。页面内容自己接管的拖动（封面切歌 / 进度条 / 下滑关闭）
+/// 不计入；默认相机在相框左前方 30°，着色器里把上下的偏移限制在 ±15°。
+function reflectionBackgroundData() {
+    return {
+        title: STYLE_TITLES[STYLE_REFLECTION],
+        subtitle: STYLE_SUBTITLES[STYLE_REFLECTION],
+        view: backgroundView("shader/reflection.shaderbundle", {
+            // 相框里是当前歌曲封面：正方形裁剪、不预模糊
+            uCover: coverTexture(REFLECTION_COVER_SIZE, 0, true),
+            // 播放页背景的拖动累计量（主程序按画面宽高归一化）
+            uDrag: { kind: "source", name: "musicxx.pointer.drag" },
+            // 影棚背景与地面倒影的用色：封面经主题映射后的两个绘制色
+            uBg: {
+                kind: "source",
+                name: "musicxx.icon.themeMapping.0",
+                fallback: { kind: "const", value: "#3a4a66" },
+            },
+            uBg2: {
+                kind: "source",
+                name: "musicxx.icon.themeMapping.1",
+                fallback: { kind: "const", value: "#1c2636" },
+            },
+        }, {
+            // 场景是静态的（只跟拖动输入变），但需要逐帧重读来源
+            speed: 1,
+            maxFps: 24,
+            resolutionScale: 0.75,
+        }),
+    };
+}
+
 /// 『晶格』的完整声明
 ///
 /// 组成: 封面经中心裁剪 + 预模糊后当铺底（`uCoverBack`），上面叠晶格图案；
@@ -464,7 +512,7 @@ function boundBackgroundData() {
 
 /// 歌曲图接管项的名字与说明（内容给的是空块树：`iconContentView`）
 ///
-/// 三种封面样式的画面里已经有封面（铺满 / 卡片 / 盘心），播放页中间再放一个封面圆盘
+/// 四种封面样式（铺满 / 卡片 / 盘心 / 相框）的画面里已经有封面，播放页中间再放一个封面圆盘
 /// 就重复了。打开「隐藏歌曲图」后本插件才接管，背景切走时自动交还。
 function iconEntryData() {
     return {
@@ -486,7 +534,7 @@ function configuredBgRateValue() {
     return normalizeBgRate(configuredBgRate());
 }
 
-/// 七个背景样式的内容声明表：`name` + `order` + 取内容的函数
+/// 八个背景样式的内容声明表：`name` + `order` + 取内容的函数
 ///
 /// 首次注册与"改了参数重新生成"用的是同一份声明，所以放在一张表里
 /// （同一个内容 id 重新注册 = 覆盖这一份，位置不变）。
@@ -494,6 +542,7 @@ const BACKGROUND_ENTRIES = [
     { name: ITEM_NAME_BLUR, order: 20, data: () => blurBackgroundData() },
     { name: ITEM_NAME_CARD, order: 21, data: () => cardBackgroundData() },
     { name: ITEM_NAME_VINYL, order: 22, data: () => vinylBackgroundData() },
+    { name: ITEM_NAME_REFLECTION, order: 23, data: () => reflectionBackgroundData() },
     { name: ITEM_NAME_LATTICE, order: 30, data: () => latticeBackgroundData() },
     { name: ITEM_NAME_RING, order: 31, data: () => ringBackgroundData() },
     { name: ITEM_NAME_TASSEL, order: 32, data: () => tasselBackgroundData() },
@@ -515,7 +564,7 @@ function registerBackgroundContent(entry) {
     });
 }
 
-/// 重新注册七个背景样式（改参数 = 重新注册内容 + 让已生成的那一份重出一份）
+/// 重新注册八个背景样式（改参数 = 重新注册内容 + 让已生成的那一份重出一份）
 ///
 /// 主程序收到注册后会刷新候选；正在使用的样式立即用新参数（封面纹理按新参数重新解码，
 /// 『模糊』改模糊程度时就能当场看到变化；『黑胶』改转速只换块的 `speed`，下一帧就按新转速转）。
@@ -529,10 +578,10 @@ function refreshBackgroundEntries() {
     musicxx.ui.slot.update("musicxx.ui.playing.background", ids);
 }
 
-/// 顶层注册七个背景样式 + 歌曲图接管 + 主页入口（由 plugin.js 在最后调用）
+/// 顶层注册八个背景样式 + 歌曲图接管 + 主页入口（由 plugin.js 在最后调用）
 ///
 /// 注册顺序与 `order` 决定设置列表里的先后（按 order 排序）：
-/// 封面三种在前（20~22），图案四种在后（30~33）。
+/// 封面四种在前（20~23），图案四种在后（30~33）。
 function registerPluginEntries() {
     for (var i = 0; i < BACKGROUND_ENTRIES.length; ++i) {
         registerBackgroundContent(BACKGROUND_ENTRIES[i]);
@@ -551,7 +600,7 @@ function registerPluginEntries() {
         order: 130,
         data: {
             title: PLUGIN_TITLE,
-            subtitle: "七种播放页背景（封面三种 + 图案四种）+ 歌曲图接管 + 封面取色 + 自动前景色",
+            subtitle: "八种播放页背景（封面四种 + 图案四种）+ 歌曲图接管 + 封面取色 + 自动前景色",
             // 图标放在 data 里（`musicxx.ui.item.register` 只在没有 data 时才把顶层字段并进去）；
             // 图标是插件自己带的 svg：相对插件目录的路径（resource/svg/ 只是推荐位置，
             // 插件框架不接受自己的图标名）

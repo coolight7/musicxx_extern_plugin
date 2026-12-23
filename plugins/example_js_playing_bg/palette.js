@@ -320,6 +320,7 @@ let foregroundRefreshScheduled = false;
 /// - 『模糊』：整屏就是（预模糊的）封面本身，夜间着色器再统一压到 0.74；
 /// - 『沉浸』：大部分是原图（夜间不压暗），整幅再叠一层主题遮罩（白昼提亮、夜间压暗）；
 /// - 『黑胶』：文字大多压在近黑的盘面上，底色只在四周，所以按盘面算；
+/// - 『倒影』：影棚背景与地面被压得很暗（着色器用封面色混深蓝灰），按封面平均色混深色估；
 /// - 『晶格』：模糊封面铺底再叠一层晶格，比原图再压暗一点；
 /// - 『光圈』：4 色渐变底（与『模糊』同一套封面配色），与『模糊』同档；
 /// - 『流苏』：封面 4 色归一化成深色矿物颜料（着色器把亮度档固定了），亮度基本不随封面变、
@@ -336,6 +337,11 @@ function backgroundEstimate(style) {
         return night
             ? mixRgb(avg, { r: 0, g: 0, b: 0 }, 0.34)
             : mixRgb(avg, { r: 255, g: 255, b: 255 }, 0.22);
+    }
+    if (STYLE_REFLECTION === style) {
+        // 与 reflection.frag 的影棚底色对齐：封面平均色混深蓝灰（约 0.78），夜间再压 0.86
+        const base = mixRgb(avg, { r: 20, g: 26, b: 36 }, 0.78);
+        return night ? scaleRgb(base, 0.86) : base;
     }
     if (STYLE_LATTICE === style) {
         return night ? scaleRgb(avg, 0.62) : mixRgb(avg, { r: 0, g: 0, b: 0 }, 0.18);
@@ -469,7 +475,7 @@ function foregroundCacheKeyOf(night) {
         (foregroundAccent || foregroundBase) + "|" + avgText;
 }
 
-/// 七个样式各自的前景三色；返回 null 表示"这次不指定"
+/// 八个样式各自的前景三色；返回 null 表示"这次不指定"
 ///
 /// null 的两种情况：开关关着、昼夜还不知道、或者还没有取色结果 —— 这时插件框架用它自己的
 /// 默认前景色。
@@ -488,7 +494,7 @@ function foregroundSpecs() {
     const hsl = rgbToHsl(accent);
     const specs = {};
     const styles = [
-        STYLE_BLUR, STYLE_CARD, STYLE_VINYL,
+        STYLE_BLUR, STYLE_CARD, STYLE_VINYL, STYLE_REFLECTION,
         STYLE_LATTICE, STYLE_RING, STYLE_TASSEL, STYLE_BOUND,
     ];
     for (let i = 0; i < styles.length; ++i) {

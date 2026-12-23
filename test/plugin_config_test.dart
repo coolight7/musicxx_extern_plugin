@@ -7,7 +7,7 @@
 /// - 设置页能力读到的值与 config.json 一致；
 /// - 改设置 → 写回 config.json → 重新加载（等价于重启）后仍然生效；
 /// - 运行期改插件自己的背景动画速率设置能反映到 UI 项快照里
-///   （`example_js_playing_bg`：播放页背景合集：七种样式 + 速率 + 取色 + 前景色）。
+///   （`example_js_playing_bg`：播放页背景合集：八种样式 + 速率 + 取色 + 前景色）。
 /// - 播放页背景的状态文字（`example_js_playing_bg` 的说明页）跟着快照频道走：
 ///   选中本插件但播放页没打开时也不能报成"内置背景"，切回内置后要更新（不能停在"已请求"）。
 /// - 频谱页（`example_js_playing_bg` 的 `spectrumProbe`）必须**同步返回**：镜像当场可用、动作结果
@@ -192,7 +192,7 @@ void main() {
     final UiContentProbe probe = UiContentProbe(runtime, seen);
     final List<MusicxxPluginUIContent> backgrounds = await probe
         .registrationsOf(pluginId, slot: 'musicxx.ui.playing.background');
-    expect(backgrounds.length, 7, reason: '七种背景样式各注册一份内容: $backgrounds');
+    expect(backgrounds.length, 8, reason: '八种背景样式各注册一份内容: $backgrounds');
     expect(backgrounds.first.title, isNotEmpty, reason: '候选列表在选中之前就要有名字');
     expect(
       _shaderBlockOf(await probe.jsonOf('plugin.$pluginId.bg'))?['bundle'],

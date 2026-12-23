@@ -416,7 +416,7 @@ CapabilityContract withUiVariableBroadcasts(
         type: type,
         options: const <String>[],
         doc: channel == id
-            ? '界面变量：生成函数要读就写进内容的 `inputs`；界面里 `\$bind` / `{"var": …}` 引用到的值主程序自己订阅。'
+            ? '界面变量：生成函数要读就写进内容的 `inputs`；界面里异步计算表达式（`\$bind`）/ 变量绑定（`{"var": …}`）引用到的值主程序自己订阅。'
             : '界面变量 `$id` 的内部频道：这个 id 与能力同名不能占频道，值发到这里。',
       ),
     );

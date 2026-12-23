@@ -427,7 +427,7 @@ inline pluginxx::ui::Item coverRow(
     return pluginxx::ui::detail::expandKit("coverRow", params, env, &kitTemplate);
 }
 
-/// 动画作用域：声明通道表（名字 → 值表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）
+/// 动画作用域：声明通道表（名字 → 同步计算表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）
 /// 参数：values(json, 必填)、maxFps(int)、child(item, 必填)
 inline pluginxx::ui::Item animScope(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
@@ -436,7 +436,7 @@ inline pluginxx::ui::Item animScope(
     return pluginxx::ui::detail::expandKit("animScope", params, env, &kitTemplate);
 }
 
-/// 透明度过渡：按 value（0~1，字面量或值表达式）淡入淡出；curve 是简写缓动
+/// 透明度过渡：按 value（0~1，字面量或同步计算表达式）淡入淡出；curve 是简写缓动
 /// 参数：value(value, 必填)、curve(enum:ease)、child(item, 必填)
 inline pluginxx::ui::Item fadeTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),

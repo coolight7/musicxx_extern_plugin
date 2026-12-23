@@ -226,7 +226,7 @@
     },
     {
       "kind": "musicxx.Shader",
-      "doc": "插件着色器（字段集照搬 shader bundle 文档；其他客户端跳过）。args 每帧求值，不参与变量绑定",
+      "doc": "插件着色器（字段集照搬 shader bundle 文档；其他客户端跳过）。args 是同步计算表达式（值表达式），每帧求值，不参与变量绑定",
       "adapt": "skip",
       "plainText": {
         "kind": "fallback"
@@ -273,7 +273,7 @@
     },
     {
       "kind": "musicxx.AnimatedBuilder",
-      "doc": "动画作用域：声明若干通道（each 是一条值表达式），子树每帧重建（其他客户端展开子节点）",
+      "doc": "动画作用域：声明若干通道（each 是一条同步计算表达式），子树每帧重建（其他客户端展开子节点）",
       "adapt": "flatten",
       "flattenFrom": "child",
       "plainText": {

@@ -1,10 +1,11 @@
-# 打包本插件（example_js_playing_bg）的十份 shader bundle（Windows 用 pwsh）
+# 打包本插件（example_js_playing_bg）的十一份 shader bundle（Windows 用 pwsh）
 #
-# 七个背景样式共用六份片段着色器（『晶格』与『插件纹理铺底』是同一个 bundle，
+# 八个背景样式共用六份片段着色器（『晶格』与『插件纹理铺底』是同一个 bundle，
 # 区别在底层纹理的来源）；歌曲图内容的四种效果各一份：
 #   bundle_heat.json       + shaders/full.vert + shaders/heat.frag       → heat.shaderbundle        （『模糊』）
 #   bundle_card.json       + shaders/full.vert + shaders/card.frag       → card.shaderbundle        （『沉浸』）
 #   bundle_vinyl.json      + shaders/full.vert + shaders/vinyl.frag      → vinyl.shaderbundle       （『黑胶』）
+#   bundle_reflection.json + shaders/full.vert + shaders/reflection.frag → reflection.shaderbundle  （『倒影』）
 #   bundle_lattice.json    + shaders/full.vert + shaders/bg.frag         → bg.shaderbundle          （『晶格』『插件纹理铺底』）
 #   bundle_ring.json       + shaders/full.vert + shaders/ring.frag       → ring.shaderbundle        （『光圈』）
 #   bundle_tassel.json     + shaders/full.vert + shaders/tassel.frag     → tassel.shaderbundle      （『流苏』）
@@ -52,6 +53,7 @@ $targets = @(
     @{ Spec = 'bundle_heat.json'; Out = 'heat.shaderbundle' },
     @{ Spec = 'bundle_card.json'; Out = 'card.shaderbundle' },
     @{ Spec = 'bundle_vinyl.json'; Out = 'vinyl.shaderbundle' },
+    @{ Spec = 'bundle_reflection.json'; Out = 'reflection.shaderbundle' },
     @{ Spec = 'bundle_lattice.json'; Out = 'bg.shaderbundle' },
     @{ Spec = 'bundle_ring.json'; Out = 'ring.shaderbundle' },
     @{ Spec = 'bundle_tassel.json'; Out = 'tassel.shaderbundle' },

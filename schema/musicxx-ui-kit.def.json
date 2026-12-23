@@ -615,7 +615,7 @@
     },
     {
       "name": "animScope",
-      "doc": "动画作用域：声明通道表（名字 → 值表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）",
+      "doc": "动画作用域：声明通道表（名字 → 同步计算表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）",
       "params": [
         { "name": "values", "type": "json", "required": true },
         { "name": "maxFps", "type": "int" },
@@ -642,7 +642,7 @@
     },
     {
       "name": "fadeTransition",
-      "doc": "透明度过渡：按 value（0~1，字面量或值表达式）淡入淡出；curve 是简写缓动",
+      "doc": "透明度过渡：按 value（0~1，字面量或同步计算表达式）淡入淡出；curve 是简写缓动",
       "params": [
         { "name": "value", "type": "value", "required": true },
         { "name": "curve", "type": "enum:ease" },

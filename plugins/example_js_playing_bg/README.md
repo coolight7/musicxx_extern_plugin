@@ -1,13 +1,14 @@
 # example_js_playing_bg —— 播放页背景示例插件
 
 一个示例只教一件事：**怎样往播放页背景槽位（`player.background`）里放自己的样式**。
-七种样式做在一个插件里，正好是两类做法：
+八种样式做在一个插件里，正好是两类做法：
 
 | 类别 | 样式 | 画面来自 | bundle |
 |---|---|---|---|
 | 封面类 | 『模糊』 | 当前歌曲封面（预模糊后放大铺满、缓慢漂移，可加轻微扭曲） | `shader/heat.shaderbundle` |
 | 封面类 | 『沉浸』 | 封面主色渐变底 + 贴边铺开的清晰封面（自由边模糊） | `shader/card.shaderbundle` |
 | 封面类 | 『黑胶』 | 封面主色铺底 + 黑胶唱片与唱臂，盘心是旋转的封面 | `shader/vinyl.shaderbundle` |
+| 封面类 | 『倒影』 | 当前歌曲封面装在一个立着的 3D 方形相框里（木纹边框 + 底部支架），深色反光地板映出倒影；默认相机在相框左前方 30°，左右拖动绕相框转视角（来源 `musicxx.pointer.drag`），上下拖动限制在 ±15° | `shader/reflection.shaderbundle` |
 | 图案类 | 『晶格』 | 只有着色器画（Worley 随机点切块 + 4 个绘制色混合） | `shader/bg.shaderbundle` |
 | 图案类 | 『光圈』 | 只有着色器画（64 个频带尖角连成一圈，跟随频谱律动） | `shader/ring.shaderbundle` |
 | 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深底上铺着流动的封面 4 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；颜色跟随当前歌曲封面的取色（`musicxx.icon.themeMapping.0..3` 四个绘制色），不用封面纹理） | `shader/tassel.shaderbundle` |
@@ -43,13 +44,13 @@
 pwsh -NoProfile -File tools/build_examples.ps1
 
 # 装进应用（也可以用管理页「从压缩包安装」）
-musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1218_21.zip"
+musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1223_1.zip"
 
-# 自检：七种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
+# 自检：八种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
 musicxx-cli call probe --plugin example_js_playing_bg
 ```
 
-装好后：**设置 → 主题 → 播放页面背景**里会多出七项（标题都以『示例播放页背景 · 』开头），
+装好后：**设置 → 主题 → 播放页面背景**里会多出八项（标题都以『示例播放页背景 · 』开头），
 选一项就生效；插件自己的说明页从**音乐主页 → 示例播放页背景**进入。
 
 每个样式项的 `data` 只有三个字段，背景是一棵块树：
@@ -77,19 +78,19 @@ musicxx-cli call probe --plugin example_js_playing_bg
 
 ## 2. 文件怎么分工
 
-六个脚本在同一个 JS 上下文里按 `plugin.yaml` 的 `scripts` 顺序执行，
+七个脚本在同一个 JS 上下文里按 `plugin.yaml` 的 `scripts` 顺序执行，
 所以**顶层 `const` / `let` / `function` 名字必须全局唯一**，顶层注册与定时器统一放在最后一个文件：
 
 | 文件 | 只做什么 |
 |---|---|
 | `pluginxx_ui_kit.js` / `musicxx_ui_kit.js` | 界面 kit（`pwsh tools/sync_ui_kit.ps1` 复制，不要手改） |
-| `backgrounds.js` | 七个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理与块速度）、样式与 UI 项 id 的对照表、注册函数 |
+| `backgrounds.js` | 八个样式的声明数据（`title` / `subtitle` / `view` 块树，块里的 `args` 带封面纹理、拖动来源与块速度）、样式与 UI 项 id 的对照表、注册函数 |
 | `icons.js` | 歌曲图内容的四种效果（`iconHeat` / `iconOil` / `iconPixel` / `iconRain`）的声明与注册函数、设置页用的状态文字 |
-| `palette.js` | 封面取色：七种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
+| `palette.js` | 封面取色：八种样式各自的颜色估算、前景色挑选、base64 与图片工具；算好的三色用能力 `musicxx.ui.playing.foreground.set` 交给应用（算不出来就 `clear`） |
 | `views.js` | 说明页 / 设置页 / 频谱页的视图（含「歌曲图内容」那一栏），以及频谱动作的异步状态 |
 | `plugin.js` | 配置读写、封面纹理绑定、槽位跟随、能力入口、全部顶层注册 |
 
-`shader/` 下十份片段着色器共用一份全屏顶点着色器 `shaders/full.vert`，描述文件是 `bundle_<名字>.json`，
+`shader/` 下十一份片段着色器共用一份全屏顶点着色器 `shaders/full.vert`，描述文件是 `bundle_<名字>.json`，
 `build_bundle.ps1` 逐个编成 `.shaderbundle`（产物随插件分发）。改了着色器就重跑：
 
 ```powershell
@@ -114,7 +115,7 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
 | `hideIcon` | 用背景时隐藏歌曲图 | 布尔 | `false` |
 | `autoForeground` | 按封面自动调整播放页前景色 | 布尔 | `true` |
 
-- 改完的值要重新声明受影响的样式项（用 `musicxx.ui.slot.register` 同名覆盖，声明整份重给，七个各一次）；
+- 改完的值要重新声明受影响的样式项（用 `musicxx.ui.slot.register` 同名覆盖，声明整份重给，八个各一次）；
   只改 `speed` 这类每帧现算的字段，改动立即生效，不用重新选中。
 - 值调到边界外会被夹到范围内，读到非法值用默认值；异步读回来的旧值不会盖掉用户刚做的选择。
 - `1×` 就是 `speed` 1（基准速度 1），没有"声明 4 当基准"那种偏移。
@@ -135,12 +136,15 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
 | `takeIcon` / `releaseIcon` | 接管 / 交还播放页歌曲图 |
 | `clearPaletteCache` | 清掉插件自己缓存的取色结果 |
 
-- 样式项类型：`musicxx.ui.playing.background`（七项）、歌曲图：`musicxx.ui.playing.icon`、
+- 样式项类型：`musicxx.ui.playing.background`（八项）、歌曲图：`musicxx.ui.playing.icon`、
   歌曲图内容：`musicxx.ui.playing.icon.image`（四项，只换图片）、主页入口：`home.entry`；
 - 槽位 id：`player.background` / `player.icon` / `player.icon.image`；选择存主程序的渲染槽位设置，
   插件停用 / 卸载后自动回退内置样式；
 - 频谱读的是主程序已有的数据（`musicxx.state.spectrum` 广播 + `musicxx.media.spectrum` 能力），
   插件不另做分析。
+- 『倒影』的相机拖动读着色器来源 `musicxx.pointer.drag`：主程序只把播放页里**页面内容没有接管**的拖动
+  （空白背景等；封面切歌 / 进度条 / 下滑关闭仍归页面内容）累计给它，语义见包内
+  `docs/plugin-shader-bundle.md` §7.2。
 
 ## 5. 容易踩的坑
 

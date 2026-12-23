@@ -4,7 +4,7 @@
 /// 由客户端按自己的能力渲染（`kit` 是随插件分发的界面 kit）。
 ///
 /// - `card`: 说明页（主页入口指向它）；
-/// - `settings`: 设置页（七种样式的参数、开关与操作）；
+/// - `settings`: 设置页（八种样式的参数、开关与操作）；
 /// - `spectrumProbe`: 频谱页（快照频道 + 异步动作 + 内联 Shader 块 + 动画块示例）。
 ///
 /// 处理器一律**同步返回**页面：要读实时数据读快照频道，动作结果异步读、读完记下来回读
@@ -267,7 +267,7 @@ function choiceControl(title, help, id, current, viewId, options) {
     };
 }
 
-/// 样式选择（说明页与设置页共用）：七种样式各一个按钮 + 内置背景
+/// 样式选择（说明页与设置页共用）：八种样式各一个按钮 + 内置背景
 ///
 /// [viewId] 决定动作返回哪一页去刷新（原地刷新当前页）。
 function modeChoiceControl(viewId) {
@@ -299,6 +299,7 @@ function modeChoiceControl(viewId) {
                         buttonOfItem(ITEM_ID_BLUR, "模糊"),
                         buttonOfItem(ITEM_ID_CARD, "沉浸"),
                         buttonOfItem(ITEM_ID_VINYL, "黑胶"),
+                        buttonOfItem(ITEM_ID_REFLECTION, "倒影"),
                     ],
                 },
                 { kind: "Text", text: "图案类（画面由着色器画出来）" },
@@ -380,7 +381,7 @@ function statusRows() {
         infoRow(
             "封面取色",
             "钩子 musicxx.media.palette.analyse：统计封面里出现最多的 4 个色点（" +
-            paletteDetailText() + "）；『沉浸』的渐变底与『黑胶』的底色用的就是它写的颜色",
+            paletteDetailText() + "）；『沉浸』的渐变底与『黑胶』『倒影』的底色用的就是它写的颜色",
             paletteStateText()),
         infoRow(
             "自动调整前景色",
@@ -421,16 +422,17 @@ function spectrumStateText() {
 
 /* ==================== 设置页 ==================== */
 
-/// 设置页：状态、样式选择、参数（封面三种 + 图案四种）、开关与操作
+/// 设置页：状态、样式选择、参数（封面四种 + 图案四种）、开关与操作
 function settingsView(args) {
     const env = viewEnv(args);
     return {
         title: PLUGIN_TITLE + " · 设置",
-        subtitle: "七种背景样式的参数与开关；值保存在插件目录的 config.json",
+        subtitle: "八种背景样式的参数与开关；值保存在插件目录的 config.json",
         blocks: [
             kit.hint({
-                text: "• 本插件注册了七种播放页背景样式：『" + STYLE_TITLES[STYLE_BLUR] + "』、『" +
-                    STYLE_TITLES[STYLE_CARD] + "』、『" + STYLE_TITLES[STYLE_VINYL] + "』与『" +
+                text: "• 本插件注册了八种播放页背景样式：『" + STYLE_TITLES[STYLE_BLUR] + "』、『" +
+                    STYLE_TITLES[STYLE_CARD] + "』、『" + STYLE_TITLES[STYLE_VINYL] + "』、『" +
+                    STYLE_TITLES[STYLE_REFLECTION] + "』与『" +
                     STYLE_TITLES[STYLE_LATTICE] + "』、『" + STYLE_TITLES[STYLE_RING] + "』、『" +
                     STYLE_TITLES[STYLE_TASSEL] + "』、『" + STYLE_TITLES[STYLE_BOUND] + "』。" +
                     "它们占同一个槽位 player.background，" +
@@ -559,22 +561,23 @@ function settingsView(args) {
 
 /* ==================== 说明页 ==================== */
 
-/// 说明页（主页入口）：七种样式各是什么样、怎么选、歌曲图与前景色怎么跟着变
+/// 说明页（主页入口）：八种样式各是什么样、怎么选、歌曲图与前景色怎么跟着变
 function cardView(args) {
     const env = viewEnv(args);
     return {
         title: PLUGIN_TITLE,
-        subtitle: "七种播放页背景 + 歌曲图接管 + 封面取色 + 自动前景色",
+        subtitle: "八种播放页背景 + 歌曲图接管 + 封面取色 + 自动前景色",
         blocks: [
             kit.hint({
-                text: "• 本插件把七种播放页背景样式用块树注册（UI 项的 `view` 里一棵 `musicxx.Shader` 块）：" +
+                text: "• 本插件把八种播放页背景样式用块树注册（UI 项的 `view` 里一棵 `musicxx.Shader` 块）：" +
                     "用户在「设置 → 主题 → 播放页面背景」里选中一种后生效（未选中时插件框架不读 bundle、" +
                     "不分析封面，零成本）。背景就是一棵块树，想叠文字 / 图片就多放几个块。",
             }, env),
             kit.hint({
-                text: "• 封面类三种 —— 『" + STYLE_TITLES[STYLE_BLUR] + "』：" + STYLE_SUBTITLES[STYLE_BLUR] +
+                text: "• 封面类四种 —— 『" + STYLE_TITLES[STYLE_BLUR] + "』：" + STYLE_SUBTITLES[STYLE_BLUR] +
                     "；『" + STYLE_TITLES[STYLE_CARD] + "』：" + STYLE_SUBTITLES[STYLE_CARD] +
-                    "；『" + STYLE_TITLES[STYLE_VINYL] + "』：" + STYLE_SUBTITLES[STYLE_VINYL] + "。",
+                    "；『" + STYLE_TITLES[STYLE_VINYL] + "』：" + STYLE_SUBTITLES[STYLE_VINYL] +
+                    "；『" + STYLE_TITLES[STYLE_REFLECTION] + "』：" + STYLE_SUBTITLES[STYLE_REFLECTION] + "。",
             }, env),
             kit.hint({
                 text: "• 图案类四种 —— 『" + STYLE_TITLES[STYLE_LATTICE] + "』：" + STYLE_SUBTITLES[STYLE_LATTICE] +
