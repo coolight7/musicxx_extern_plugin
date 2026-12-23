@@ -726,8 +726,29 @@ void main() {
       );
       expect(
         (await memberOf('reflection', 'uDrag'))['name'],
-        'musicxx.pointer.drag',
-        reason: '『倒影』的相机拖动读播放页背景拖动来源',
+        'orbit',
+        reason: '『倒影』的相机拖动读背景自己声明的局部变量 orbit',
+      );
+      final Map<String, Object?> reflectionRoot = await contentProbe.jsonOf(
+        'plugin.example_js_playing_bg.reflection',
+      );
+      expect(
+        reflectionRoot['kind'],
+        'musicxx.LocalVars',
+        reason: '『倒影』的拖动用背景自己的局部变量（musicxx.LocalVars）+ 手势块',
+      );
+      expect(reflectionRoot['id'], 'orbit', reason: '局部变量声明名与 uDrag 的来源名一致');
+      final Map<String, Object?> reflectionGesture =
+          (reflectionRoot['child'] as Map).cast<String, Object?>();
+      expect(
+        reflectionGesture['kind'],
+        'GestureDetector',
+        reason: '倒影用平移手势块（与整页下滑竞争：竖向归下滑，横向等其它方向归背景）',
+      );
+      expect(
+        reflectionGesture['onPanUpdate'],
+        isNotNull,
+        reason: '拖动更新用 musicxx.ui.local 写 orbit',
       );
       expect(
         (await shaderOf('lattice'))?['bundle'],

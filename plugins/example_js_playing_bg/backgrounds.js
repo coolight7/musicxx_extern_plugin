@@ -395,21 +395,126 @@ function vinylBackgroundData() {
     };
 }
 
+/// 局部变量写入动作（渲染层保留的 `musicxx.ui.local`）
+///
+/// `set` 里的每个名字在“当前局部变量 + 本次指针事件”下求值后一次提交，不发到插件脚本；
+/// 值表达式因此可以用 `event.*` 这类本次事件字段。
+function reflectionLocalSet(set) {
+    return { kind: "call", name: "musicxx.ui.local", args: { set: set } };
+}
+
+/// 局部变量 `orbit` 按 `mask` 逐分量保留（掩码写 1 的分量留下，其余清零）
+function reflectionOrbitMasked(mask) {
+    return {
+        kind: "mul",
+        of: [
+            { kind: "source", name: "orbit" },
+            { kind: "const", value: mask },
+        ],
+    };
+}
+
+/// 『倒影』的交互包装：手势拖动写局部变量 `orbit`，着色器的 `uDrag` 读它
+///
+/// `orbit` 是 4 个分量 `[横向拖动 ÷ 画面宽, 纵向拖动 ÷ 画面高, 正在拖动, 0]`：
+/// - 横向向右拖为正、不夹（可以连续绕相框转）；
+/// - 纵向向下拖为正、夹在 -1..1（着色器把 ±1 映成上下各 15°）；
+/// - 位移取 `event.unitDeltaX/Y`（手势块宽高归一化的本次位移），到边界后继续拖不会越积越多；
+/// - 用 `GestureDetector` 的平移（与播放页整页下滑在同一个指针上竞争）：竖向拖动被整页下滑
+///   先接走（18 px 起拖，比平移 36 px 早），横向等其它方向归背景；不要用 `GestureListener`，
+///   原始指针不参加手势竞争，竖向拖动会与整页下滑同时响应；
+/// - 背景槽位只有播放页前景没命中的区域收到指针（被前景内容命中的地方仍归前景）。
+function reflectionOrbitView(shader) {
+    return {
+        kind: "musicxx.LocalVars",
+        id: "orbit",
+        values: { orbit: [0, 0, 0, 0] },
+        child: {
+            kind: "GestureDetector",
+            // 拖动开始：z（正在拖动）置 1，x / y / w 保留
+            onPanStart: reflectionLocalSet({
+                orbit: {
+                    kind: "add",
+                    of: [
+                        reflectionOrbitMasked([1, 1, 0, 1]),
+                        { kind: "const", value: [0, 0, 1, 0] },
+                    ],
+                },
+            }),
+            // 拖动中：x 累加归一化横向位移（不夹）；y 累加后夹在 -1..1（掩码保证只动对应的分量）
+            onPanUpdate: reflectionLocalSet({
+                orbit: {
+                    kind: "add",
+                    of: [
+                        reflectionOrbitMasked([1, 0, 1, 1]),
+                        {
+                            kind: "mul",
+                            of: [
+                                { kind: "source", name: "event.unitDeltaX" },
+                                { kind: "const", value: [1, 0, 0, 0] },
+                            ],
+                        },
+                        {
+                            kind: "max",
+                            of: [
+                                {
+                                    kind: "min",
+                                    of: [
+                                        {
+                                            kind: "add",
+                                            of: [
+                                                reflectionOrbitMasked([0, 1, 0, 0]),
+                                                {
+                                                    kind: "mul",
+                                                    of: [
+                                                        {
+                                                            kind: "source",
+                                                            name: "event.unitDeltaY",
+                                                        },
+                                                        {
+                                                            kind: "const",
+                                                            value: [0, 1, 0, 0],
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                        },
+                                        { kind: "const", value: [0, 1, 0, 0] },
+                                    ],
+                                },
+                                { kind: "const", value: [0, -1, 0, 0] },
+                            ],
+                        },
+                    ],
+                },
+            }),
+            // 抬手 / 取消：z 清 0，x / y 保留（相机停在转到的位置）
+            onPanEnd: reflectionLocalSet({
+                orbit: reflectionOrbitMasked([1, 1, 0, 1]),
+            }),
+            onPanCancel: reflectionLocalSet({
+                orbit: reflectionOrbitMasked([1, 1, 0, 1]),
+            }),
+            child: shader,
+        },
+    };
+}
+
 /// 『倒影』的完整声明（3D 方形相框 + 支架 + 地面倒影，可拖动转视角）
 ///
-/// `uDrag` 是播放页背景的拖动累计量（着色器来源 `musicxx.pointer.drag`）：
-/// x = 累计横向拖动 ÷ 画面宽（向右为正，不夹）、y = 累计纵向拖动 ÷ 画面高（向下为正，
-/// 主程序夹在 -1..1）、z = 正在拖动。页面内容自己接管的拖动（封面切歌 / 进度条 / 下滑关闭）
-/// 不计入；默认相机在相框左前方 30°，着色器里把上下的偏移限制在 ±15°。
+/// 拖动输入是本地变量 `orbit`（`musicxx.LocalVars` + `GestureDetector`，见 [reflectionOrbitView]），
+/// 着色器用 `uDrag = source("orbit")` 读它：x = 累计横向拖动 ÷ 画面宽（向右为正，不夹）、
+/// y = 累计纵向拖动 ÷ 画面高（向下为正，夹在 -1..1）、z = 正在拖动。页面内容自己接管的拖动
+/// （封面切歌 / 进度条 / 下滑关闭）仍归内容；默认相机在相框左前方 30°，着色器里把上下的偏移限制在 ±15°。
 function reflectionBackgroundData() {
     return {
         title: STYLE_TITLES[STYLE_REFLECTION],
         subtitle: STYLE_SUBTITLES[STYLE_REFLECTION],
-        view: backgroundView("shader/reflection.shaderbundle", {
+        view: reflectionOrbitView(backgroundView("shader/reflection.shaderbundle", {
             // 相框里是当前歌曲封面：正方形裁剪、不预模糊
             uCover: coverTexture(REFLECTION_COVER_SIZE, 0, true),
-            // 播放页背景的拖动累计量（主程序按画面宽高归一化）
-            uDrag: { kind: "source", name: "musicxx.pointer.drag" },
+            // 拖动累计量（局部变量 `orbit`：横向、纵向、正在拖动、0）
+            uDrag: { kind: "source", name: "orbit" },
             // 影棚背景与地面倒影的用色：封面经主题映射后的两个绘制色
             uBg: {
                 kind: "source",
@@ -426,7 +531,7 @@ function reflectionBackgroundData() {
             speed: 1,
             maxFps: 24,
             resolutionScale: 0.75,
-        }),
+        })),
     };
 }
 

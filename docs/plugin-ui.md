@@ -71,6 +71,11 @@ JS 用 `musicxx.ui.content.register` / `musicxx.capability.register`），**字�
 取不到值时：`{"var":…}` 有 `default` 用 `default`，否则按"这个键没写"处理；字符串里的
 `{…}` 换成空串；两种情况都在日志里记一条 `missing`。
 
+**同步计算表达式**（`{"kind": …}`）除了上面三种前缀的值，还能读**局部变量**（`musicxx.LocalVars`
+建立的作用域，写法与限制见 §2.5.3）：直接用 `{"kind":"source","name":"<名字>"}` 读。
+局部变量只在客户端渲染层的同步计算表达式里有效：`{"var": …}`、字符串插值、`{"$bind": …}` 在绑定
+阶段已经算完，引用不到。
+
 ### 1.2 内容：注册、生成、刷新
 
 ```js
@@ -192,6 +197,10 @@ musicxx.ui.item.entries();       // 本插件已注册的声明项（脚本侧�
 - 动作参数里主程序会补上下文：歌曲菜单补 `sid` / `name` / `artist`，歌单菜单补 `pid` / `name` / `songNum`
   （插件自己写的 `args` 保留，冲突时以主程序补的为准）；
 - `timeoutMs` 只对需要等结果的调用有意义（默认不限制，见 [plugin-capabilities.md](plugin-capabilities.md)）。
+- **本地写入 `musicxx.ui.local`**：动作外壳是 `call`，
+  `{"kind":"call","name":"musicxx.ui.local","args":{"set":{"<局部变量>": <字面量或同步计算表达式>}}}`。
+  只在 musicxx 客户端渲染层被拦截（写 `musicxx.LocalVars` 声明的局部变量，见 §2.5.3），
+  不发能力调用、不弹提示；其它客户端把它当普通能力名，调用不到（不要靠它做别的事）。
 
 ### 1.5 声明项的渲染注意（写插件前先确认）
 
@@ -748,6 +757,7 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 | `musicxx.SongListView` | `items`（必填，用法同列表，每项带 `data.song`）、`layout`、`variant`、`height`、`padding`、`emptyText`、`loading`、`itemMenu` | musicxx 专属：**歌曲结果模板**（搜索 / 浏览结果都行）—— 行样式、点击播放、内置歌曲菜单都由应用画，插件只给数据。条目带 `data.song`（与 `musicxx.DirListView` 的歌曲项同一套写法：`type` / `src` / `artist` / `name` / `fileName` / `size` / `durationMs` / `cover`；**`name` 是歌名，不带音视频后缀**，`fileName` 才是完整文件名）就能播；**点一行会把整份结果当作播放队列**并从这一首开始（是否进播放页跟随客户端设置）。没有 `data.song`（或没有 `src`）的条目照样画（标题 / 副标题 / `trailing`），只是点了不播。长按 / 右键出内置歌曲菜单（播放、加入歌单、加入播放列表、下载），`itemMenu` 的项排在后面、点了派发给插件（参数带 `listId` / `index` / `itemId` / `song`）。`emptyText` 画空列表；不给 `height` 就跟页面一起滚。行高与排版跟内置歌曲列表一致（行高固定 220，第一行歌名、第二行 `subtitle`）。`loading: true` 表示结果还在取：只画列表的加载占位（闪光骨架），不看 `items` 与 `emptyText`。不认识的客户端退成普通列表文本 |
 | `musicxx.AdaptLayout` | `columnBody`（必填）、`rowBody`（必填）、`columnSecondBody`、`rowSecondBody`、`rowBodyRatio`（0.5）、`columnBodyRatio`（0.5）、`enableAnimations` | musicxx 专属：按窗口宽高比切换两套内容（宽高比 < 1 用 `columnBody`，否则 `rowBody`），给了第二套就按比例分两栏；对应应用内置的 `XXAdaptiveLayout`。**只用于页面 / 浮层的最外层**：它按父块给出的宽高分两栏，所以要放在给得出尺寸的地方（页面内容区、浮层内容区）；塞进 `Block` / 行内这类尺寸由内容决定的位置会得到布局断言。不认识的客户端用 `rowBody` |
 | `musicxx.Shader` | `bundle`、`args`、`speed`、`maxFps`、`animate`、`resolutionScale` | musicxx 专属：页面里画一块插件着色器，尺寸由父块决定；见 [plugin-shader-bundle.md](plugin-shader-bundle.md) §9 |
+| `musicxx.LocalVars` | `id`（必填）、`values`（名字 → 初值，字面量或同步计算表达式）、`child` | musicxx 专属：子树共享的**局部变量**（见 §2.5.3）。子树里的同步计算表达式用 `{"kind":"source","name":"<名字>"}` 读；手势块 / 按钮用本地动作 `musicxx.ui.local` 写。初值可写数字 / 布尔 / 颜色 / 文本 / 数组（4 个分量 = 向量）；状态按 `id` 跟着当前内容项保留（同 `id` 刷新不丢，换内容项或离开页面回到初值）。不认识的客户端展开 `child` |
 
 两个名字先记住（写错不会画错东西，但会白写）：
 
@@ -804,6 +814,8 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 - **文本字段**（`Text.text`、`Badge.text`、按钮文案、KV / Table / Tree 的文本…）也能写同步计算表达式：
   求值结果当文本用，求值失败或没有上下文时用字面量作为回退（`{"kind":"format", …}` 可以把数值写进文案）；
 - **公共字段 `visible`**（每个块都能写）：布尔字面量或同步计算表达式，求值为假时这一块**不渲染**；
+- **局部变量**（`musicxx.LocalVars`，见 §2.5.3）也是来源：`{"kind":"source","name":"<名字>"}` 读它当前的值，
+  被本地动作 `musicxx.ui.local` 写入后，引用它的字段跟着重算（写入时重建一次这份内容的子树）；
 - 节点表、来源（`musicxx.theme.*` / `musicxx.icon.*` / `musicxx.spectrum.*` / `musicxx.env.*`、
   广播频道的当前值）、上限与降级规则见 [plugin-shader-bundle.md](plugin-shader-bundle.md) §7；
 - 名字空间：`musicxx.` 前缀是框架保留的（派生来源与官方广播频道），**自定义名字允许含 `.`**
@@ -1136,8 +1148,13 @@ kit 组件一览（基础 kit + musicxx 扩展 kit 合并后）：`title` / `hin
 - **动作参数里带 `pointer`**：能拿到位置的回调会把它合并进参数，拿不到位置的（`onTap`、`onDoubleTap`、
   各种 `cancel`）不带这个键；
 - **平台差异**：悬停、滚轮、右键只在桌面端有，触屏设备上这些回调不会触发（不报错）；
-- **被 `IgnorePointer` 包住的位置收不到指针事件**：播放页背景、播放页动效区、歌曲图里的图片内容、
-  普通页面背景都由主程序包了 `IgnorePointer`，要交互的功能不要放在这些槽位里。
+- **纯展示块不挡下层，但也不再有一律挡住的位置**：主程序不在插件槽位外面包 `IgnorePointer`
+  （播放页背景 / 播放页动效区 / 歌曲图里的图片内容 / 普通页面背景都包括）。渲染层看整棵子树：没有
+  按钮 / 控件 / 写了回调的手势块 / 带链接的文本 / 公共 `action`（也没有这些后代）的块不参与命中；
+  有交互的块才接事件。铺在页面内容**下面**的槽位（播放页背景 / 普通页面背景）只有前景没命中的区域
+  才轮到它（前景的列表 / 滚动区 / 按钮 / 进度条 / 封面拖动 / 下滑关闭先命中）；画在内容**上面**的
+  槽位（播放页动效区、歌曲图里的图片内容）里写的手势块 / 按钮会先接到事件，纯展示区域照旧不挡。
+  具体写法与可用范围见 §2.5.3。
 
 `pointer` 对象（动作参数的 `pointer` 键）：
 
@@ -1185,6 +1202,82 @@ kit 组件一览（基础 kit + musicxx 扩展 kit 合并后）：`title` / `hin
 `noDrop`、`alias`、`copy`、`disappearing`、`none`、`zoomIn`、`zoomOut`、`resizeLeft`、`resizeRight`、
 `resizeUp`、`resizeDown`、`resizeUpLeft`、`resizeUpRight`、`resizeDownLeft`、`resizeDownRight`、
 `resizeColumn`、`resizeRow`、`resizeUpDown`、`resizeLeftRight`、`allScroll`；不认识的取值按 `defer` 处理。
+
+#### 2.5.3 局部变量与手势写入（`musicxx.LocalVars` / `musicxx.ui.local`）
+
+手势改画面（拖视角、拖旋钮、滑卡片）不用每次派发动作给插件脚本：在块树里声明**局部变量**，
+手势回调直接写它，所有组件的同步计算表达式（文本 / 尺寸 / 进度 / `visible` / 过渡值 /
+`musicxx.Shader.args` / `AnimatedBuilder` 通道……）当场读到新值。**只在 musicxx 客户端生效**
+（别的客户端按 `musicxx.*` 规则展开 `child`，交互不生效）。
+
+```jsonc
+{ "kind": "musicxx.LocalVars",
+  "id": "orbit",                          // 稳定名（必填）：状态按它保存
+  "values": { "orbit": [0, 0, 0, 0] },     // 名字 → 初值（字面量或同步计算表达式）
+  "child": {
+    "kind": "GestureDetector",
+    // 拖动中：x += 事件里按块宽归一化的横向位移
+    "onPanUpdate": { "kind": "call", "name": "musicxx.ui.local",
+      "args": { "set": { "orbit": { "kind": "add", "of": [
+          { "kind": "source", "name": "orbit" },
+          { "kind": "mul", "of": [ { "kind": "source", "name": "event.unitDeltaX" },
+                                   { "kind": "const", "value": [1, 0, 0, 0] } ] } ] } } } },
+    "child": { "kind": "musicxx.Shader", "bundle": "shader/reflection.shaderbundle",
+      "args": { "uDrag": { "kind": "source", "name": "orbit" } } } } }
+```
+
+上面是示例插件『倒影』的简化写法（完整版见 `plugins/example_js_playing_bg/backgrounds.js`：
+`onPanStart` / `onPanEnd` / `onPanCancel` 维护第 3 个分量“正在拖动”，纵向累加后夹在 -1..1）。
+铺在播放页内容**下面**的背景要跟随拖动时用 `GestureDetector` 的平移：它和整页下滑在同一个指针上竞争，
+竖向拖动被整页下滑先接走（18 px 起拖比平移 36 px 早），横向等其它方向归背景，不会两边同时响应。
+不要在这里用 `GestureListener`：原始指针不参加手势竞争，竖向拖动会和整页下滑一起响应。
+
+- **怎么读**：在 `musicxx.LocalVars` 子树里，任何同步计算表达式（值位置）都能用
+  `{"kind":"source","name":"<名字>"}` 读；不用写前缀、名字可以含点。局部名字先于全局来源，
+  嵌套时内层同名遮住外层。`AnimatedBuilder` 的通道仍是只读表达式（内层同名通道会遮住外层局部变量，
+  写不了它）。初值写数组就是 4 个分量的向量，写数字 / 布尔 / 颜色串 / 文本 / 同步计算表达式都可以
+  （表达式在外层作用域下求值一次）。
+- **怎么写入**：`{"kind":"call","name":"musicxx.ui.local","args":{"set":{名字: 字面量或同步计算表达式}}}`，
+  在任何带 `action` 的地方都能触发（`GestureDetector` / `GestureListener` / `MouseRegion` 的回调、
+  `Button`、`Control`、列表行、`Collapse`、公共 `action`）。客户端渲染层拦截它：不发能力调用、
+  不弹提示、不走插件脚本。`set` 里每条在“当前局部变量 + 本次指针事件”下求值，**按写入前的值同时
+  算完再一起提交**（想交换两个变量就一次写两条）；没有真正变化就不重建。未声明的名字、被只读通道
+  遮住的名字、空 `set`、非法表达式：日志里记一条并忽略这一条，不影响别的条目。
+- **本次事件的字段 `event.*`**（只在本地写入表达式里可见）：回调会带进动作参数 `pointer` 的那些字段加
+  `event.` 前缀：`event.x` / `event.y`（本地坐标）、`event.globalX` / `event.globalY`、`event.deltaX` /
+  `event.deltaY`、`event.primaryDelta`、`event.focalX` / `event.focalY`、`event.scale`、`event.rotation`、
+  `event.velocityX` / `event.velocityY`、`event.pressure`、`event.buttons`、`event.pointerCount`……
+  （与 §2.5.2 的 `pointer` 表同名字段；回调没有的字段就没有）。另有 `event.unitDeltaX` /
+  `event.unitDeltaY`：**本次位移 ÷ 手势块宽高**（向右 / 向下为正；块尺寸取不到或为 0 时给 0），
+  做与像素尺寸无关的拖动（转视角等）用它。`event.` 是保留前缀，局部变量不要以它开头；
+  非指针触发（按钮 / 列表行）没有 `event.*`，取不到时走 `fallback` / 0。
+- **状态什么时候清**：状态跟着内容视图。同一个内容项重新生成（`slot.update` / `content.push`）时，
+  新块树里还有同一个 `id` 就保留当前值（新出现的名字用初值、删掉的名字丢弃）；换内容项、离开页面
+  或内容被卸载时全部回到初值；`visible: false` 不丢状态；同一份内容里重复写同一个 `id` 共用状态
+  （日志提醒）。局部变量**不跨 `UISlot`、不持久化**，要保留的数据请存配置 / 自带存储。
+- **边界**：只能在**同步计算表达式**（`{"kind": …}` 值位置）里引用；`{"var": …}`、字符串插值 `{变量}`、
+  `{"$bind": …}` 在插件框架 / 主程序绑定阶段已经算完，引用不到局部变量。
+- **哪些字段能算**：所有值位置（文本、按钮文案、尺寸与间距、`Progress.value`、公共 `visible`、
+  过渡块 `value`、`AnimatedBuilder` 通道、`musicxx.Shader.args`、列表 / 目录 / 歌曲列表的文本与参数……），
+  见 §2.3.1 与 [musicxx-ui-blocks.md](musicxx-ui-blocks.md)。
+
+**命中规则（哪些位置能收到手势 / 点击）**：
+
+- 主程序不在插件槽位外面包 `IgnorePointer`（播放页背景 / 播放页动效区 / 歌曲图里的图片内容 /
+  普通页面背景都一样）。**纯展示的块不挡下层**：整棵子树里没有按钮 / 控件 / 写了回调的手势块 /
+  带链接的文本 / 公共 `action`（也没有这些后代）时，这块不参与命中；有交互的块才接事件。
+- **铺在内容下面的槽位**（播放页背景 / 普通页面背景）：页面内容（列表 / 滚动区 / 按钮 / 进度条 /
+  封面拖动 / 下滑关闭）先命中，只有前景没命中的区域才轮到背景里的交互块。竖屏播放页与宽屏第二布局
+  的内容区是铺满的 `PageView`，背景手势只在它没盖到的条带生效；普通横屏的封面之外空白区可以拖动。
+  播放页的整页下滑关闭照常（竖向下滑仍归页面）：**背景里写了拖动 / 平移 / 缩放的手势块**
+  （`GestureDetector` 的 `onPan*` / `onScale*` / `onVerticalDrag*` / `onHorizontalDrag*`）和页面在同一个指针上竞争，
+  竖向拖动被整页下滑先接走（18 px 起拖，比插件平移 36 px 早），横向等其它方向仍归插件；只写点击 / 长按 / 按下的块
+  不影响下滑关闭。背景拖动别用 `GestureListener`（原始指针）：它不参加手势竞争，竖向拖动会和整页下滑同时响应。
+- **画在内容上面的槽位**（播放页动效区、歌曲图里的图片内容）：里面写的手势块 / 按钮先接事件，
+  纯展示区域照旧不挡下面的内容（点击封面 / 拖动切歌 / 迷你歌词照常）；只改画面、不需要交互就
+  别写手势。
+- **鼠标悬停与指针样式**（`MouseRegion` 的 `cursor` / `onHover` / `onEnter` / `onExit`）同上面两条：
+  跟着命中走，桌面端生效。
 
 ### 2.6 页面之间的跳转与刷新
 
