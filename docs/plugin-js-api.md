@@ -820,7 +820,7 @@ musicxx.ui.content.register({
         // 根块直接写着色器就铺满整页（不用再包 Expanded；包了也行，会被解开）
         kind: "musicxx.Shader",
         bundle: "shader/bg.shaderbundle",   // 插件目录内的相对路径
-        // args：成员名 → 值表达式（可嵌套），纹理也写在这里（成员名就是采样器名）：
+        // args：成员名 → 同步计算表达式（可嵌套），纹理也写在这里（成员名就是采样器名）：
         // `musicxx.cover` = 当前歌曲封面（解码 + 缩放 + 可预模糊后上传成 GPU 纹理），
         // `musicxx.songlist.cover` = 当前页面打开的歌单封面（只在歌单页面内可用），
         // 信息成员缺省 `<成员名>Info` = (纹理宽, 纹理高, 原图宽高比, 是否有封面)
@@ -1183,7 +1183,7 @@ musicxx.capability.register("toggleMySwitch", function () {
   拿到结果再 `musicxx.ui.content.push(id, {json: …})`；
 - `ctx` 里只有注册时 `inputs` 列过的变量（`musicxx.*` / `scope:musicxx.*` / `plugin.<自己>.*`）；
   变量变化时主程序只重新绑定值，**结构变了才重新调用生成函数**；
-  界面里 `$bind` / `{"var": …}` / 插值引用到的值由主程序自己订阅，不用写进 `inputs`；
+  界面里异步计算表达式（`$bind`）/ 变量绑定（`{"var": …}`）/ 字符串插值引用到的值由主程序自己订阅，不用写进 `inputs`；
 - **可选样式与页面背景的候选来自内容注册**：`musicxx.ui.playing.background` / `.icon` / `.icon.image` /
   `.visualizer` 与 `musicxx.ui.page.background` 上注册的内容就是候选，`title` / `subtitle` / `order` / `routes` 在**注册时**给
   （用户选中之前就要在设置里看到名字）；
@@ -1250,7 +1250,7 @@ musicxx.util.base64Decode({ base64: "YWJj" });                 // {ok, text:"abc
 | `musicxx.net.fetch` | 走主程序网络栈的请求 |
 | `musicxx.stats.reportMetric` | 自报指标（只展示） |
 
-只看渲染槽位的话读 `plugins/example_js_playing_bg/plugin.js`（七种背景样式 + 速率设置页 + 页面内联 `Shader` 块）
+只看渲染槽位的话读 `plugins/example_js_playing_bg/plugin.js`（八种背景样式 + 速率设置页 + 页面内联 `Shader` 块）
 与 `plugins/example_js_playing_slots/`（插入块 / 控制栏替换 / 音频动效三个位置）；
 只关心某一个特性时读对应的单特性示例：`plugins/example_js_broadcast/`（广播：声明 / 发布 / 订阅频率）、
 `plugins/example_js_async/`（裁决处理器返回 Promise）、

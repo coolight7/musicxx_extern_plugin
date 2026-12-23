@@ -40,20 +40,24 @@ JS 用 `musicxx.ui.content.register` / `musicxx.capability.register`），**字�
 
 ## 1. 值、内容与刷新
 
-### 1.1 值：字面量、变量与值表达式
+### 1.1 值：字面量、变量绑定与计算表达式
 
-界面的每个**值位置**（文本、尺寸、颜色、进度、开关……）可以写三种东西：
+界面的每个**值位置**（文本、尺寸、颜色、进度、开关……）可以写这几种东西：
 
 | 写法 | 例子 | 说明 |
 |---|---|---|
 | 字面量 | `"标题"` / `40` / `"#ff8800"` / `true` | 直接用 |
 | 变量绑定 | `{"var": "musicxx.song.name"}` / `"第 {musicxx.playlist.index} 首"` | 解析前替换一次；清单见 [ui-variables.md](ui-variables.md) |
-| 属性表达式 | `{"$bind": "musicxx.song.name + \" - \" + musicxx.song.artist"}` | 解析前算一次，可写四则 / 比较 / 逻辑与函数（`len` / `lookup` / `coalesce` / `str` / `num` / `contains` / `has`）；取不到值时用 `default` |
-| 值表达式 | `{"kind":"smooth","attackMs":20,"releaseMs":260,"of":{"kind":"source","name":"musicxx.spectrum.level"}}` | 每帧求值（尺寸 / 颜色 / 进度 / 文本都能"算"），见 §2.3.1 |
+| 异步计算表达式 | `{"$bind": "musicxx.song.name + \" - \" + musicxx.song.artist"}` | 插件框架在内容生成 / 刷新时算好，结果随新内容异步推到界面（旧称属性表达式）；可写四则 / 比较 / 逻辑与函数（`len` / `lookup` / `coalesce` / `str` / `num` / `contains` / `has`）；取不到值时用 `default` |
+| 同步计算表达式 | `{"kind":"smooth","attackMs":20,"releaseMs":260,"of":{"kind":"source","name":"musicxx.spectrum.level"}}` | 应用渲染层在构建或每一帧**当场**同步求值（尺寸 / 颜色 / 进度 / 文本都能"算"，旧称值表达式），见 §2.3.1 |
 
-变量 id 本身带点，而表达式里的 `.` 是取成员：`$bind` 里写 `musicxx.song.name` 就能直接
+> 这里的"异步 / 同步"说的是**界面拿到结果的时机**，不是表达式能做异步操作：两种都是纯计算（读变量、算数、拼文本），不能发请求，也没有 Promise 或 `await`。
+> 异步计算表达式（`{"$bind": …}`）由插件框架在内容刷新时算好、随新内容推到界面，可以影响任何属性（含结构和类型）；同步计算表达式（`{"kind": …}`）只出现在值位置，由应用在本次构建或每一帧当场求值，能读动画时间、频谱、局部通道等渲染期状态。
+> 变量绑定（`{"var": …}`）和字符串插值（`{变量 id}`）也在解析前由插件框架换好，和异步计算表达式同一阶段。
+
+变量 id 本身带点，而表达式里的 `.` 是取成员：异步计算表达式（`$bind`）里写 `musicxx.song.name` 就能直接
 读到那个值。界面里引用到的值（`$bind`、`{"var": …}`、字符串插值）由主程序从生成结果里
-自己收集并订阅：值变了只重新求值，不重跑生成函数，所以**不用写进 `inputs`** ——
+自己收集并订阅：值变了只重新求值（`$bind` 取到新值后随新内容推到界面），不重跑生成函数，所以**不用写进 `inputs`** ——
 `inputs` 只写生成函数自己要读的变量（见 §1.2）。
 
 变量有三种前缀，**能用在哪里由前缀决定**：
@@ -100,7 +104,7 @@ uiContentRegister("songlistHeader", MUSICXX_PLUGIN_UI_SLOT_PLAYING_SONGLIST_HEAD
 - `id` 用**短名**，框架补成 `plugin.<插件id>.<id>`；写全名时必须属于本插件命名空间（冒充别人返回 `-6`）；
 - `slot` 必须是已知槽位或**自己声明的槽位**（`musicxx.ui.slot.define`，见 §1.10），未知槽位返回 `-4`；
 - `inputs` 是**生成函数要读**的值 id 数组（`scope:` 开头的也要写进去），写错返回 `-1`；旧名 `deps` 仍能读；
-  界面里 `$bind` / `{"var": …}` / 插值引用到的值不用列进来（主程序从生成结果里收，见 §1.1）；
+  界面里异步计算表达式（`$bind`）/ 变量绑定（`{"var": …}`）/ 字符串插值引用到的值不用列进来（主程序从生成结果里收，见 §1.1）；
 - 同一个 `id` 再注册 = **覆盖**这一份（保留排序位置）；
 - 内容数量与单份内容大小都不设上限；
 - 变化会一条一条推 `musicxx.ui.contents` 事件：注册 `{action:"register", id, item}`（`item` 就是这一条），
@@ -124,7 +128,7 @@ musicxx.ui.content.push("wholeBar", { json: { blocks: [] } });           // 直�
 ```
 
 - `inputs` 里的值变了 → 主程序先重新绑定（界面立刻看到新值），再让生成函数重出一份；
-- 界面里引用到的值（`$bind` / `{"var": …}` / 插值，`$bind` 写 `follow: false` 的除外）变了 →
+- 界面里引用到的值（异步计算表达式 `$bind` / 变量绑定 / 字符串插值，`$bind` 写 `follow: false` 的除外）变了 →
   只重新求值，不重跑生成函数；这些值不用写进 `inputs`，主程序从生成结果里自己收；
 - `title` / `subtitle` 是给人看的名字与说明；快照与事件里新旧名都写，新代码只写 `subtitle`；
 - `slot.update` 用的是**主程序最近一次给的变量**：插件传不了 context，但也不会拿到空变量；
@@ -778,12 +782,12 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 不生效，名单在各自的客户端文档里）。所以写内容时**不要用“某项不生效的字段”去表达必要信息**：
 要保证两边都看得到，就用 `Text` / `KV` / `Table` 这类每个客户端都必须实现的块。
 
-### 2.3.1 值表达式（尺寸 / 进度等字段也能"算"）
+### 2.3.1 同步计算表达式（尺寸 / 进度等字段也能"算"）
 
 尺寸类字段（`SizedBox.width`/`height`、`Gap.size`、`Row`/`Column.gap`、`KV.keyWidth`、
 `Table` 列宽、`Icon.size`、`Image.width`/`height`、`Progress.width`）与 `Progress.value`
-除了写字面量，还能写**值表达式**：一个带 `kind` 的对象，图形界面用与着色器参数**同一套引擎**
-每帧求值（来源、过渡、动画、组合都在一份声明里）：
+除了写字面量，还能写**同步计算表达式**（值表达式：一个带 `kind` 的对象）：图形界面用与着色器参数
+**同一套引擎**，在本次构建或每一帧当场求值（来源、过渡、动画、组合都在一份声明里）：
 
 ```jsonc
 { "kind": "SizedBox",
@@ -797,9 +801,9 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 
 - 求值结果按 `u` 解释；写 `unit: "percent"`（或 `{"kind":"const","value":40,"unit":"percent"}`）
   就是"父容器比例"，与 `{"percent":40}` 一致；
-- **文本字段**（`Text.text`、`Badge.text`、按钮文案、KV / Table / Tree 的文本…）也能写值表达式：
+- **文本字段**（`Text.text`、`Badge.text`、按钮文案、KV / Table / Tree 的文本…）也能写同步计算表达式：
   求值结果当文本用，求值失败或没有上下文时用字面量作为回退（`{"kind":"format", …}` 可以把数值写进文案）；
-- **公共字段 `visible`**（每个块都能写）：布尔字面量或值表达式，求值为假时这一块**不渲染**；
+- **公共字段 `visible`**（每个块都能写）：布尔字面量或同步计算表达式，求值为假时这一块**不渲染**；
 - 节点表、来源（`musicxx.theme.*` / `musicxx.icon.*` / `musicxx.spectrum.*` / `musicxx.env.*`、
   广播频道的当前值）、上限与降级规则见 [plugin-shader-bundle.md](plugin-shader-bundle.md) §7；
 - 名字空间：`musicxx.` 前缀是框架保留的（派生来源与官方广播频道），**自定义名字允许含 `.`**
@@ -810,7 +814,7 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 
 ### 2.3.2 动画（`musicxx.AnimatedBuilder` + 过渡块）
 
-页面里要**逐帧动**的东西放在 `musicxx.AnimatedBuilder` 里：它声明一张**通道表**（名字 → 值表达式）
+页面里要**逐帧动**的东西放在 `musicxx.AnimatedBuilder` 里：它声明一张**通道表**（名字 → 同步计算表达式）
 并驱动子树按帧重建，子树里的字段用 `{"kind":"source","name":"<通道名>"}` 读通道：
 
 ```jsonc
@@ -842,7 +846,7 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 
 规则与上限：
 
-- `value` 可以写字面量、值表达式或通道引用；`curve` 是"通道没带缓动"时的简写（取
+- `value` 可以写字面量、同步计算表达式或通道引用；`curve` 是"通道没带缓动"时的简写（取
   `linear`/`inQuad`/`outQuad`/`inOutQuad`/`inCubic`/`outCubic`/`inOutCubic`/`inSine`/`outSine`/
   `inOutSine`/`outBack`/`outElastic`）；
 - 每个 `AnimatedBuilder` 最多 **32 条通道**（超过的被忽略并记日志）；每帧只重建"读到值的块"；
@@ -1321,7 +1325,7 @@ musicxx.capability.register("pickQuality", async function () {
 |---|---|
 | `plugins/example_js/plugin.js` | 主页入口 + 歌曲菜单项；`card` 功能页与 `settings` 设置页；配置读写与页面刷新；页面内容用随插件分发的 kit 拼装 |
 | `plugins/example_js_font/plugin.js` | 全局字体切换（微软雅黑 / 字体文件示例 / 拟声默认）+ 文字与输入框字体预览；**按钮动作"立刻返回 + 后台执行"的样板**（见 §4.1） |
-| `plugins/example_js_playing_bg/plugin.js` | 播放页背景七种样式（封面三种 + 图案四种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
+| `plugins/example_js_playing_bg/plugin.js` | 播放页背景八种样式（封面四种 + 图案四种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
 | `plugins/example_js_playing_slots/` | 播放页位置：插入块（歌词页顶部 / 播放列表页头部 / 更多信息页底部）、控制栏按钮级与整栏替换、音频动效（§1.6 / §1.7 与 [plugin-shader-bundle.md](plugin-shader-bundle.md) §5.4） |
 | `plugins/example_js_slot_provider` / `plugins/example_js_slot_consumer` | 嵌套槽位：前者用 `musicxx.ui.slot.define` 声明自己的槽位并往里注册内容，后者用 `UISlot` 嵌进去（§1.10） |
 | `plugins/example_native/example_native.cpp` | 同样的 UI 能力（C++）：主页入口、歌曲菜单、`card` 页、用 `musicxx::ui::kit` 拼装内容 |
@@ -1344,7 +1348,7 @@ musicxx.capability.register("pickQuality", async function () {
 可照抄的例子（`plugins/` 下）：
 
 - `example_js_playing_slots`：插入位置 + 控制栏替换 + 音频动效 + 页面背景 + 两个页面；
-- `example_js_playing_bg`：七种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 三个页面（一个插件多个脚本）；
+- `example_js_playing_bg`：八种播放页背景 + 歌曲图接管 + 歌曲图内容（热浪 / 油画 / 像素 / 雨幕）+ 三个页面（一个插件多个脚本）；
 - `example_js_slot_provider` / `example_js_slot_consumer`：插件声明自己的槽位、另一个插件用 `UISlot` 嵌进去；
 - `example_native`：C++ 侧的内容注册 / 槽位声明 / `slot.update` 与 `content.push`；
 - `example_js` / `example_js_font` / `example_override_media_source` / `example_ftp_source`：入口与页面、能力与配置。

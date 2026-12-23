@@ -40,8 +40,8 @@
 | `overlayRow` | `label`* `value` `title` `subtitle` `blocks`* `textConfirm` | 点击打开浮层的行（零代码：动作就是官方能力 musicxx.ui.overlay.show） |
 | `shaderBlock` | `bundle`* `args` `speed`=1 `maxFps` `animate`=true `resolutionScale`=1 | 插件着色器块（musicxx 专属组件；终端之类不认识它的客户端会跳过） |
 | `coverRow` | `cover`* `title`* `subtitle` `trailing` `size`=40 `action` | 带封面的行：封面 + 标题 + 副标题 + 可选右侧状态（不带底色；取不到图片时显示标题） |
-| `animScope` | `values`* `maxFps` `child`* | 动画作用域：声明通道表（名字 → 值表达式）并逐帧驱动子树（musicxx.AnimatedBuilder） |
-| `fadeTransition` | `value`* `curve` `child`* | 透明度过渡：按 value（0~1，字面量或值表达式）淡入淡出；curve 是简写缓动 |
+| `animScope` | `values`* `maxFps` `child`* | 动画作用域：声明通道表（名字 → 同步计算表达式）并逐帧驱动子树（musicxx.AnimatedBuilder） |
+| `fadeTransition` | `value`* `curve` `child`* | 透明度过渡：按 value（0~1，字面量或同步计算表达式）淡入淡出；curve 是简写缓动 |
 | `sizeTransition` | `value`* `axis` `curve` `child`* | 尺寸过渡：按 value（0~1）把子块从 0 撑开 / 收拢（axis 缺省竖直） |
 | `scaleTransition` | `value`* `from` `to` `curve` `child`* | 缩放过渡：按 value（0~1）从 from 缩放到 to（缺省 0 → 1） |
 | `rotationTransition` | `value`* `from` `to` `curve` `child`* | 旋转过渡：按 value（0~1）从 from 转到 to（单位 = 圈数，缺省 0 → 1） |

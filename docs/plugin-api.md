@@ -2599,7 +2599,7 @@ co_await uiSlotUpdate(MUSICXX_PLUGIN_UI_SLOT_PAGE);
 - **生成函数同步执行、必须快**：只做"把 ctx 变成 JSON"这一件事。要等网络 / 文件就先给一份"加载中"，
   拿到结果再 `content.push` / `uiContentPush`。
 - **变量变化只重新绑定值**，结构变了才重新调用生成函数；`inputs` 里列过的值才会进 ctx。
-  界面里 `$bind` / `{"var": …}` / 插值引用到的值由主程序从生成结果里自己收并订阅，不用写进 `inputs`。
+  界面里异步计算表达式（`$bind`）/ 变量绑定（`{"var": …}`）/ 字符串插值引用到的值由主程序从生成结果里自己收并订阅，不用写进 `inputs`。
 - **动作写法**：`call`（字符串短写也算）、`route`、`none`。
   改完状态用 `slot.update` / `content.push` 刷新，**动作不返回视图**。
 - 入口 / 按钮指向的页面内容必须真的注册（页面是内容，不再走同名能力）。
@@ -2629,7 +2629,7 @@ co_await uiSlotUpdate(MUSICXX_PLUGIN_UI_SLOT_PAGE);
 - **背景的根块就是画布**：根上直接写一块 `musicxx.Shader`（或 `Stack`）就会铺满整页；
   "用 `Expanded` 包一层"不需要了（包了也照样能用，根上的 `Expanded` 会被解开）。
   把着色器放进去滚动的 `Column` 里时仍要包 `Expanded`（不然它拿不到确定高度）。
-- 每帧都会求值的参数用 `args` 声明（成员名 → 值表达式），应用每帧现读现写；
+- 每帧都会求值的参数用 `args` 声明（成员名 → 同步计算表达式），应用每帧现读现写；
   频谱来源（`musicxx.spectrum.*`）是例外：**没有数据时写 0（静音）**，要看 `uEnv.z` 判断有没有数据。
 - 运行状态（谁在画、是否可见、尺寸、昼夜）读 §3.2.7 的 `musicxx.state.uiSlots`；
   **播放页前景（三色 + 遮罩外观）用能力 `musicxx.ui.playing.foreground.set` 改**（§3.2.7.1）。

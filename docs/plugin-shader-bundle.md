@@ -16,9 +16,10 @@
 [plugin-native-api.md](plugin-native-api.md)，整体流程与注意事项见 [plugin-guide.md](plugin-guide.md)。
 
 > 现成可编译的例子：`plugins/example_js_playing_bg/shader/` 与 `plugins/example_native/shader/`。
-> `example_js_playing_bg` 一个插件就有十个 bundle（背景六个 + 歌曲图内容四个），背景的两种用法各有一组：
+> `example_js_playing_bg` 一个插件就有十一个 bundle（背景七个 + 歌曲图内容四个），背景的两种用法各有一组：
 > - **封面类**（纹理来自当前歌曲封面）：「模糊」`shaders/heat.frag`、「沉浸」`shaders/card.frag`、
->   「黑胶」`shaders/vinyl.frag`；
+>   「黑胶」`shaders/vinyl.frag`、「倒影」`shaders/reflection.frag`（立着的 3D 方形相框 + 底部木支架 +
+>   地面倒影，读播放页背景拖动来源 `musicxx.pointer.drag` 转相机：左右绕相框，上下 ±15°）；
 > - **图案类**（不碰封面纹理）：「晶格」`shaders/bg.frag`（随机点最近邻切块，配色用主程序的 4 个绘制色）、
 >   **「光圈」**`shaders/ring.frag`（从正上方开始顺时针排 64 个点、一个点一个
 >   频带，尖角向内外凸出、相邻点之间用直线连成一张"蛛网"，不画基线圆）、
@@ -31,7 +32,7 @@
 >   柔光，背景模糊半径同步放大）；
 >   最后曝光 → 暗角 → ACES → 35mm 胶片颗粒 → 中间调提亮 → sRGB；颜料颜色取自封面的 4 个绘制色
 >   （`uColor1..uColor4`，插件 `args` 声明来源），不用封面纹理）。
-> 十个 bundle 共用一份顶点着色器 `shaders/full.vert`，照抄同一份 `build_bundle.ps1` 即可编译。
+> 十一个 bundle 共用一份顶点着色器 `shaders/full.vert`，照抄同一份 `build_bundle.ps1` 即可编译。
 > 基线版本 3.47.5 的 Flutter SDK
 > 编译出来的 bundle 可以直接用（`format_version = 2`）。
 > 它同时演示了歌曲图槽位（§5.3）与封面取色能力 —— 见 `plugins/example_js_playing_bg/plugin.js`。
@@ -79,8 +80,8 @@
 
 一个插件可以有**多个** bundle（同一个槽位注册多项，或者不同槽位/页面各用一个），
 每个 bundle 一份描述文件 + 一个产物文件即可。
-（`example_js_playing_bg` 就是这么排的：十个 bundle 共用一份顶点着色器 `shaders/full.vert`，
-描述文件 `bundle_heat.json` / `bundle_card.json` / `bundle_vinyl.json` / `bundle_lattice.json` /
+（`example_js_playing_bg` 就是这么排的：十一个 bundle 共用一份顶点着色器 `shaders/full.vert`，
+描述文件 `bundle_heat.json` / `bundle_card.json` / `bundle_vinyl.json` / `bundle_reflection.json` / `bundle_lattice.json` /
 `bundle_ring.json` / `bundle_tassel.json` / `bundle_icon_*.json` 分别编出同名 `.shaderbundle`，
 同一个 `build_bundle.ps1` 逐个编译。）
 
@@ -425,12 +426,12 @@ void main() {
 - 候选的名字与说明在**注册时**给（`title` / `subtitle` / `order`），用户选中之前就要列在设置里；
 - 槽位状态广播：`musicxx.state.uiSlots["player.icon"]`（`itemId` = 现在谁在画、
   `visible` / `width` / `height` 由挂载点上报）。插件可以据此知道"是不是自己在画"，
-  例如"背景是自己时才接管歌曲图"这种跟随（`plugins/example_js_playing_bg` 就是这么做的：它的七种
+  例如"背景是自己时才接管歌曲图"这种跟随（`plugins/example_js_playing_bg` 就是这么做的：它的八种
   背景样式共用同一个歌曲图接管项，靠 `itemId` 判断背景是不是自己）；
 - 失效回退：内容生成失败、连续渲染失败、插件停用 / 卸载 / 关闭『拟声++』时自动回退内置显示，
   原因写在设置列表的那一行。
 
-完整示例：`plugins/example_js_playing_bg/`（七种播放页背景 + 歌曲图接管 + 封面取色三件事一起做的插件）。
+完整示例：`plugins/example_js_playing_bg/`（八种播放页背景 + 歌曲图接管 + 封面取色三件事一起做的插件）。
 
 ---
 
@@ -689,12 +690,12 @@ void main() {
 
 ---
 
-## 7. 参数（`args`）：值表达式
+## 7. 参数（`args`）：同步计算表达式
 
 着色器的每个 `vec4` 成员都在 `args` 里声明，**只有一种写法**：`args` 是一个对象，
-键是 uniform 成员名（字母或下划线开头，最长 32 字符），值是一条**值表达式**：
-`{"kind": "<节点类型>", ...参数}`。表达式可以像 widget 一样互相嵌套，主程序**每帧**从根节点
-求值一次，结果直接写进 uniform —— 插件不用在着色器里重复写时间/滤波逻辑。
+键是 uniform 成员名（字母或下划线开头，最长 32 字符），值是一条**同步计算表达式**（值表达式）：
+`{"kind": "<节点类型>", ...参数}`。表达式可以像 widget 一样互相嵌套，主程序在**每一帧**
+当场同步求值一次，结果直接写进 uniform —— 插件不用在着色器里重复写时间/滤波逻辑。
 
 **名字空间与解析顺序**（与页面/`AnimatedBuilder` 里用的是同一套值系统）：
 
@@ -713,7 +714,7 @@ void main() {
 
 **同一套值系统也用在页面块上**（界面描述层）：尺寸 / 数值字段（`SizedBox` 宽高、`Gap.size`、
 `Progress.value`、过渡块的 `value`/`from`/`to`…）、**文本字段**（`Text.text`、KV / Table / Tree 的文本…）
-与公共字段 **`visible`** 都能写值表达式；文本字段求值失败时用字面量作为回退，`visible` 求值为假时这一块不渲染。
+与公共字段 **`visible`** 都能写同步计算表达式；文本字段求值失败时用字面量作为回退，`visible` 求值为假时这一块不渲染。
 页面侧逐帧驱动与过渡块见 `plugin-ui.md` §2.3.2。
 
 ```jsonc
@@ -796,8 +797,28 @@ void main() {
 | `musicxx.spectrum.bands64.0` .. `musicxx.spectrum.bands64.15` | 当前音频的 **64 个频带**（低频在前，0~1；每项 4 个连续频带写在 xyzw）——画面上要摆很多点时用这一档 |
 | `musicxx.spectrum.bins.0` .. `musicxx.spectrum.bins.63` | 当前音频的**全部 256 个频点**（低频在前，0~1；每项 4 个连续频点写在 xyzw） |
 | `musicxx.env.night` / `musicxx.env.hasPalette` / `musicxx.env.hasSpectrum` / `musicxx.env.hasCover` | 环境量：是否夜间 / 有没有封面配色 / 有没有频谱数据 / 有没有封面图（0 或 1，写在 4 个分量）；配 `mix` 就能写出"按环境切换"的值 |
+| `musicxx.pointer.drag` | 播放页背景的拖动累计量 `(x, y, z, w)`：`x` = 累计横向拖动 ÷ 画面宽（向右为正，不夹，可连续绕圈）、`y` = 累计纵向拖动 ÷ 画面高（向下为正，夹在 -1..1）、`z` = 正在被背景拖动接管（1/0）、`w` = 0；只在插件背景生效的播放页里更新（见下方说明） |
 | **其它任意名字（可含 `.`）** | 广播频道的当前值（`read`）：应用登记的官方广播频道、插件自己声明并发布的 `plugin.<插件id>.<名>`（发布前要 `cache: "latest"` 才有当前值）；值是数字 / 布尔 / 文本，主程序按字段期望的类型转换 |
 | **局部通道名（`AnimatedBuilder.values` 的键）** | 优先于上面两类；只在那一层作用域里可见（页面里的用法见 `plugin-ui.md`） |
+
+**播放页背景拖动（`musicxx.pointer.drag`）**：播放页背景槽位外层包着 `IgnorePointer`（背景接不到手势），
+要交互的背景读这个来源。主程序在播放页加了一层只注册平移手势的区域，**页面内容自己接管的拖动
+（封面拖拽切歌、进度条拖动、下滑关闭播放页）仍然归页面内容**，只有内容没接管的拖动（空白背景、
+普通文字 / 按钮上的拖动）才累计到这里。
+
+```jsonc
+"args": {
+  "uDrag": { "kind": "source", "name": "musicxx.pointer.drag" }
+}
+```
+
+- 值不是每帧增量，而是**累计量**（不用插件脚本自己记状态）；`x` / `y` 已经按画面宽 / 高归一化，
+  与 DPR、分辨率比例无关；
+- 纵向夹在 -1..1：到边界后继续拖不会越积越多，反向拖立刻回来（着色器里再乘一个角度上限即可）；
+  横向不夹，适合绕物体转圈（用 `sin` / `cos` 不会因为角度变大出问题）；
+- `z` 为 1 只在这轮拖动被背景区域接管时为真，拖动结束、取消或组件销毁时回到 0；
+- 换插件背景内容或重新进入播放页时归零；未选插件背景（内置背景）或非播放页时恒为 `(0, 0, 0, 0)`；
+- 来源每帧现读（不过插件脚本），着色器块要声明 `animate: true` 才会在拖动时继续出帧。
 
 **频谱来源（`musicxx.spectrum.*`）** 读的是**插件提供的实现**提取的数据（内置『音乐动效』插件是
 应用默认登记的那一份，注册了能力 `musicxx.media.spectrum.extract` 的插件可以替代它；每 100 ms 一帧）：
@@ -883,7 +904,7 @@ void main() {
 | 字段 | 默认 | 范围 | 说明 |
 |---|---|---|---|
 | `bundle` | 必填 | 插件目录内的相对路径 | 着色器包（§4） |
-| `args` | 空 | ≤ 80 个成员 | 参数（成员名 → 值表达式，见 §7）**与纹理声明**（`kind: "texture"`，见 §5.1）写在同一个对象里 |
+| `args` | 空 | ≤ 80 个成员 | 参数（成员名 → 同步计算表达式，见 §7）**与纹理声明**（`kind: "texture"`，见 §5.1）写在同一个对象里 |
 | `speed` | 1 | 0..20 | 时间推进速度，写进 `uParams.w`（着色器要自己乘，见 §5）。**由插件自己决定**，主程序不做二次缩放 |
 | `maxFps` | 16 | ≥ 1（不设上限） | 帧率上限（插件自己定，想要 60 / 120 就写上去） |
 | `resolutionScale` | 1.0 | 0.25..1.0 | 降采样后由主程序放大（省 GPU） |
@@ -978,8 +999,8 @@ await musicxx.capability.call("musicxx.ui.playing.foreground.set", { clear: true
 - 背景挂载点让一次失败不至于让整页空掉：那里的着色器连续失败 3 次才停用（页面里的块是 1 次就停用，
   留空 + 日志）；
 - 页面不可见（被路由遮挡、进后台）时自动停帧；
-- 完整示例：`plugins/example_js_playing_bg/`（七种背景样式都是 `view` 里的这一块）与它的
-  `settings` 页（页面内联块 + 一键切换七种背景）。
+- 完整示例：`plugins/example_js_playing_bg/`（八种背景样式都是 `view` 里的这一块）与它的
+  `settings` 页（页面内联块 + 一键切换八种背景）。
 
 ---
 
@@ -1076,7 +1097,7 @@ function bgView() {
     return {
         kind: "musicxx.Shader",
         bundle: "shader/bg.shaderbundle",
-        args: { /* 成员名 → 值表达式，见 §7 */ },
+        args: { /* 成员名 → 同步计算表达式，见 §7 */ },
         speed: BG_BASE_SPEED * bgRate,   // 声明给主程序的块速度
         maxFps: 16
     };
