@@ -36,6 +36,11 @@
 
 自检：`musicxx-cli doctor`（接入点文件、连接结果、命令数、插件框架版本、主程序路径），
 `musicxx-cli ping`（只看存活与就绪）。
+
+`musicxx --cli …` 与 `musicxx-cli …` 是同一条命令（Windows / Linux / macOS）：主程序的原生入口看到第一个参数是
+`--cli` 就把剩下的参数交给同目录的 `musicxx-cli`，输出与退出码一样，不会出现界面。
+应用已在跑时两种写法没有区别；脚本里若不确定 PATH 里有没有 `musicxx-cli`，可以用 `musicxx --cli`。
+
 `musicxx-cli version` / `list` / `ping` / `doctor` 都会打印本机插件框架的版本与仓库地址
 （`外置插件框架 2026.1031.1（2026-10-31 · commit 8314706）  仓库 https://github.com/coolight7/musicxx_extern_plugin`）——
 报问题或确认插件该对着哪一版接口写时，把这个版本号一起给出。
