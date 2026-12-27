@@ -8,7 +8,7 @@
 | 封面类 | 『模糊』 | 当前歌曲封面（预模糊后放大铺满、缓慢漂移，可加轻微扭曲） | `shader/heat.shaderbundle` |
 | 封面类 | 『沉浸』 | 封面主色渐变底 + 贴边铺开的清晰封面（自由边模糊） | `shader/card.shaderbundle` |
 | 封面类 | 『黑胶』 | 封面主色铺底 + 黑胶唱片与唱臂，盘心是旋转的封面 | `shader/vinyl.shaderbundle` |
-| 封面类 | 『倒影』 | 当前歌曲封面装在一个立着的 3D 方形相框里（木纹边框 + 底部支架），深色反光地板映出倒影；默认相机在相框左前方 30°，左右拖动绕相框转视角（`ValueScope` 值作用域 + `GestureDetector`，竖向拖动在播放页上归整页下滑关闭），上下视角限制在 ±15° | `shader/reflection.shaderbundle` |
+| 封面类 | 『倒影』 | 左侧一块悬浮的大封面屏（约为主页封面的 1.4 倍大，竖屏自动回到原来的大小），默认朝向在画面里偏右 15°，封面顶边与左边被阳光照出亮边与暖色发光（屏内晕开暖光、屏外也晕开一圈暖色光晕），右后方同一平面拖着横向模糊速度线（从左向右流动，不画黑色剪影底块）；右侧 6 个流星沿螺旋轨道盘旋（转向较慢；三股 / 双股 / 单颗），始终留在封面右边、朝向固定向左（拖尾向右，像镜头追着流星），位置时而偏左靠近封面、时而回到更右边，互相追赶；偏亮的新海诚式白天背景（透亮蓝天 + 大朵积云 + 左上角太阳的大片暖白光晕 / 星芒 / 丁达尔光柱 / 镜头光斑）；底部一层钴蓝发青的水面（与封面屏垂直，紧贴封面屏下沿），按光追算反射：水面由一组方向 / 波长 / 速度各异的波叠出波面坡度（长涌浪 + 交叉波 + 细纹），视线沿波面法线反射后去追封面屏所在的平面与蓝天（封面图、速度线与 6 个流星都映进水里，倒影带上封面屏亮边；倒影是封面屏在水平面下方的镜面虚像，倒立、随视角与波面晃动、带细微模糊），按菲涅耳（指数 1.7，更通透）混合通透海蓝的深水色（贴水面看反射强、往下看是深水色），太阳在波面上留下一道会闪的白金高光与细碎波光，地平线附近渐隐；封面屏会轻微飘动；左右拖动绕整个场景转视角（`ValueScope` 值作用域 + `GestureDetector`，竖向拖动在播放页上归整页下滑关闭，向右拖 = 相机往左绕，拖一屏宽转 120°），上下视角限制在 ±15°；夜间模式（`uEnv.x = 1`）换成傍晚到黑夜的夜景（暗紫 → 深蓝夜空 + 落山方位晚霞余光 + 星星 + 冷白月亮 + 夜云），海面浮着青蓝荧光的『蓝眼泪』光斑与亮点，封面屏 / 光晕 / 速度线换成冷白月光 | `shader/reflection.shaderbundle` |
 | 图案类 | 『晶格』 | 只有着色器画（Worley 随机点切块 + 4 个绘制色混合） | `shader/bg.shaderbundle` |
 | 图案类 | 『光圈』 | 只有着色器画（64 个频带尖角连成一圈，跟随频谱律动） | `shader/ring.shaderbundle` |
 | 图案类 | 『流苏』 | 只有着色器画（Diamond Dust 闪粉，参考 `temp.glsl`：深底上铺着流动的封面 4 色矿物颜料，上面浮着两层自转小亮片按 GGX 反光，每像素 5 点采样；景深失焦 —— 中部对焦带锐利，越往上下两端颜料揉成模糊的颜色云、亮片化成大小不一的圆形光斑（与亮片同一套自转着色，同样 6 秒一代生灭并缓慢漂移），越靠上下边缘圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）；最后过 ACES 与 35mm 胶片颗粒；颜色跟随当前歌曲封面的取色（`musicxx.icon.themeMapping.0..3` 四个绘制色），不用封面纹理） | `shader/tassel.shaderbundle` |
@@ -44,7 +44,7 @@
 pwsh -NoProfile -File tools/build_examples.ps1
 
 # 装进应用（也可以用管理页「从压缩包安装」）
-musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1223_1.zip"
+musicxx-cli plugin install "<绝对路径>/example_js_playing_bg-2026_1227_3.zip"
 
 # 自检：八种样式、四种歌曲图内容、七个脚本都执行过、页面函数都在
 musicxx-cli call probe --plugin example_js_playing_bg
@@ -142,7 +142,7 @@ pwsh -NoProfile -File plugins/example_js_playing_bg/shader/build_bundle.ps1
   插件停用 / 卸载后自动回退内置样式；
 - 频谱读的是主程序已有的数据（`musicxx.state.spectrum` 广播 + `musicxx.media.spectrum` 能力），
   插件不另做分析。
-- 『倒影』的相机拖动是背景自己的交互：`ValueScope`（`id: "orbit"`，`values` 一项可写值 `orbit`，初值 `[横向, 纵向, 正在拖动, 0]`）包住 `GestureDetector` 包住 `musicxx.Shader`；
+- 『倒影』的相机拖动是背景自己的交互：`ValueScope`（`id: "orbit"`，`values` 一项可写值 `orbit`，初值 `[横向, 纵向, 正在拖动, 0]`）包住 `GestureDetector` 包住 `musicxx.Shader`（着色器里是悬浮封面屏 + 封面右侧的速度线 + 右侧朝左拖尾、左右漂移的盘旋流星，`uDrag` 拖动整个场景的相机；向右拖 = 相机往左绕）；
   `onPanStart` / `onPanUpdate` / `onPanEnd` / `onPanCancel` 用 `musicxx.ui.valueScope.write` 写 `orbit`（`onPanUpdate` 累加
   `event.unitDeltaX/Y`，纵向夹在 -1..1），着色器的 `uDrag` 读 `{"kind":"source","name":"orbit"}`。
   背景槽位上只有播放页前景没命中的区域收到手势（被内容命中的地方仍归前景），写法和语义见包内
