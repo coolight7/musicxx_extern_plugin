@@ -646,7 +646,7 @@ musicxx-cli plugin uninstall my_plugin                                          
 背景、前景色、图标槽位与取色能力在同一个插件里连起来，覆盖 `args` 里的封面纹理（含圆裁用的 `square`）、同一个槽位注册多项、
 `playing.icon` 三种形态里的 `none`、`playing.icon.image` 只换图片内容（`icon_heat` / `icon_oil` / `icon_pixel` / `icon_rain` 四份 bundle）、
 `musicxx.media.palette.analyse`、
-`musicxx.ui.playing.foreground.set`（运行期改前景三色）与 `musicxx.image.<key>`（插件自己绑定的纹理）；『黑胶』还演示了线段距离场画的唱臂与按 `speed` 旋转的盘心封面；『倒影』还演示 `ValueScope` 值作用域 + `GestureDetector` 手势块（拖动写值，左侧悬浮封面屏 + 封面右侧拖着速度线 + 右边朝左拖尾、时而靠近时而退回的盘旋流星场景随拖动转视角）；七个脚本分工写，也是多脚本示例）、
+`musicxx.ui.playing.foreground.set`（运行期改前景三色）与 `musicxx.image.<key>`（插件自己绑定的纹理）；『黑胶』还演示了线段距离场画的唱臂与按 `speed` 旋转的盘心封面；『倒影』还演示 `ValueScope` 值作用域 + `GestureDetector` 手势块（拖动写值，左侧悬浮封面屏 + 右边朝左拖尾、时而靠近时而退回的盘旋流星场景随拖动转视角，竖屏时流星铺在画面上半屏从右往左飞）；七个脚本分工写，也是多脚本示例）、
 `plugins/example_js_playing_slots/`（播放页的位置：插入块 / 控制按钮栏 / 音频动效三个位置各一块，带自己的 `viz.frag`）、
 另外 `plugins/example_js_broadcast/`（广播：声明 / 发布 / 订阅频率）、
 `plugins/example_js_net/`（插件框架内置网络能力：HTTP / TCP / WebSocket 的客户端 + 服务端），
