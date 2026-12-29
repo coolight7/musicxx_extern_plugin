@@ -10,13 +10,18 @@
 //   同一个点的内外沿之间再连一条径向线 —— 整圈看起来是一张长在圆上的"蛛网"；
 // * **没有基线圆**：那圈亮线（原来的"中间那圈圆"）已经去掉，只剩蛛网与圆心光源 ——
 //   频带高的地方尖角长、低的地方几乎收回到基线半径上，看起来就是一圈起伏的轮廓；
+// * **细线 + 高低分明的尖角**（贴着参考图改的）：线只有 1 像素上下，再套一点柔光；
+//   频带按**本帧峰值**归一后取 4 次幂，大多数频带只剩一小截（整圈连成一条小三角的
+//   "链"），只有最高的几根拉成长尖角；光圈周围再散落一圈细线小三角（glints）。
+//   参数见 kAmpContrast / kAmpFloor / kLineWidth。
 // * **亮背景自动改用"墨色"**：浅色主题 / 亮封面的背景本身很亮，白线加亮等于看不见
 //   （整个发光糊在一起），所以按**背景亮度**在"加亮"与"压暗"之间平滑过渡 ——
 //   亮背景把线条、光晕、中心光源都朝墨色（封面色调的暗版）混合，暗背景保持原来的加亮发光；
 // * 振幅取自内置『音乐动效』提取的当前音频频谱的 64 个**频带**
-//   （`spectrum.bands64.0..15`，每项 4 个连续频带写在 xyzw）。歌曲里几乎每个频带都有
-//   能量。数值是主程序算好的"画图用"高度（每一帧按自己的最高频点归一、再把挤在
-//   中下部的高低差拉开），差异已经放大过，这里直接照着画，不再自己取指数。
+//   （`spectrum.bands64.0..15`，每项 4 个连续频带写在 xyzw）。数值是主程序算好的
+//   "画图用"高度（每一帧按自己的最高频点归一、再把挤在中下部的高低差拉开）；直接照抄
+//   时 64 个频带仍有一大半挤在峰值的一半上下（整圈一样粗，看着像一圈齿轮），
+//   所以这里再套一层对比度曲线（见 bandAmp）。
 //   没有频谱数据时（uEnv.z = 0）尖角长度为 0，只剩圆心光源 —— 这时画面不动是正常的，
 //   判断"没有数据"看 uEnv.z，不要看数值是不是 0。
 // * **中心封面**：声明了封面（UI 项里的 `cover`）时，圆心放一张圆形封面（`uCover`），
@@ -91,13 +96,19 @@ const float kRingRadius = 0.62;
 // 向内 0.30 稍小一点，把圆心让给光源）
 const float kSpikeOut = 0.32;
 const float kSpikeIn = 0.30;
-// 振幅直接用主程序给的频带值：数值已经按帧归一、拉开过高低差（主程序的
-// AudioWaveBaseConfig_c.applyDisplayAdjust），这里再抬增益或取指数只会把大多数频带
-// 压到 0，画面变成几根孤零零的尖角。
+// 振幅对比度：频带先按本帧峰值归一成 0~1（见 bandAmp），再取这个次幂。
+// 主程序给的数值已经按帧归一、拉开过高差，但 64 个频带里仍有一大半挤在峰值的一半
+// 上下：直接照抄画出来整圈粗细差不多，看着像一圈齿轮。取 4 次幂之后中等高度的频带落到
+// 0.1 上下、只剩最高的几根长尖角（2~3 次幂还太平，5 次以上低段会整段消失）。
+const float kAmpContrast = 4.0;
+// 最低振幅：最弱的频带也留这么长的一小截尖角，整圈连成一条"链"
+// （不留底线时低段会退化成一根没有小三角的弧线）
+const float kAmpFloor = 0.035;
 // 线条粗细（像素）：蛛网边线按它画，光斑按它的比例画
-// （换算见 main 里的 aa：aa 就是"一个像素"有多宽）
-const float kLineWidth = 2.4;
-const float kGlintWidth = 1.8;
+// （换算见 main 里的 aa：aa 就是"一个像素"有多宽）。参考图里的线只有 1 像素上下
+// 再带一点柔光：这里贴着一像素画（原来 2.4 时有三个像素宽，加上光晕糊成一圈粗白边）
+const float kLineWidth = 1.1;
+const float kGlintWidth = 1.05;
 
 // 中心封面圆盘的半径（相对短边的一半 = 1.0）：留在 0.62 的蛛网基线之内，四周有一圈空隙
 const float kCoverRadius = 0.34;
@@ -145,11 +156,34 @@ float bandRaw(int index) {
   return value.w;
 }
 
-// 频带振幅（0~1）：没有频谱数据时是 0（按静音处理，不用固定值）
+// 这一帧 64 个频带里最高的那个值（0~1；没有数据时是 0）
 //
-// 对比度由主程序给的数值负责（已按帧归一、拉开高低差），这里不再额外放大。
-float bandAmp(int index) {
-  return clamp(bandRaw(index) * render_info.uEnv.z, 0.0, 1.0);
+// 16 个成员只能逐个比大小（GLES 后端不允许用运行时下标取 uniform）。每个像素都算一遍
+// 同样的结果，只是 16 个 vec4 的 max，代价很小。
+float bandPeak() {
+  vec4 m = max(max(render_info.uBands0, render_info.uBands1),
+      max(render_info.uBands2, render_info.uBands3));
+  m = max(m, max(max(render_info.uBands4, render_info.uBands5),
+      max(render_info.uBands6, render_info.uBands7)));
+  m = max(m, max(max(render_info.uBands8, render_info.uBands9),
+      max(render_info.uBands10, render_info.uBands11)));
+  m = max(m, max(max(render_info.uBands12, render_info.uBands13),
+      max(render_info.uBands14, render_info.uBands15)));
+  return max(max(m.x, m.y), max(m.z, m.w));
+}
+
+// 频带振幅（0~1）：按本帧峰值归一后套对比度曲线
+//
+// 频带值是主程序算好的"画图用"高度（每帧按最高频点归一、拉开过高低差），这里不再
+// 抬增益，只做两件事（参数的含义见 kAmpContrast / kAmpFloor）：
+// * 按本帧峰值 peak 归一成 0~1，再取 kAmpContrast 次幂，把中等高度的频带压下去；
+// * 和 kAmpFloor 混合，最弱的频带也留一小截，整圈连成一条链。
+// 没有频谱数据（uEnv.z = 0）时是 0（静音按 0 处理，不用固定值）。
+float bandAmp(int index, float peak) {
+  float ratio = peak > 1e-4 ? clamp(bandRaw(index) / peak, 0.0, 1.0) : 0.0;
+  float shaped = ratio > 0.0 ? pow(ratio, kAmpContrast) : 0.0;
+  float amp = mix(kAmpFloor, 1.0, shaped);
+  return clamp(amp * render_info.uEnv.z, 0.0, 1.0);
 }
 
 // 点到线段的距离（两个端点都是画布坐标；蛛网的每条边都是直的线段）
@@ -177,28 +211,51 @@ float glintAt(vec2 p, vec2 center, float size, float rot, float lineWidth) {
   return 1.0 - smoothstep(0.0, max(lineWidth, 1e-4), d);
 }
 
-// 稳定随机数（同样的输入永远得到同样的值）
-float hash11(float x) {
-  return fract(sin(x * 127.1) * 43758.5453);
+// 一个光斑的亮度：随时间呼吸（平方让明暗对比明显，不会一直亮着）
+// level 已经含高频能量（treble 低时整体淡一些）
+float glintStrength(float t, float phase, float freq, float level) {
+  float blink = 0.5 + 0.5 * sin(t * freq + phase);
+  return (0.42 + 0.58 * blink * blink) * level;
 }
 
-// 中心光源附近散落的小三角光斑：位置固定，随时间与高频能量闪动
+// 光圈周围散落的小三角光斑（参考图里绕在光圈周围的那些小三角）
+//
+// 位置 / 大小 / 初始角度都固定，随时间缓慢自转、明暗呼吸，亮度跟高频能量走。
+// 每个三角的 6 个参数直接写成常数，不用随机数算：随机数每个像素都要跑一遍
+// sin + 大数相乘，14 个三角就是一笔不小的开销。方向按"绕圈均匀分布"排过，
+// 半径错开（有的在圈内、有的在圈外），不会互相压在一起。
+// 每行参数 = 中心 (x, y)、大小、初始角度、自转速度、呼吸频率；呼吸相位用初始角度。
 float glints(vec2 p, float t, float treble, float lineWidth) {
+  float level = 0.55 + 0.60 * treble;
   float sum = 0.0;
-  for (int i = 0; i < 5; ++i) {
-    float fi = float(i);
-    float phase = hash11(fi + 1.7);
-    float angle = (hash11(fi + 3.1) * 2.0 - 1.0) * 2.2;
-    float radius = 0.16 + 0.40 * hash11(fi + 5.3);
-    vec2 center = vec2(sin(angle), cos(angle)) * radius;
-    float size = 0.030 + 0.030 * hash11(fi + 7.9);
-    float spin = (hash11(fi + 11.3) > 0.5 ? 1.0 : -1.0)
-        * (0.15 + 0.25 * hash11(fi + 9.7));
-    float blink = 0.5 + 0.5 * sin(t * (0.5 + 0.8 * phase) + phase * 6.2831);
-    // 平方让闪动有明暗对比，不会一直亮着
-    float strength = blink * blink * (0.15 + 0.85 * treble) * 0.5;
-    sum += glintAt(p, center, size, phase * 6.2831 + t * spin, lineWidth) * strength;
-  }
+  sum += glintAt(p, vec2(0.0495, 0.3925), 0.0620, 2.8327 - 0.1194 * t, lineWidth)
+      * glintStrength(t, 2.8327, 0.8156, level);
+  sum += glintAt(p, vec2(0.3815, 0.8337), 0.0715, 4.0196 - 0.1106 * t, lineWidth)
+      * glintStrength(t, 4.0196, 0.9478, level);
+  sum += glintAt(p, vec2(0.5199, 0.3691), 0.0649, 3.0281 + 0.1244 * t, lineWidth)
+      * glintStrength(t, 3.0281, 0.8374, level);
+  sum += glintAt(p, vec2(0.4859, 0.1146), 0.0890, 6.1518 + 0.1650 * t, lineWidth)
+      * glintStrength(t, 6.1518, 1.1854, level);
+  sum += glintAt(p, vec2(0.5497, -0.2429), 0.0446, 1.4883 + 0.2247 * t, lineWidth)
+      * glintStrength(t, 1.4883, 0.6658, level);
+  sum += glintAt(p, vec2(0.5566, -0.3552), 0.0489, 3.3905 - 0.1134 * t, lineWidth)
+      * glintStrength(t, 3.3905, 0.8777, level);
+  sum += glintAt(p, vec2(0.1980, -0.4283), 0.0616, 4.5841 + 0.1730 * t, lineWidth)
+      * glintStrength(t, 4.5841, 1.0107, level);
+  sum += glintAt(p, vec2(-0.0804, -0.8732), 0.0802, 3.7611 + 0.1078 * t, lineWidth)
+      * glintStrength(t, 3.7611, 0.9190, level);
+  sum += glintAt(p, vec2(-0.2532, -0.4767), 0.0454, 1.5462 + 0.1756 * t, lineWidth)
+      * glintStrength(t, 1.5462, 0.6723, level);
+  sum += glintAt(p, vec2(-0.3491, -0.3418), 0.0915, 1.2035 + 0.2212 * t, lineWidth)
+      * glintStrength(t, 1.2035, 0.6341, level);
+  sum += glintAt(p, vec2(-0.5671, -0.2056), 0.0437, 1.7450 + 0.1164 * t, lineWidth)
+      * glintStrength(t, 1.7450, 0.6944, level);
+  sum += glintAt(p, vec2(-0.7525, 0.1026), 0.0649, 3.3391 + 0.1869 * t, lineWidth)
+      * glintStrength(t, 3.3391, 0.8720, level);
+  sum += glintAt(p, vec2(-0.2509, 0.2053), 0.0791, 5.6833 - 0.2305 * t, lineWidth)
+      * glintStrength(t, 5.6833, 1.1332, level);
+  sum += glintAt(p, vec2(-0.2187, 0.7410), 0.0464, 1.3121 + 0.1684 * t, lineWidth)
+      * glintStrength(t, 1.3121, 0.6462, level);
   return sum;
 }
 
@@ -270,8 +327,10 @@ void main() {
   // 段宽固定：angB 就取 angA 往前一段（最后一个点的 angB = 2*pi，绕回正上方，
   // 所以**不能**用 `float(next) * delta`，那样最后一段会跳回 0）
   float angB = angA + delta;
-  float ampA = bandAmp(seg);
-  float ampB = bandAmp(next);
+  // 这一帧的峰值频带：每个点的振幅先按它归一，再套对比度曲线
+  float peak = bandPeak();
+  float ampA = bandAmp(seg, peak);
+  float ampB = bandAmp(next, peak);
   // 本像素在这两点之间的进度（最后一个点绕回正上方，进度仍然从 angA 往前走）
   float localT = (ang - angA) / delta;
   float outA = kRingRadius + kSpikeOut * ampA;
@@ -338,14 +397,14 @@ void main() {
   float fillEdge = clamp((r - inLocal) / span, 0.0, 1.0);
   float inside = (r <= outLocal && r >= inLocal) ? 1.0 : 0.0;
   float fillTerm = inside * (0.03 + 0.07 * fillEdge) * (0.45 + 0.55 * level);
-  // 蛛网边线：亮线；响应越大越亮，外面再套一层淡淡的光（bloom）
+  // 蛛网边线：细亮线；响应越大越亮，外面再套一层很淡的光（bloom）
   // （原来那圈"基线圆"的亮线已去掉：尖角低的地方直接收在半径上，不再画那条圆线）
   float width = max(aa * kLineWidth, 0.002);
   float outline = 1.0 - smoothstep(0.0, width, dOutline);
-  float bloom = exp(-dOutline * 8.0) * 0.26;
+  float bloom = exp(-dOutline * 9.0) * 0.10;
   float webTerm = outline * (0.85 + 0.35 * level) + bloom;
-  // 中心附近散落的小三角光斑（跟随高频能量闪动）
-  float glintTerm = glints(p, t, treble, max(aa * kGlintWidth, 0.0026));
+  // 光圈周围散落的小三角光斑（缓慢自转 + 明暗呼吸，亮度跟高频能量走）
+  float glintTerm = glints(p, t, treble, max(aa * kGlintWidth, 0.002));
   float litTerm = haloTerm + beamTerm + coreTerm + fillTerm + webTerm + glintTerm;
 
   // 中心封面圆盘：声明了 cover 且当前有封面时，在圆心放一张圆形封面（正立、边缘抗锯齿）。
