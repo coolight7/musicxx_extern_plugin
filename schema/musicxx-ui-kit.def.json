@@ -289,7 +289,7 @@
     },
     {
       "name": "switchRow",
-      "doc": "开关行：标题 + 说明 + 右侧开关（不带底色，值变化即派发动作、参数带 id 与当前值）",
+      "doc": "开关行：标题 + 说明 + 右侧开关（整行可点，点标题也切换；不带底色，值变化即派发动作、参数带 id 与当前值）",
       "params": [
         { "name": "id", "type": "string", "required": true },
         { "name": "title", "type": "text", "required": true },
@@ -304,29 +304,13 @@
             "variant": "plain",
             "padding": { "horizontal": 10, "vertical": 6 },
             "child": {
-              "kind": "Row",
-              "gap": 12,
-              "cross": "center",
-              "children": [
-                {
-                  "kind": "Expanded",
-                  "child": {
-                    "kind": "Column",
-                    "gap": 2,
-                    "children": [
-                      { "kind": "Text", "text": "$title" },
-                      { "$require": "subtitle", "kind": "Text", "text": "$subtitle", "type": "caption", "color": "hint" }
-                    ]
-                  }
-                },
-                {
-                  "kind": "Control",
-                  "control": "switch",
-                  "id": "$id",
-                  "value": "$value",
-                  "action": "$action"
-                }
-              ]
+              "kind": "Control",
+              "control": "switch",
+              "id": "$id",
+              "label": "$title",
+              "help": "$subtitle",
+              "value": "$value",
+              "action": "$action"
             }
           }
         }

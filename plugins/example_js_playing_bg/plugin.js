@@ -4,7 +4,7 @@
 /// - 八种播放页背景样式（封面四种 + 图案四种），见 `backgrounds.js`；
 /// - 歌曲图内容的四种效果（只换图片，手势与形状裁剪仍由主程序画），见 `icons.js`；
 /// - 封面取色钩子与自动调整播放页前景色，见 `palette.js`；
-/// - 说明页 / 设置页 / 频谱页，见 `views.js`；
+/// - 配置页 / 设置页 / 频谱页，见 `views.js`；
 /// - 本文件：读写 config.json、跟随背景接管歌曲图、能力入口，以及**全部顶层注册**。
 ///
 /// 为什么注册都放在最后：六个脚本在同一个 JS 上下文里按清单 `scripts` 的顺序执行，
@@ -38,13 +38,13 @@ const HIDE_ICON_DEFAULT = false;
 /// 自动调整前景色：默认开
 const AUTO_FOREGROUND_DEFAULT = true;
 
-/// 设置页上的一排候选项（精调可以手改 config.json）
+/// 配置页上的一排候选项（精调可以手改 config.json）
 const BLUR_CHOICES = [0, 8, 16, 24, 30];
 const ZOOM_CHOICES = [1, 1.5, 2, 2.5, 3];
 const SHARE_CHOICES = [0.45, 0.6, 0.75, 0.9];
 const SPIN_CHOICES = [0.5, 1, 2];
 
-/* ==================== 配置（config.json，设置页改它） ==================== */
+/* ==================== 配置（config.json，配置页改它） ==================== */
 
 /// 各配置项的默认值：读不到时用它（插件框架不保存默认值）
 const CONFIG_DEFAULTS = {
@@ -219,7 +219,7 @@ function saveConfig(key, value) {
 
 /* ==================== 插件纹理（image 声明用的图片） ==================== */
 
-/// 插件纹理的绑定状态（页面回读；动作是异步的，能力处理器里不能等它）
+/// 插件纹理的绑定状态（配置页状态行回读，只写最短关键词；详细原因看日志）
 let boundImageState = "未绑定";
 
 /// 把当前歌曲封面绑成纹理（异步发起，不等待）
@@ -229,21 +229,22 @@ let boundImageState = "未绑定";
 /// 绑定是临时资源：插件停用 / 卸载、关闭『拟声++』时插件框架自动摘掉。
 ///
 /// [view] 是发起这次绑定的页面内容 id：结果要几秒后才到，到的时候再刷新那一页，
-/// 不然页面上会一直停在"绑定中…"（下次点别的才变）。
+/// 不然页面上会一直停在"绑定中"（下次点别的才变）。
 function bindCoverImage(view) {
-    boundImageState = "绑定中…";
+    boundImageState = "绑定中";
     musicxx.media.cover({ size: 128, format: "rgba", bind: BOUND_IMAGE_KEY }).then(function (r) {
         if (r && r.ok === true && r.bound === true) {
-            boundImageState = "已绑定 " + r.width + "x" + r.height;
-            musicxx.host.log(2, "Cover bound as texture: " + boundImageState);
+            boundImageState = "已绑定";
+            musicxx.host.log(2, "Cover bound as texture: " + r.width + "x" + r.height);
         } else {
-            boundImageState = "失败: " + ((r && (r.bindError || r.error)) || "未知原因");
-            musicxx.host.log(3, "Failed to bind cover texture: " + boundImageState);
+            boundImageState = "失败";
+            musicxx.host.log(3, "Failed to bind cover texture: " +
+                ((r && (r.bindError || r.error)) || "unknown"));
         }
         refreshPageAfter(view);
     }, function (err) {
-        boundImageState = "失败: " + errText(err);
-        musicxx.host.log(3, "Failed to bind cover texture: " + boundImageState);
+        boundImageState = "失败";
+        musicxx.host.log(3, "Failed to bind cover texture: " + errText(err));
         refreshPageAfter(view);
     });
 }
@@ -251,12 +252,13 @@ function bindCoverImage(view) {
 /// 释放绑定的纹理（异步发起，不等待；[view] 同 [bindCoverImage]）
 function unbindCoverImage(view) {
     musicxx.media.unbindImage({ key: BOUND_IMAGE_KEY }).then(function (r) {
-        boundImageState = (r && r.ok === true) ? "未绑定" : "解绑失败";
-        musicxx.host.log(2, "Released plugin texture: " + boundImageState);
+        const ok = !!(r && r.ok === true);
+        boundImageState = ok ? "未绑定" : "失败";
+        musicxx.host.log(2, "Released plugin texture: " + (ok ? "ok" : "failed"));
         refreshPageAfter(view);
     }, function (err) {
-        boundImageState = "解绑失败: " + errText(err);
-        musicxx.host.log(3, "Failed to release plugin texture: " + boundImageState);
+        boundImageState = "失败";
+        musicxx.host.log(3, "Failed to release plugin texture: " + errText(err));
         refreshPageAfter(view);
     });
 }
@@ -312,7 +314,7 @@ let followPausedUntil = 0;
 let lastRequestTarget = "";
 let lastRequestAt = 0;
 
-/// 最近一次操作 / 跟随的说明文本（页面显示）
+/// 最近一次操作的关键词（配置页状态行显示；详细原因看日志）
 let lastLinkNote = "";
 
 /// 最近一次"一键使用"请求的样式 id
@@ -362,17 +364,18 @@ function requestSlotSelect(slotId, itemId, note, manual, view) {
     lastLinkNote = note;
     musicxx.ui.slot.set(itemId, { slot: slotId }).then(function (result) {
         if (result && result.ok === true) {
-            lastLinkNote = note + "（已生效）";
+            // 成功时保留操作关键词（结果看槽位状态行），失败只写"失败"，原因写日志
+            lastLinkNote = note;
             musicxx.host.log(2, "Slot switched: " + slotId + " → " + itemId);
         } else {
-            lastLinkNote = note + "失败：" + ((result && result.error) || "未知原因");
+            lastLinkNote = "失败";
             musicxx.host.log(3, "Slot switch failed: " + JSON.stringify(result || {}));
         }
         // 镜像同步更新过了：不再需要"已请求"提示
         lastBackgroundRequest = "";
         refreshPageAfter(view);
     }, function (err) {
-        lastLinkNote = note + "失败：" + errText(err);
+        lastLinkNote = "失败";
         lastBackgroundRequest = "";
         musicxx.host.log(3, "Slot switch failed: " + errText(err));
         refreshPageAfter(view);
@@ -387,11 +390,11 @@ function requestSlotSelect(slotId, itemId, note, manual, view) {
 ///
 /// 前景色不在这里处理：它由 `installForegroundSubscriptions` 订阅变化驱动。
 ///
-/// [force] 为真时跳过暂停与去重（设置页刚改完开关，希望当场看到结果）。
+/// [force] 为真时跳过暂停与去重（配置页刚改完开关，希望当场看到结果）。
 /// 判断写成 `true != force`：定时器回调不带参数（force = undefined），
 /// 用 `false == force` 会让"没传参数"被当成"强制"，暂停与去重就都失效了。
 ///
-/// [view] 是发起这次检查的页面内容 id：用户点了开关时由设置页传进来，
+/// [view] 是发起这次检查的页面内容 id：用户点了开关时由配置页传进来，
 /// 切换结果要回到那一页上（定时器调用时不传，没有页面要刷新）。
 function followTick(force, view) {
     const now = Date.now();
@@ -404,10 +407,10 @@ function followTick(force, view) {
     let note = "";
     if (configuredHideIcon() && bgMine && false == iconMine) {
         target = ITEM_ID_ICON;
-        note = "已隐藏歌曲图";
+        note = "隐藏歌曲图";
     } else if ((false == configuredHideIcon() || false == bgMine) && iconMine) {
         target = PREVIOUS_ICON_ID;
-        note = configuredHideIcon() ? "背景已切走，交还" : "已关闭开关，交还";
+        note = "交还歌曲图";
     }
     if (!target) {
         return;
@@ -428,7 +431,6 @@ function registerPages() {
         id: HOME_VIEW_ID,
         slot: "musicxx.ui.page",
         title: PLUGIN_TITLE,
-        subtitle: "八种背景样式与歌曲图接管的说明",
     }, function () {
         return cardView({ view: HOME_VIEW_ID });
     });
@@ -461,7 +463,7 @@ musicxx.capability.register("settings", function (args) {
 /// 动作改完状态后让发起的那一页重出一份内容
 function refreshPage(args) {
     const view = (args && typeof args.view === "string" && args.view)
-        ? args.view : SETTINGS_VIEW_ID;
+        ? args.view : HOME_VIEW_ID;
     musicxx.ui.slot.update("musicxx.ui.page", [view]);
     return { ok: true };
 }
@@ -502,7 +504,7 @@ function installPluginCapabilities() {
         };
     });
 
-    /// 说明页 / 设置页不再注册能力：它们已经是 `musicxx.ui.page` 上的内容（见 [registerPages]）
+    /// 配置页 / 设置页不再注册能力：它们已经是 `musicxx.ui.page` 上的内容（见 [registerPages]）
 
     /// 频谱页：先发起新的读取，再让那一页重出一份
     ///
@@ -529,7 +531,7 @@ function installPluginCapabilities() {
         requestSlotSelect(
             BACKGROUND_SLOT,
             id,
-            style ? ("切到" + STYLE_SHORT[style]) : "切换播放页背景",
+            style ? ("切到" + STYLE_SHORT[style]) : "切换背景",
             false,
             (args && typeof args.view === "string") ? args.view : "");
         return refreshPage(args);
@@ -564,7 +566,7 @@ function installPluginCapabilities() {
             if (ITEM_OF_STYLE[style]) {
                 requestSlotSelect(BACKGROUND_SLOT, ITEM_OF_STYLE[style], "切到" + STYLE_SHORT[style], false, view);
             } else if (style === STYLE_BUILTIN) {
-                requestSlotSelect(BACKGROUND_SLOT, BUILTIN_BG_ID, "切回内置背景", false, view);
+                requestSlotSelect(BACKGROUND_SLOT, BUILTIN_BG_ID, "切回内置", false, view);
             }
             return refreshPage(args);
         }
@@ -573,10 +575,10 @@ function installPluginCapabilities() {
             const style = String(value || "");
             if (ITEM_OF_ICON_IMAGE[style]) {
                 requestSlotSelect(ICON_IMAGE_SLOT, ITEM_OF_ICON_IMAGE[style],
-                    "歌曲图内容切到" + ICON_IMAGE_SHORT[style], false, view);
+                    "歌曲图" + ICON_IMAGE_SHORT[style], false, view);
             } else if (style === ICON_IMAGE_BUILTIN) {
                 requestSlotSelect(ICON_IMAGE_SLOT, ICON_IMAGE_ORIGINAL_ID,
-                    "歌曲图内容回到原图", false, view);
+                    "歌曲图原图", false, view);
             }
             return refreshPage(args);
         }
@@ -636,7 +638,7 @@ function installPluginCapabilities() {
     musicxx.capability.register("clearPaletteCache", function (args) {
         paletteCache = {};
         paletteTasks = {};
-        lastLinkNote = "取色缓存已清空";
+        lastLinkNote = "清空缓存";
         return refreshPage(args);
     });
 }
@@ -652,7 +654,7 @@ registerIconImageEntries();
 /// 三个插件页面（`musicxx.ui.page` 上的内容）
 registerPages();
 
-/// 能力：说明页 / 设置页 / 频谱页 / 一键切换 / 设置项 / 纹理与处理器 / 歌曲图
+/// 能力：配置页 / 设置页 / 频谱页 / 一键切换 / 设置项 / 纹理与处理器 / 歌曲图
 installPluginCapabilities();
 
 /// 封面取色钩子：应用要为当前歌曲封面取色时问一次（处理器同步返回，见 palette.js）

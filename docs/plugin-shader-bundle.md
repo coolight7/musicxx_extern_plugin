@@ -285,7 +285,7 @@ void main() {
 - 想让画面只显示封面的一部分（"放大"背景），**用自己声明的 `args` 成员传倍率**（上面例子的 `uZoom`），
   在着色器里按"总体放大倍率"算采样步长：`coverScale = max(fillScale, uZoom.x)`、
   `uvStep = res / (texSize * coverScale)`（`fillScale = max(res.x/texSize.x, res.y/texSize.y)`
-  是铺满所需的最小倍率）—— `plugins/example_js_playing_bg` 就是这么做的（设置页可切 1× / 1.5× / 2× /
+  是铺满所需的最小倍率）—— `plugins/example_js_playing_bg` 就是这么做的（配置页可切 1× / 1.5× / 2× /
   2.5× / 3×，真机自检里有"倍率越大画面越局部"的回归用例；`card.frag` 是同一个套路的第二种用法：
   卡片尺寸固定、只把纹理在卡片里放大，居中取景）；
 - 要把封面裁成**圆形**（唱片标签、头像那样的圆形封面），声明 `"square": true`（纹理是中心裁剪的
@@ -1014,7 +1014,7 @@ await musicxx.capability.call("musicxx.ui.playing.foreground.set", { clear: true
   留空 + 日志）；
 - 页面不可见（被路由遮挡、进后台）时自动停帧；
 - 完整示例：`plugins/example_js_playing_bg/`（八种背景样式都是 `view` 里的这一块）与它的
-  `settings` 页（页面内联块 + 一键切换八种背景）。
+  `card` 配置页（样式 / 参数 / 开关 / 操作）和 `spectrumProbe` 页（页面内联块 + 动画块示例）。
 
 ---
 
@@ -1140,7 +1140,7 @@ function refreshBgView() {
   **正在使用的背景立即用新速度**（`speed` 每帧现算，着色器里乘上 `uParams.w` 就见效）；
 - `maxFps` / `resolutionScale` / `animate` 这类要改帧调度或分辨率创建的字段，运行期改完需要
   **重新选中该项**才完全生效；
-- 示例插件 `example_js_playing_bg` 就是这么做的：它的设置页有「背景动画速率」（0.5× / 1× / 2×），
+- 示例插件 `example_js_playing_bg` 就是这么做的：它的配置页有「背景动画速率」（0.5× / 1× / 2×），
   基准速度定为 1（速率 0.5× / 1× / 2× 就是块的 `speed` 0.5 / 1 / 2）；它注册了六份背景内容，
   改速率时**六份各自 `slot.update` 一次**（内容重出一道）；
   `example_native` 的 C++ 版声明 `speed: 1`。

@@ -1254,7 +1254,7 @@ musicxx.util.base64Decode({ base64: "YWJj" });                 // {ok, text:"abc
 | `musicxx.net.fetch` | 走主程序网络栈的请求 |
 | `musicxx.stats.reportMetric` | 自报指标（只展示） |
 
-只看渲染槽位的话读 `plugins/example_js_playing_bg/plugin.js`（八种背景样式 + 速率设置页 + 页面内联 `Shader` 块）
+只看渲染槽位的话读 `plugins/example_js_playing_bg/plugin.js`（八种背景样式 + 配置页的速率下拉 + 页面内联 `Shader` 块）
 与 `plugins/example_js_playing_slots/`（插入块 / 控制栏替换 / 音频动效三个位置）；
 只关心某一个特性时读对应的单特性示例：`plugins/example_js_broadcast/`（广播：声明 / 发布 / 订阅频率）、
 `plugins/example_js_async/`（裁决处理器返回 Promise）、

@@ -749,7 +749,7 @@ uiContentRegister("settings", MUSICXX_PLUGIN_UI_SLOT_PAGE, "[]",
 | `MouseRegion` | `cursor`、`opaque`、`onEnter` / `onExit` / `onHover`（各是一个 `action`）、`child` | 鼠标悬停与指针形状（只在桌面端有效）；`cursor` 不写就是交给外层，见 §2.5.2 |
 | `KV` / `Table` / `Tree` | 见库文档 | 键值 / 表格（列宽自动分配）/ 层级列表 |
 | `Badge` / `Progress` | 见库文档 | 状态小标签 / 进度条 |
-| `Control` | `control`（`buttons`/`select`/`checkbox`/`switch`/`text`/`number`/`password`）、`id`、`label`、`help`、`value`、`options`、`multiline`、`disabled`、`action` | 交互控件：**值变化即派发**动作（参数里带 `id` 与当前值）。`text`/`number`/`password` 用应用自己的输入框：**回车或失焦才派发**（不是逐字派发），`password` 默认遮住（右侧有眼睛按钮），纯文本降级固定打码；输入类控件要占满一行，**必须放在有宽度的容器里**（`Column` / `Block` / `Expanded` 等），直接放进 `Row` 会报 `RenderFlex children have non-zero flex but incoming width constraints are unbounded`；`select` 候选项只有一行标题（要“标题 + 多行描述”就用浮层的 `picker`） |
+| `Control` | `control`（`buttons`/`select`/`checkbox`/`switch`/`text`/`number`/`password`）、`id`、`label`、`help`、`value`、`options`、`multiline`、`disabled`、`action` | 交互控件：**值变化即派发**动作（参数里带 `id` 与当前值）。`text`/`number`/`password` 用应用自己的输入框：**回车或失焦才派发**（不是逐字派发），`password` 默认遮住（右侧有眼睛按钮），纯文本降级固定打码；输入类控件要占满一行，**必须放在有宽度的容器里**（`Column` / `Block` / `Expanded` 等），直接放进 `Row` 会报 `RenderFlex children have non-zero flex but incoming width constraints are unbounded`；`select` 候选项只有一行标题（要“标题 + 多行描述”就用浮层的 `picker`）；`switch` / `checkbox` 写了 `label`（可再带 `help`）时画成一行（标题在左、控件在右），**整行可点**：点标题或说明也切换一次（禁用时整行不响应） |
 | `ListViewBase` | `items`（必填）、`layout`、`variant`、`height`、`padding`、`header`、`footer`、`emptyText`、`itemAction` | 真正的列表：列表项 `[{id?, title, subtitle?, trailing?, image?, icon?, color?, selected?, path?, isDir?, data?, custom?, action?}]`；`layout` 是 `auto`（跟应用设置）/`list`/`grid`/`multiList`；不给 `height` 就跟页面一起滚（条目多时给高度让它自己滚）。**只显示，没有工具条**；`custom` 是“整项内容用任意块画”，见 §2.5.1 |
 | `ListView` | 同上 + `toolbar`、`menu`、`itemMenu`、`editAction`、`saveAction`、`addAction`、`removeAction`、`removeCheckedAction`、`removeTipTitle`、`positionAction`、`refreshAction`、`loadMoreAction`、`enableCheck`、`enableDrop`、`showCount` | 带工具条的列表（编辑 / 多选 / 加删 / 定位 / 菜单 / 下拉刷新 / 加载更多）：**只有写了对应字段才出现那一个按钮**，没写的自动不出；详见 §2.3.3 |
 | `Icon` / `Image` / `Stack` / `Markdown` | 见库文档 | 可选组件：客户端不支持时由适配步骤降级（`Icon.glyph`、`Image.alt`）；`Icon.name` 是插件自带的 svg 路径（相对插件目录，见 §1.5） |
@@ -1429,7 +1429,7 @@ musicxx.capability.register("pickQuality", async function () {
 |---|---|
 | `plugins/example_js/plugin.js` | 主页入口 + 歌曲菜单项；`card` 功能页与 `settings` 设置页；配置读写与页面刷新；页面内容用随插件分发的 kit 拼装 |
 | `plugins/example_js_font/plugin.js` | 全局字体切换（微软雅黑 / 字体文件示例 / 拟声默认）+ 文字与输入框字体预览；**按钮动作"立刻返回 + 后台执行"的样板**（见 §4.1） |
-| `plugins/example_js_playing_bg/plugin.js` | 播放页背景八种样式（封面四种 + 图案四种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 设置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
+| `plugins/example_js_playing_bg/plugin.js` | 播放页背景八种样式（封面四种 + 图案四种）+ 歌曲图接管 + 歌曲图内容四种效果（热浪 / 油画 / 像素 / 雨幕，只换图片）+ 配置页 + 页面里内联的 `musicxx.Shader` 块（见 [plugin-shader-bundle.md](plugin-shader-bundle.md)） |
 | `plugins/example_js_playing_slots/` | 播放页位置：插入块（歌词页顶部 / 播放列表页头部 / 更多信息页底部）、控制栏按钮级与整栏替换、音频动效（§1.6 / §1.7 与 [plugin-shader-bundle.md](plugin-shader-bundle.md) §5.4） |
 | `plugins/example_js_slot_provider` / `plugins/example_js_slot_consumer` | 嵌套槽位：前者用 `musicxx.ui.slot.define` 声明自己的槽位并往里注册内容，后者用 `UISlot` 嵌进去（§1.10） |
 | `plugins/example_native/example_native.cpp` | 同样的 UI 能力（C++）：主页入口、歌曲菜单、`card` 页、用 `musicxx::ui::kit` 拼装内容 |

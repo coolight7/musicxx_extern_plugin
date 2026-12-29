@@ -18,7 +18,7 @@ const ICON_IMAGE_SLOT_TYPE = "musicxx.ui.playing.icon.image";
 /// 内置候选『原图』：选中它就是清空这个槽位的插件选择
 const ICON_IMAGE_ORIGINAL_ID = "musicxx.original";
 
-/// 四种效果的名字（设置页按钮值与状态判断都用它，不用到处写字符串）
+/// 四种效果的名字（配置页下拉值与状态判断都用它，不用到处写字符串）
 const ICON_IMAGE_HEAT = "heat";
 const ICON_IMAGE_OIL = "oil";
 const ICON_IMAGE_PIXEL = "pixel";
@@ -233,7 +233,7 @@ function currentIconImageStyle() {
     return ICON_IMAGE_OTHER;
 }
 
-/// 歌曲图内容槽位的状态文本（设置页 / 说明页的状态行）
+/// 歌曲图内容槽位的状态文本（配置页的状态行）
 function iconImageStateText() {
     const slot = slotMirrorOf(ICON_IMAGE_SLOT) || {};
     if (!slot || Object.keys(slot).length === 0) {
@@ -241,7 +241,7 @@ function iconImageStateText() {
     }
     const current = ICON_IMAGE_OF_ITEM[slot.itemId || ""];
     if (current) {
-        return (slot.visible === true) ? "生效中" : "已选中 · 未渲染";
+        return "生效中";
     }
     const selected = ICON_IMAGE_OF_ITEM[slot.selectedId || ""];
     if (selected) {

@@ -5,7 +5,7 @@
 ///    按 4 bit/通道量化统计出现次数最多的 4 个色点，按亮度映射成
 ///    main / light / lightMuted / dark / darkMuted，替代内置的封面颜色分析。
 ///    『沉浸』的渐变底与『黑胶』的底色用的就是这套颜色。
-/// 2. **自动调整播放页前景色**（设置页开关，默认开）：按封面取色的主色推一套播放页三色
+/// 2. **自动调整播放页前景色**（配置页开关，默认开）：按封面取色的主色推一套播放页三色
 ///    （普通色 / 减淡色 / 块状背景色），保留主色的色相与彩色程度，明度按亮暗主题给倾向，
 ///    对比度按**当前样式估出的背景亮度**算。三色用能力
 ///    `musicxx.ui.playing.foreground.set` 交给应用（本插件的背景样式被选中时才接受）。
@@ -755,10 +755,9 @@ function installForegroundSubscriptions() {
     foregroundRefreshLater(false);
 }
 
-/// 自动前景色的状态文本（设置页 / 说明页的状态行）
+/// 自动前景色的状态文本（配置页的状态行）
 ///
-/// 顺便报出当前是深色字还是浅色字、与估出的背景对比度多少 —— 换歌、切主题、换样式后
-/// 颜色为什么变，看这一行就够了。
+/// 状态行右侧只写最短的关键词（换歌、切主题、换样式后的具体颜色在日志与前景色推送里）。
 function foregroundStateText() {
     if (false == configuredAutoForeground()) {
         return "已关闭";
@@ -767,18 +766,12 @@ function foregroundStateText() {
         return "读取中";
     }
     if (false == musicxx.capability.has("musicxx.media.palette.analyse")) {
-        return "取色未注册";
+        return "未注册";
     }
-    const specs = foregroundSpecs();
-    if (!specs) {
-        return "等待封面取色";
+    if (!foregroundSpecs()) {
+        return "等待取色";
     }
-    const style = currentStyle();
-    const useStyle = (STYLE_OTHER === style || STYLE_BUILTIN === style) ? STYLE_BLUR : style;
-    const of = specs[useStyle];
-    return (true === isNightNow ? "夜间" : "白昼") + " · " +
-        (of.dark ? "深色字" : "浅色字") + " · 对比度 " +
-        (Math.round(of.ratio * 10) / 10) + " · " + of.colors.main;
+    return "生效中";
 }
 
 /* ==================== 封面取色（钩子 musicxx.media.palette.analyse） ==================== */
@@ -830,7 +823,7 @@ const PALETTE_TOP_COLORS = 4;
 ///
 /// 它是"最近放过的歌"的缓存，不是长期存储：一首歌一条（5 个颜色文本），不设上限时
 /// 长时间播放会一直涨。满了就丢最早的一条（字符串键按插入顺序排列），
-/// 要立刻清空用设置页的「清空取色缓存」。
+/// 要立刻清空用配置页的「清空取色缓存」。
 const PALETTE_CACHE_LIMIT = 64;
 
 /// 统计 RGBA 字节里出现次数最多的色点（简单算法：4 bit/通道量化 + 逐像素计数）
@@ -981,11 +974,6 @@ let paletteCache = {};
 /// 正在计算的取色任务（srcKey → Promise）：同一首歌不重复计算
 let paletteTasks = {};
 
-/// 取色自检计数（设置页显示）
-let paletteCalls = 0;
-let paletteHits = 0;
-let paletteReady = 0;
-
 /// 写进取色缓存，超出上限时丢掉最早的一条
 function cachePalette(key, entry) {
     paletteCache[key] = entry;
@@ -1017,7 +1005,6 @@ function warmPalette(key) {
         }
         // 顺便按这套颜色更新"自动调整前景色"（开关关着 / 还不知道昼夜时它什么都不做）
         setForegroundBase(colors.main, key, result.average, result.dominant);
-        ++paletteReady;
         return musicxx.media.setPalette(colors).then(function () {
             musicxx.host.log(2, "Cover palette written back: " + JSON.stringify(colors));
             return colors;
@@ -1051,9 +1038,7 @@ function paletteAnalyseVerdict(payload) {
         onCoverMissing(key); // 另一首歌没封面：前景色交回主题默认（别用上一首的颜色）
         return null; // 没有封面时没必要算
     }
-    ++paletteCalls;
     if (key && paletteCache[key]) {
-        ++paletteHits;
         // 命中缓存：顺便用它校正自动前景色（换回放过的歌时不用重算）
         const entry = paletteCache[key];
         setForegroundBase(entry.colors.main, key, entry.average, entry.dominant);
@@ -1084,15 +1069,5 @@ function paletteStateText() {
     if (false == musicxx.capability.has("musicxx.media.palette.analyse")) {
         return "未注册";
     }
-    return "已注册 · 缓存 " + Object.keys(paletteCache).length + "/" +
-        PALETTE_CACHE_LIMIT + " 首";
-}
-
-/// 取色的详细计数（写在说明里：它是会变的数字，放在右侧状态位会把行撑长）
-function paletteDetailText() {
-    if (false == musicxx.capability.has("musicxx.media.palette.analyse")) {
-        return "未注册（应用走它自己的封面取色）";
-    }
-    return "问过 " + paletteCalls + " 次（命中 " + paletteHits + " 次）、写回 " +
-        paletteReady + " 次";
+    return "已注册";
 }

@@ -1190,40 +1190,33 @@ std::string uiSlotEventOfHandle(const std::string &events, int64_t handle) {
   }
 }
 
-/// 取视图里第一个形如 `1x` / `0.5x` 的文本 (测试专用)
+/// 取视图里指定 id 的 `Control` 块的 `value`（数字转文本，找不到返回空串）
 ///
-/// 设置页里「背景动画速率」那一行的右侧状态就是这个形态。列表块移除后，行由
-/// `Block`(内容块) 与布局块组合出来，没有 `right` 字段可读，因此按值的形态取
-/// （与 Dart 侧整套流程测试里的 `_rowOf`
-/// 同一个目的：读到那一行显示的状态文字）。
-std::string jsonFirstRateText(const std::string &json) {
-  const std::string needle = "\"text\":\"";
+/// 配置页的背景动画速率（id = bgRate）已经改成下拉控件：`value` 是当前选中的数值，
+/// `options` 里的候选项文字（`0.5x` / `1x` / `2x`）不随选择变化，不能当当前值读。
+/// 控件块按模板顺序写 `kind` / `control` / `id` / `value` / `options` / `action`，
+/// 所以找到 `"id":"<id>"` 之后紧跟的就是这个控件的 `value`。
+std::string jsonControlNumber(const std::string &json, const std::string &id) {
+  const std::string idNeedle = "\"id\":\"" + id + "\"";
   size_t pos = 0;
-  while ((pos = json.find(needle, pos)) != std::string::npos) {
-    const size_t begin = pos + needle.size();
-    const size_t end = json.find('"', begin);
-    if (end == std::string::npos) {
-      return {};
-    }
-    const std::string value = json.substr(begin, end - begin);
-    pos = end;
-    size_t i = 0;
-    bool digits = false;
-    while (i < value.size() &&
-           std::isdigit(static_cast<unsigned char>(value[i]))) {
-      ++i;
-      digits = true;
-    }
-    if (digits && i < value.size() && value[i] == '.') {
-      ++i;
-      while (i < value.size() &&
-             std::isdigit(static_cast<unsigned char>(value[i]))) {
-        ++i;
+  while ((pos = json.find(idNeedle, pos)) != std::string::npos) {
+    const size_t afterId = pos + idNeedle.size();
+    const size_t valueAt = json.find("\"value\":", afterId);
+    const size_t nextIdAt = json.find("\"id\":\"", afterId);
+    if (valueAt != std::string::npos &&
+        (nextIdAt == std::string::npos || valueAt < nextIdAt)) {
+      const size_t begin = valueAt + 8;  // strlen("\"value\":")
+      size_t end = begin;
+      while (end < json.size() &&
+             (std::isdigit(static_cast<unsigned char>(json[end])) ||
+              json[end] == '.' || json[end] == '-')) {
+        ++end;
+      }
+      if (end > begin) {
+        return json.substr(begin, end - begin);
       }
     }
-    if (digits && i + 1 == value.size() && value[i] == 'x') {
-      return value;
-    }
+    pos = afterId;
   }
   return {};
 }
@@ -3712,7 +3705,7 @@ int main(int argc, char **argv) {
     }
 
     // 播放页背景示例 `example_js_playing_bg`: 八种背景样式（封面四种 + 图案四种）
-    // + 歌曲图接管 + 封面取色钩子 + 说明页 / 设置页 / 频谱页。
+    // + 歌曲图接管 + 封面取色钩子 + 配置页 / 设置页 / 频谱页。
     //
     // 这个块同时验证"一个插件多个脚本"：探针里的计数来自不同脚本声明的常量与函数，
     // 少执行一个脚本就对不上（原先单独用一个 27 行的插件教这件事，现已并入这里）。
@@ -3779,25 +3772,30 @@ int main(int argc, char **argv) {
               "背景示例的主页入口项进入声明项快照");
       }
 
-      // 速率设置: 页面现在是 `musicxx.ui.page` 上的内容, 让插件生成一份
-      // (设置页的行由布局块组合, 右侧状态按值的形态读: 见 jsonFirstRateText)
+      // 配置页与设置页都是 `musicxx.ui.page` 上的内容:
+      // - 配置页（主页入口 `card`）的「背景动画速率」是下拉控件 `Control`（id = bgRate），
+      //   当前值读控件里的 `value`（`options` 的候选项文字不随选择变化）；
+      // - 设置页只留一个跳转配置页的按钮。
       const std::string beforeView =
+          requestUiContent(host, "plugin.example_js_playing_bg.card");
+      check(jsonControlNumber(beforeView, "bgRate") == "1",
+            "背景示例的配置页含『背景动画速率』下拉，值读控件 value（默认 1）");
+      const std::string settingsView =
           requestUiContent(host, "plugin.example_js_playing_bg.settings");
-      check(beforeView.find("背景动画速率") != std::string::npos,
-            "背景示例的设置页含『背景动画速率』设置项");
-      const std::string beforeRate = jsonFirstRateText(beforeView);
+      check(settingsView.find("ext://example_js_playing_bg/card") !=
+                    std::string::npos &&
+                settingsView.find("背景动画速率") == std::string::npos,
+            "背景示例的设置页只留一个跳转配置页的按钮");
 
       const CapabilityCallOutcome cycleCall = callCapability(
           host, "example_js_playing_bg", "cycleBackgroundRate",
-          R"({"view":"settings"})", 8000);
+          R"({"view":"card"})", 8000);
       check(cycleCall.acceptRc == PLUGINXX_RESULT_OK && cycleCall.ok,
             "切换背景动画速率的能力可调用");
       const std::string cycleView =
-          requestUiContent(host, "plugin.example_js_playing_bg.settings");
-      const std::string afterRate = jsonFirstRateText(cycleView);
-      check(!beforeRate.empty() && !afterRate.empty() &&
-                beforeRate != afterRate,
-            "切换后设置页显示的速率随之变化");
+          requestUiContent(host, "plugin.example_js_playing_bg.card");
+      check(jsonControlNumber(cycleView, "bgRate") == "2",
+            "切换后配置页的背景动画速率下拉值随之变化");
 
       // 卸载 → UI 项摘除
       check(t_plugin_unload(

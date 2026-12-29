@@ -241,14 +241,12 @@ void main() {
     );
     expect(config.existsSync(), false, reason: '没改过设置就不该写配置文件');
     expect(
-      _rowOf(
-        await probe.jsonOf('plugin.$pluginId.settings'),
-        '背景动画速率',
-      )?['right'],
-      '1x',
+      await _bgRateShown(probe, pluginId),
+      1.0,
+      reason: '配置页的「背景动画速率」下拉（Control select, id = bgRate）默认 1x',
     );
 
-    // 切一档速率（等价于用户在设置页点按钮）：内容重新注册 + 写回 config.json
+    // 切一档速率（等价于用户在配置页的下拉里选 2x）：内容重新注册 + 写回 config.json
     //
     // 两个条件都要等：内容刷新走插件框架线程，写配置走 Dart 侧动作请求，
     // 只看其中一个会让"另一半还没被处理"时就开始断言。
@@ -266,16 +264,11 @@ void main() {
     );
     expect(_readConfig(config)['bgRate'], 2);
 
-    // 重新加载：速率必须还在，设置页显示的也是新值
+    // 重新加载：速率必须还在，配置页显示的也是新值
     await runtime.plugins.unload(pluginId);
     await runtime.plugins.load(pluginId);
     await _pumpUntil(
-      () async =>
-          _rowOf(
-            await probe.jsonOf('plugin.$pluginId.settings'),
-            '背景动画速率',
-          )?['right'] ==
-          '2x',
+      () async => await _bgRateShown(probe, pluginId) == 2.0,
       runtime: runtime,
     );
     expect(await _backgroundSpeed(probe, pluginId), 2, reason: '速率必须持久化');
@@ -387,7 +380,7 @@ void main() {
     expect(await backgroundText(), '生效中');
     expect(await renderText(), '未在渲染');
 
-    // 播放页在前台：带上渲染尺寸与是否动态
+    // 播放页在前台（状态行只写最短关键词，不写尺寸）
     await pushSlot(
       itemId: itemId,
       selectedId: itemId,
@@ -395,7 +388,7 @@ void main() {
       width: 1280,
       height: 720,
     );
-    expect(await renderText(), '渲染中, 1280x720');
+    expect(await renderText(), '渲染中');
 
     // 切回内置：条目还在（itemId 为空），状态文字要更新，不能一直停在"已请求"
     await pushSlot(itemId: '', selectedId: 'musicxx.auto', visible: false);
@@ -783,6 +776,40 @@ void _collectTexts(Object? block, List<String> out) {
       _collectTexts(value, out);
     }
   }
+}
+
+/// 配置页里「背景动画速率」下拉框当前选中的值（Control select, id = bgRate）
+Future<double?> _bgRateShown(UiContentProbe probe, String pluginId) async {
+  final Map<String, Object?> page = await probe.jsonOf('plugin.$pluginId.card');
+  final Map<String, Object?>? control = _controlOf(page, 'bgRate');
+  expect(control?['control'], 'select', reason: '背景动画速率要用下拉组件: $control');
+  final Object? value = control?['value'];
+  return value is num ? value.toDouble() : null;
+}
+
+/// 块树里指定 id 的 `Control` 块（下拉 / 开关 / 输入框）
+Map<String, Object?>? _controlOf(Object? node, String id) {
+  if (node is Map) {
+    if (node['kind'] == 'Control' && node['id'] == id) {
+      return node.cast<String, Object?>();
+    }
+    for (final Object? value in node.values) {
+      final Map<String, Object?>? found = _controlOf(value, id);
+      if (null != found) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (node is List) {
+    for (final Object? value in node) {
+      final Map<String, Object?>? found = _controlOf(value, id);
+      if (null != found) {
+        return found;
+      }
+    }
+  }
+  return null;
 }
 
 /// 视图里第一个以 [prefix] 开头的文本（没有就返回空串）

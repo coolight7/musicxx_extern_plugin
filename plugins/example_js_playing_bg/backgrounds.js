@@ -68,7 +68,7 @@ const BUILTIN_BG_ID = "musicxx.auto";
 const PREVIOUS_ICON_ID = "musicxx.previous";
 /// 歌曲图槽位的内置项都是 `musicxx.` 开头（三种形状 = 内置显示）
 const BUILTIN_ICON_PREFIX = "musicxx.";
-/// 两个页面（说明页 / 设置页）的视图 id：页面路由是 `ext://<插件 id>/<视图 id>`
+/// 页面（配置页 / 设置页）的视图 id：页面路由是 `ext://<插件 id>/<视图 id>`
 const HOME_VIEW_ID = "card";
 const SETTINGS_VIEW_ID = "settings";
 
@@ -145,7 +145,7 @@ STYLE_SUBTITLES[STYLE_TASSEL] =
     "亮片化成大小不一的圆形光斑，和亮片一样自转闪烁、6 秒一代生灭并缓慢漂移；" +
     "越靠近上下边缘，圆斑越大越软、并和一层柔光混合（背景模糊半径同步放大）";
 STYLE_SUBTITLES[STYLE_BOUND] =
-    "与『晶格』同一个 bundle，但底层纹理是插件自己绑定的图片（先在设置页把当前封面绑成纹理）";
+    "与『晶格』同一个 bundle，但底层纹理是插件自己绑定的图片（先在配置页把当前封面绑成纹理）";
 
 /// 样式名（不是本插件的样式时返回空串）
 function styleTitleOf(style) {

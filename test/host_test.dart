@@ -877,37 +877,115 @@ void main() {
         reason: '没命中取色缓存时返回 null（应用走内置快速取色，算好后用 setPalette 写回）',
       );
 
-      // 设置页是 `musicxx.ui.page` 上的内容（生成函数同步给出块树，渲染在主程序侧）
+      // 设置页只留一个跳转配置页的按钮（配置项都在主页配置页 `card` 里）
       final Map<String, Object?> imageView = await contentProbe.jsonOf(
         'plugin.example_js_playing_bg.settings',
       );
       expect(imageView['title'], isNotEmpty);
       expect(imageView['blocks'], isA<List<Object?>>());
-      // 设置页要有「自动调整前景色」的开关与状态行（插件按封面主色 + 亮暗主题推前景三色）
+      expect(
+        (imageView['blocks']! as List<Object?>).length,
+        1,
+        reason: '设置页只留一个跳转配置页的按钮: ${imageView['blocks']}',
+      );
       final List<String> settingsText = <String>[];
       _collectText(imageView, settingsText);
       expect(
-        settingsText.any((String text) => text.contains('自动调整前景色')),
-        isTrue,
-        reason: '设置页缺少自动前景色的开关/状态行: $settingsText',
+        settingsText,
+        contains('ext://example_js_playing_bg/card'),
+        reason: '设置页的按钮要跳到配置页: $settingsText',
       );
-      // 状态行报的是"已关闭 / 读取中 / 等待封面取色"其中之一（测试环境里没有封面与昼夜）
       expect(
-        settingsText.any(
-          (String text) =>
-              text.contains('已关闭') ||
-              text.contains('读取中') ||
-              text.contains('等待封面取色'),
-        ),
-        isTrue,
-        reason: '设置页没有自动前景色的状态文本: $settingsText',
+        settingsText.any((String text) => text.contains('自动调整前景色')),
+        isFalse,
+        reason: '设置页不再放配置项（已搬到主页配置页）: $settingsText',
       );
-      // 说明页（主页入口指向的页面）同样是内容
+      // 主页配置页（主页入口指向的页面）：状态行 + 样式 / 参数下拉 + 开关 + 操作
       final Map<String, Object?> imageCard = await contentProbe.jsonOf(
         'plugin.example_js_playing_bg.card',
       );
       expect(imageCard['title'], isNotEmpty);
       expect(imageCard['blocks'], isA<List<Object?>>());
+      // 配置页要有「自动调整前景色」的开关与状态行（插件按封面主色 + 亮暗主题推前景三色）
+      final List<String> cardText = <String>[];
+      _collectText(imageCard, cardText);
+      expect(
+        cardText.any((String text) => text.contains('自动调整前景色')),
+        isTrue,
+        reason: '配置页缺少自动前景色的开关/状态行: $cardText',
+      );
+      // 状态行报的是"已关闭 / 读取中 / 等待取色"其中之一（测试环境里没有封面与昼夜）
+      expect(
+        cardText.any(
+          (String text) =>
+              text.contains('已关闭') ||
+              text.contains('读取中') ||
+              text.contains('等待取色'),
+        ),
+        isTrue,
+        reason: '配置页没有自动前景色的状态文本: $cardText',
+      );
+      // 样式选择是下拉控件（Control select，id = mode），候选含八种样式 + 内置背景
+      final Map<String, Object?>? modeControl = _controlOf(imageCard, 'mode');
+      expect(
+        modeControl?['control'],
+        'select',
+        reason: '样式选择要用下拉组件: $modeControl',
+      );
+      expect(
+        _optionValuesOf(modeControl),
+        containsAll(<String>[
+          'blur',
+          'card',
+          'vinyl',
+          'reflection',
+          'lattice',
+          'ring',
+          'tassel',
+          'bound',
+          'builtin',
+        ]),
+        reason: '样式下拉要列出八种样式与内置背景: $modeControl',
+      );
+      // 歌曲图内容也是下拉（id = iconImage），原图 + 四种效果
+      final Map<String, Object?>? iconControl = _controlOf(
+        imageCard,
+        'iconImage',
+      );
+      expect(iconControl?['control'], 'select', reason: '歌曲图内容要用下拉组件');
+      expect(
+        _optionValuesOf(iconControl),
+        containsAll(<String>['builtin', 'heat', 'oil', 'pixel', 'rain']),
+        reason: '歌曲图内容下拉要列出原图与四种效果: $iconControl',
+      );
+      // 三个开关在配置页上：kit 的 switchRow 生成的是带标题（label）的 switch 控件 ——
+      // 渲染层拿它画整行（标题在左、开关在右），点标题也切换。
+      const Map<String, String> switchTitles = <String, String>{
+        'ripple': '热浪扭曲波纹',
+        'hideIcon': '隐藏歌曲图',
+        'autoForeground': '自动调整前景色',
+      };
+      for (final MapEntry<String, String> entry in switchTitles.entries) {
+        final Map<String, Object?>? switchControl = _controlOf(
+          imageCard,
+          entry.key,
+        );
+        expect(
+          switchControl?['control'],
+          'switch',
+          reason: '配置页缺少开关 ${entry.key}',
+        );
+        expect(
+          switchControl?['label'],
+          entry.value,
+          reason: '开关行 ${entry.key} 的标题写在开关控件的 label 上: $switchControl',
+        );
+        expect(
+          switchControl?['action'],
+          isA<Map<Object?, Object?>>(),
+          reason: '开关行 ${entry.key} 要带动作（值变化时派发 setOption）: $switchControl',
+        );
+      }
 
       // 设置项：控件把自己的 id 与值交回来（`args.id` / `args.value`），插件写 config.json
       // 并让背景内容重出一份。动作只改状态（不返回视图），生成函数也必须同步返回。
@@ -915,11 +993,11 @@ void main() {
         runtime,
         'example_js_playing_bg',
         'setOption',
-        <String, Object?>{'id': 'zoom', 'value': 2.5, 'view': 'settings'},
+        <String, Object?>{'id': 'zoom', 'value': 2.5, 'view': 'card'},
       );
       expect(
         (await contentProbe.jsonOf(
-          'plugin.example_js_playing_bg.settings',
+          'plugin.example_js_playing_bg.card',
         ))['blocks'],
         isA<List<Object?>>(),
         reason: '改设置后页面能重新生成（不能在一次请求里等异步动作）',
@@ -937,7 +1015,7 @@ void main() {
         runtime,
         'example_js_playing_bg',
         'setOption',
-        <String, Object?>{'id': 'spin', 'value': 2, 'view': 'settings'},
+        <String, Object?>{'id': 'spin', 'value': 2, 'view': 'card'},
       );
       expect(
         (await shaderOf('bgVinyl'))?['speed'],
@@ -955,7 +1033,7 @@ void main() {
         runtime,
         'example_js_playing_bg',
         'setOption',
-        <String, Object?>{'id': 'bgRate', 'value': 2, 'view': 'settings'},
+        <String, Object?>{'id': 'bgRate', 'value': 2, 'view': 'card'},
       );
       expect(
         (await shaderOf('lattice'))?['speed'],
@@ -1546,6 +1624,43 @@ void _collectText(Object? node, List<String> out) {
       _collectText(value, out);
     }
   }
+}
+
+/// 块树里指定 id 的 `Control` 块（下拉 / 开关 / 输入框）
+Map<String, Object?>? _controlOf(Object? node, String id) {
+  if (node is Map) {
+    if (node['kind'] == 'Control' && node['id'] == id) {
+      return node.cast<String, Object?>();
+    }
+    for (final Object? value in node.values) {
+      final Map<String, Object?>? found = _controlOf(value, id);
+      if (null != found) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (node is List) {
+    for (final Object? value in node) {
+      final Map<String, Object?>? found = _controlOf(value, id);
+      if (null != found) {
+        return found;
+      }
+    }
+  }
+  return null;
+}
+
+/// 控件 `options` 里每一项的 `value`
+List<Object?> _optionValuesOf(Map<String, Object?>? control) {
+  final Object? options = control?['options'];
+  if (options is! List) {
+    return const <Object?>[];
+  }
+  return <Object?>[
+    for (final Object? option in options)
+      if (option is Map) option['value'],
+  ];
 }
 
 /// 递归复制目录（用例里用来做一份可以随便删的插件副本）

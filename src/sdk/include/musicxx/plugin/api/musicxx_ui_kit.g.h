@@ -84,7 +84,7 @@ inline pluginxx::ui::Json kitTemplate(const std::string_view name) {
         {"settingRow",
          R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"action":"$action","child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"}]}},{"$require":"value","kind":"Text","text":"$value","type":"caption","color":"hint"}]}}}],"params":{"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
         {"switchRow",
-         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Row","gap":12,"cross":"center","children":[{"kind":"Expanded","child":{"kind":"Column","gap":2,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"}]}},{"kind":"Control","control":"switch","id":"$id","value":"$value","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
+         R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Control","control":"switch","id":"$id","label":"$title","help":"$subtitle","value":"$value","action":"$action"}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"action":null}})KIT"},
         {"inputRow",
          R"KIT({"variants":[{"template":{"kind":"Block","variant":"plain","padding":{"horizontal":10,"vertical":6},"child":{"kind":"Column","gap":6,"children":[{"kind":"Text","text":"$title"},{"$require":"subtitle","kind":"Text","text":"$subtitle","type":"caption","color":"hint"},{"kind":"Control","control":"text","id":"$id","value":"$value","multiline":"$multiline","action":"$action"}]}}}],"params":{"id":null,"title":null,"subtitle":null,"value":null,"multiline":false,"action":null}})KIT"},
         {"passwordRow",
@@ -364,7 +364,7 @@ inline pluginxx::ui::Item settingRow(
     return pluginxx::ui::detail::expandKit("settingRow", params, env, &kitTemplate);
 }
 
-/// 开关行：标题 + 说明 + 右侧开关（不带底色，值变化即派发动作、参数带 id 与当前值）
+/// 开关行：标题 + 说明 + 右侧开关（整行可点，点标题也切换；不带底色，值变化即派发动作、参数带 id 与当前值）
 /// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、action(action)
 inline pluginxx::ui::Item switchRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
