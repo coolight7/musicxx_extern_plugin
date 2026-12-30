@@ -6,6 +6,19 @@
 版本按插件框架版本号（格式 `<年>.<月日>.<小版本号>`，见 `lib/src/version.dart`、
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
+### 界面模型（原生插件需重编）
+- `cxx_pluginxx_ui` 的界面模型从「所有 kind 字段的扁平并集」改成「公共头 `Item` + 每个 kind 一个子类」
+  （`include/pluginxx/ui/gen/model.g.h`，成员名 = JSON 字段名）：
+  - **原生插件重编**：插件 ABI 代次 10 → 11。`build::` 与 `kit` 返回 `ItemPtr`（`std::unique_ptr<Item>`），
+    `Document::blocks` / `ListItem.custom` / `ClientField.blocks` 改 `std::vector<ItemPtr>`，
+    `resolveItem` / `resolveDocument` 返回 `ItemPtr`；`Item` 不再是值类型（不能写 `std::vector<Item>`），
+    子类用 `as<TextItem>(item)` 取（`pluginxx/ui.h` 带下全部头）。
+  - **JSON 协议一个字段都不改**：字段名、默认值、`schemaVersion` 2、`uiApiVersion` 7 都不变，
+    JS 插件与已有内容不用改。
+  - 绑定写到该 kind 没有的字段：以前静默接受（写进并集字段，渲染层用不到），现在记一条告警
+    （`ResolveReport`）。
+  - 大小：C++ 一个 `Text` 块 11560 → 504 字节（`Item` 基类 272）；Dart 一个 `Text` 块约 2079 → 144 字节。
+
 ### 界面
 - 描述层不再有中立块 `Diff` / `Diagram`：差异对比与状态图是客户端自己的界面形态，现在由需要它们的客户端
   在自己的客户端定义里声明（终端客户端是 `agentxx.Diff` / `agentxx.Diagram`）。本客户端不实现它们，

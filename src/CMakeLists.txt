@@ -163,9 +163,12 @@ option(MUSICXX_EXTERN_PLUGIN_BUILD_TESTS "构建原生测试" ON)
 # 9 = `PluginxxCapabilitySpec.sync` 删除: 处理器只有一种形态 (受理后给完成通知),
 #     前链 / 后链不再要求同步处理器。
 # 10 = C ABI 改成"提交返回 requestId + 结果事件" (业务接口表 v9)。
+# 11 = 界面模型改成按 kind 拆分的子类 (Item 基类 + ItemPtr, 见 cxx_pluginxx_ui 的
+#      tools/gen_ui.dart): build:: 与 kit 返回 ItemPtr, Document::blocks 改 std::vector<ItemPtr>,
+#      resolveItem 返回 ItemPtr。原生插件需重编; JSON 协议一个字段都没变 (JS 插件不受影响)。
 # 改这个值等于改插件 ABI: 要同步示例插件清单的 api_version、
 # Dart 侧 `kExternPluginMinApiVersion` / `ExternPluginStore.hostMinApiVersion` 与文档。
-set(MUSICXX_EXTERN_PLUGIN_MIN_API_VERSION "10" CACHE STRING "插件 ABI 代次 (同时下发给 PLUGINXX_API_VERSION 与 PLUGINXX_MIN_API_VERSION)")
+set(MUSICXX_EXTERN_PLUGIN_MIN_API_VERSION "11" CACHE STRING "插件 ABI 代次 (同时下发给 PLUGINXX_API_VERSION 与 PLUGINXX_MIN_API_VERSION)")
 
 # ===== 对外标识: 产品名 + 发布版本号 =====
 # cxx_utilxx_base 与 cxx_utilxx 把这两个值写进插件网络请求的 User-Agent 与内置 HTTP 服务的

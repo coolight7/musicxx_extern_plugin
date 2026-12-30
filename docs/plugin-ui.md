@@ -1021,8 +1021,9 @@ C++ 插件用头文件里的 kit（命名空间 `musicxx::ui::kit`，由 `plugin
 
 ```cpp
 namespace kit = musicxx::ui::kit;
-Json row = kit.listRow(Json::object({{"title", "切歌次数"}, {"trailing", "3"}}));
-blocks.push_back(pluginxx::ui::dumpItem(row));   // 序列化成 JSON 块
+// kit 返回的是 ItemPtr（std::unique_ptr<Item>），解引用后 dumpItem 序列化成 JSON 块
+blocks.push_back(pluginxx::ui::dumpItem(
+    *kit.listRow(Json::object({{"title", "切歌次数"}, {"trailing", "3"}}))));
 ```
 
 kit 组件一览（基础 kit + musicxx 扩展 kit 合并后）：`title` / `hint` / `text` / `badge` / `icon` /

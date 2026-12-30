@@ -2189,7 +2189,8 @@ int main(int argc, char **argv) {
           "plugin_list 含已加载的 example_native");
     check(jsonStringField(item, "author") == "coolight",
           "已加载项给出清单里的作者");
-    check(jsonIntField(item, "apiVersion") == "10",
+    // 与插件 ABI 代次对齐（示例清单的 api_version 写在清单里，两边对不上时这条能报出来）
+    check(jsonIntField(item, "apiVersion") == std::to_string(PLUGINXX_API_VERSION),
           "已加载项给出清单里的 api_version");
     check(item.find("\"permissions\":[\"musicxx.playlist.read\"") !=
               std::string::npos,
