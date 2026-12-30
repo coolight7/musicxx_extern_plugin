@@ -64,6 +64,11 @@ class MusicxxPluginAppCapabilities {
   int get pendingResponses => _pendingResponses;
   int _pendingResponses = 0;
 
+  /// 收尾代数：`handleDisposed` 把计数清零时加一
+  ///
+  /// 之前挂起的异步处理器回调在这之后才回来时，不能再去减已经清零的计数（会变成负数）。
+  int _responseEpoch = 0;
+
   /// 注册能力实现（同名覆盖）
   void register(String capability, MusicxxPluginAppCapabilityHandler handler) {
     _handlers[capability] = handler;
@@ -186,13 +191,18 @@ class MusicxxPluginAppCapabilities {
       if (result is Future) {
         // 异步处理器：先说明"已受理"，完成后再由处理器自行 respond（或返回未来值）
         ++_pendingResponses;
+        final int epoch = _responseEpoch;
         result.then<void>(
           (Object? value) {
-            --_pendingResponses;
+            if (epoch == _responseEpoch) {
+              --_pendingResponses;
+            }
             respond(requestId, result: value).ignore();
           },
           onError: (Object error) {
-            --_pendingResponses;
+            if (epoch == _responseEpoch) {
+              --_pendingResponses;
+            }
             respond(
               requestId,
               status: MusicxxPluginResultCode_c.internal,
@@ -226,8 +236,11 @@ class MusicxxPluginAppCapabilities {
   }
 
   /// 主程序收尾：没回复完的异步调用不再有人接，计数归零
+  ///
+  /// 代数加一：还在飞的处理器回调回来时不再动计数（否则会减成负数）。
   void handleDisposed() {
     _pendingResponses = 0;
+    ++_responseEpoch;
   }
 
   static String _encode(Object? value) => jsonEncode(value);

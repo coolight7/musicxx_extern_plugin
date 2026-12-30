@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -169,7 +170,11 @@ class MusicxxPluginRuntime {
 
   final StreamController<MusicxxPluginEvent> _events =
       StreamController<MusicxxPluginEvent>.broadcast();
-  final List<MusicxxPluginEvent> _eventLog = <MusicxxPluginEvent>[];
+
+  /// 最近若干条事件（调试页用；超过容量从头部丢掉，队列保证丢头部是 O(1)）
+  final ListQueue<MusicxxPluginEvent> _eventLog =
+      ListQueue<MusicxxPluginEvent>();
+  static const int _eventLogLimit = 512;
 
   late final MusicxxPluginManager plugins = MusicxxPluginManager.internal(this);
 
@@ -220,7 +225,7 @@ class MusicxxPluginRuntime {
   List<MusicxxPluginEvent> get recentEvents =>
       List<MusicxxPluginEvent>.unmodifiable(_eventLog);
 
-  /// 插件框架丢事件计数（队列溢出时由插件框架补发 `musicxx.host.error` 并累加）
+  /// 插件框架丢事件计数（按事件序号间隙统计：队列满丢最旧事件时序号会留下缺口）
   int get droppedEvents => _droppedEvents;
 
   /// 原生库诊断信息（路径/库版本）
@@ -411,12 +416,8 @@ class MusicxxPluginRuntime {
       // 结果的载荷不关心，剩下的请求由 shutdown 统一按 host_stopped 收尾
       requests.handleDisposed();
       pumpEvents();
-      final MusicxxPluginArena arena = MusicxxPluginArena();
-      try {
-        library.bindings.musicxx_extern_plugin_host_destroy(_host);
-      } finally {
-        arena.dispose();
-      }
+      // 释放原生句柄（不需要 arena：没有字符串出参）
+      library.bindings.musicxx_extern_plugin_host_destroy(_host);
       _host = nullptr;
     }
     _pollFallback?.cancel();
@@ -586,15 +587,20 @@ class MusicxxPluginRuntime {
   }
 
   void _dispatchEvent(MusicxxPluginEvent event) {
-    // 序号连续性：插件框架队列溢出会补发 host.error，这里记录可观察的丢事件数
-    if (_lastSeq != null && event.seq > _lastSeq! + 1) {
-      _droppedEvents += event.seq - _lastSeq! - 1;
+    // 序号连续性：插件框架给每条入队事件取一个递增号，被队列丢掉的旧事件留下缺口，
+    // 差出来的数量就是丢的事件数。多线程入队时序号与到达顺序可能不一致（大号先到），
+    // 所以只统计“变大超过 1”的间隙，序号没变大就不动 _lastSeq。
+    final int? lastSeq = _lastSeq;
+    if (null != lastSeq && event.seq > lastSeq + 1) {
+      _droppedEvents += event.seq - lastSeq - 1;
     }
-    _lastSeq = event.seq;
+    if (null == lastSeq || event.seq > lastSeq) {
+      _lastSeq = event.seq;
+    }
 
     _eventLog.add(event);
-    if (_eventLog.length > 512) {
-      _eventLog.removeRange(0, _eventLog.length - 512);
+    while (_eventLog.length > _eventLogLimit) {
+      _eventLog.removeFirst();
     }
 
     // 内部订阅者（插件框架维护的位图 / 请求结果）先处理，异常隔离后继续广播
@@ -616,10 +622,9 @@ class MusicxxPluginRuntime {
         case MusicxxPluginEventType.appCapabilityCancel:
           appCapabilities.handleAppCapabilityCancel(event);
         case MusicxxPluginEventType.hostError:
-          final String? code = event.stringOf('code');
-          if (code == 'event_queue_overflow') {
-            _droppedEvents += event.intOf('dropped') ?? 0;
-          }
+          // 溢出提示本身不计数：被丢的事件已经由上面的序号间隙计过，
+          // 再按提示里的字段加一次就重复了
+          break;
       }
     } catch (_) {
       // 内部处理失败不能影响事件广播与插件框架泵

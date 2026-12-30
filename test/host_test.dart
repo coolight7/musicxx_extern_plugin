@@ -1212,6 +1212,11 @@ void main() {
     expect(slow, isA<Map<String, Object?>>());
     expect((slow! as Map<String, Object?>)['waitedMs'], 120);
     expect(runtime.requests.pendingCount, 0, reason: '结果回来后不再有等待中的调用');
+    expect(
+      runtime.requests.pendingTimeoutCount,
+      0,
+      reason: '结果回来的同时把这次调用的超时定时器取消掉（不留到超时那一刻）',
+    );
 
     // 2) 调用方自己的超时：到点抛超时错误，晚到的结果丢弃（不悬挂）
     await expectLater(
@@ -1510,6 +1515,154 @@ void main() {
     );
     expect(levelArgs.last, <String, Object?>{'value': 'low'});
     expect(valueAnswer, <String, Object?>{'ok': true, 'value': 'low'});
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('JS 等待号：并发调用（JS→JS 与 JS→原生）不撞号，两条都拿得到结果', () async {
+    if (env == null ||
+        !env.hasPlugin('example_js') ||
+        !env.hasPlugin('example_native')) {
+      markTestSkipped(
+        '未找到原生插件框架库或示例插件，跳过（先跑 tools/build_examples.ps1（Windows）或 tools/build_examples.sh（Linux/macOS）产出原生库与示例插件）',
+      );
+      return;
+    }
+    // 复制示例 JS 插件，追加一个并发调用的探针：同一时刻发出
+    // - JS → JS 的异步能力调用（处理器返回 Promise）
+    // - JS → 原生的能力调用（框架线程派发）
+    // 两种等待的编号共用一个号段：号段分开时会撞号，一个结果会把另一个等待顶掉，
+    // 被顶掉的那个 Promise 永远不结算（表现为这里的调用一直等到超时）。
+    final Directory work = Directory.systemTemp.createTempSync(
+      'musicxx_wait_ids_',
+    );
+    addTearDown(() {
+      if (work.existsSync()) {
+        work.deleteSync(recursive: true);
+      }
+    });
+    final Directory plugin = Directory('${work.path}/example_js');
+    _copyDirectory(Directory('${env.pluginRoot}/example_js'), plugin);
+    _copyDirectory(
+      Directory('${env.pluginRoot}/example_native'),
+      Directory('${work.path}/example_native'),
+    );
+    final File script = File('${plugin.path}/plugin.js');
+    script.writeAsStringSync(
+      '${script.readAsStringSync()}\n'
+      'musicxx.capability.register("waitIdProbe", async function (args) {\n'
+      '    const waitMs = (args && args.waitMs) ? args.waitMs : 60;\n'
+      '    const viaJs = musicxx.capability.call("example_js", "plugin.example_js.slowProbe", { waitMs: waitMs });\n'
+      '    const viaNative = musicxx.capability.call("example_native", "plugin.example_native.probe", {});\n'
+      '    const both = await Promise.all([viaJs, viaNative]);\n'
+      '    return { waitedMs: both[0].waitedMs, nativeProbe: !!(both[1] && both[1].startThread !== undefined) };\n'
+      '});\n',
+    );
+
+    final MusicxxPluginRuntime runtime = MusicxxPluginRuntime.create();
+    addTearDown(runtime.dispose);
+    await runtime.init(
+      config: MusicxxPluginRuntimeConfig(
+        appVersion: '0.0.0-test',
+        platform: MusicxxPluginRuntime.currentPlatform,
+        language: 'zh-cn',
+        userPluginDir: work.path,
+      ),
+      libraryPath: env.libraryPath,
+    );
+    await runtime.plugins.scan();
+    await runtime.plugins.load('example_native');
+    await runtime.plugins.load('example_js');
+
+    for (int i = 0; i < 3; ++i) {
+      final Object? raw = await runtime.plugins.call(
+        'example_js',
+        'plugin.example_js.waitIdProbe',
+        <String, Object?>{'waitMs': 60 + i},
+        const Duration(seconds: 10),
+      );
+      expect(raw, isA<Map<Object?, Object?>>());
+      final Map<String, Object?> out = (raw! as Map).cast<String, Object?>();
+      expect(
+        out['waitedMs'],
+        60 + i,
+        reason: 'JS→JS 的异步结果要回到自己的调用方',
+      );
+      expect(
+        out['nativeProbe'],
+        true,
+        reason: 'JS→原生的结果要回到自己的调用方',
+      );
+    }
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('应用能力超时：JS 与原生同一套规则（声明上限压低调用方预算）', () async {
+    if (env == null || !env.hasPlugin('example_js')) {
+      markTestSkipped(
+        '未找到原生插件框架库或示例插件，跳过（先跑 tools/build_examples.ps1（Windows）或 tools/build_examples.sh（Linux/macOS）产出原生库与示例插件）',
+      );
+      return;
+    }
+    // `musicxx.player.seek` 声明了 500 ms 上限；JS 调它时自己的默认预算是 5 s。
+    // 两处取最小 → 约 500 ms 就按超时收尾。JS 那条路不读声明表的话会等满 5 s。
+    final Directory work = Directory.systemTemp.createTempSync(
+      'musicxx_declared_timeout_',
+    );
+    addTearDown(() {
+      if (work.existsSync()) {
+        work.deleteSync(recursive: true);
+      }
+    });
+    final Directory plugin = Directory('${work.path}/example_js');
+    _copyDirectory(Directory('${env.pluginRoot}/example_js'), plugin);
+    final File script = File('${plugin.path}/plugin.js');
+    script.writeAsStringSync(
+      '${script.readAsStringSync()}\n'
+      'musicxx.capability.register("declaredTimeoutProbe", async function () {\n'
+      '    const started = Date.now();\n'
+      '    try {\n'
+      '        await musicxx.capability.call("musicxx.player.seek", { positionMs: 1 });\n'
+      '        return { ok: true };\n'
+      '    } catch (e) {\n'
+      '        return { ok: false, ms: Date.now() - started };\n'
+      '    }\n'
+      '});\n',
+    );
+
+    final MusicxxPluginRuntime runtime = MusicxxPluginRuntime.create();
+    addTearDown(runtime.dispose);
+    final Completer<Object?> never = Completer<Object?>();
+    // 应用这一侧故意不回：等到 JS 侧按超时收尾
+    runtime.appCapabilities.register(
+      MusicxxCapabilityId.playerSeek,
+      (MusicxxPluginAppCapabilityInvocation invocation) => never.future,
+    );
+    await runtime.init(
+      config: MusicxxPluginRuntimeConfig(
+        appVersion: '0.0.0-test',
+        platform: MusicxxPluginRuntime.currentPlatform,
+        language: 'zh-cn',
+        userPluginDir: work.path,
+      ),
+      libraryPath: env.libraryPath,
+    );
+    await runtime.plugins.scan();
+    await runtime.plugins.load('example_js');
+
+    final Stopwatch watch = Stopwatch()..start();
+    final Object? raw = await runtime.plugins.call(
+      'example_js',
+      'plugin.example_js.declaredTimeoutProbe',
+      const <String, Object?>{},
+      const Duration(seconds: 8),
+    );
+    watch.stop();
+    expect(raw, isA<Map<Object?, Object?>>());
+    final Map<String, Object?> out = (raw! as Map).cast<String, Object?>();
+    expect(out['ok'], false, reason: '应用没回话，调用该按超时收尾');
+    expect(
+      watch.elapsedMilliseconds,
+      lessThan(3000),
+      reason: '按声明的 500 ms 收尾（不读声明上限的话要等满 5 s）',
+    );
   }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('库缺失时抛出可诊断异常', () {

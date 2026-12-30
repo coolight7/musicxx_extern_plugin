@@ -105,8 +105,17 @@ class MusicxxPluginRequests {
   final Map<int, Completer<MusicxxPluginRequestResult>> _pending =
       <int, Completer<MusicxxPluginRequestResult>>{};
 
+  /// 调用方给的超时定时器（`requestId` → 定时器）
+  ///
+  /// 结果回来 / 本地取消 / 停宿主时都要取消：不取消的话每次带超时的调用都会把
+  /// 定时器和闭包留到超时那一刻（界面动作的默认超时是十分钟）。
+  final Map<int, Timer> _timeouts = <int, Timer>{};
+
   /// 已经发出、还没等到结果的请求数
   int get pendingCount => _pending.length;
+
+  /// 还挂着的超时定时器数（调试 / 测试用；结果回来、取消或停宿主时会取消）
+  int get pendingTimeoutCount => _timeouts.length;
 
   /// 提交一次请求
   ///
@@ -178,7 +187,8 @@ class MusicxxPluginRequests {
           Completer<MusicxxPluginRequestResult>();
       _pending[requestId] = completer;
       if (null != timeout) {
-        Timer(timeout, () {
+        _timeouts[requestId] = Timer(timeout, () {
+          _timeouts.remove(requestId);
           final Completer<MusicxxPluginRequestResult>? pending = _pending
               .remove(requestId);
           if (null == pending || pending.isCompleted) {
@@ -232,6 +242,8 @@ class MusicxxPluginRequests {
       nativeAccepted = false;
     }
     if (!nativeAccepted) {
+      // 本地收尾：这条请求不会再有结果事件，超时定时器也就用不上了
+      _timeouts.remove(requestId)?.cancel();
       pending.complete(
         MusicxxPluginRequestResult(
           requestId: requestId,
@@ -260,6 +272,8 @@ class MusicxxPluginRequests {
     final Completer<MusicxxPluginRequestResult>? completer = _pending.remove(
       requestId,
     );
+    // 无论结果是否已经被收尾，这条请求的超时定时器都不需要了
+    _timeouts.remove(requestId)?.cancel();
     if (null == completer || completer.isCompleted) {
       // 已经收尾过的请求（框架重启后 requestId 空间从头开始）晚到的结果丢弃
       return;
@@ -300,6 +314,11 @@ class MusicxxPluginRequests {
 
   /// 框架停止：还没等到结果的请求一律按 `host_stopped` 收尾
   void handleDisposed() {
+    // 请求都按 host_stopped 收尾了：挂着的超时定时器一并取消
+    for (final Timer timer in _timeouts.values) {
+      timer.cancel();
+    }
+    _timeouts.clear();
     final List<Completer<MusicxxPluginRequestResult>> pending =
         List<Completer<MusicxxPluginRequestResult>>.of(_pending.values);
     _pending.clear();

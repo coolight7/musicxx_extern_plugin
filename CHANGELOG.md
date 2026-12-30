@@ -6,6 +6,18 @@
 版本按插件框架版本号（格式 `<年>.<月日>.<小版本号>`，见 `lib/src/version.dart`、
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
+### 插件 id 与能力超时
+- 插件 id 只允许 ASCII 字母、数字、`_`、`-`，**不再允许 `.`**；`CON` / `PRN` / `AUX` / `NUL` /
+  `COM1`–`COM9` / `LPT1`–`LPT9`（不分大小写）也不能当 id。id 会当目录名用，`.` 能拼出 `..` 越界路径。
+  扫描与安装预检对这类清单判 `valid=false`（原因写明 `invalid plugin name`），`plugin_load` 以参数错拒绝。
+  已经装好的旧插件如果 id 含 `.` 或保留名，需要改 `plugin.yaml` 里的 `name` 并改目录名。
+- 应用能力声明表里等用户操作与联网的 7 条能力（`musicxx.ui.dialog`、`musicxx.ui.overlay.show`、
+  `musicxx.ui.drive.pickSongs` / `musicxx.ui.drive.pickDir` / `musicxx.ui.drive.browse`、
+  `musicxx.net.fetch`、`musicxx.net.download`）的 `timeoutMs` 由 `5000` 改成 `0`（不限制）。
+  JS 插件发起应用能力调用时也按「调用方预算与声明上限里最小的正数」算有效超时，与原生插件同一套规则。
+- 事件 `seq`：每条真正入队的事件（含队满时补发的溢出提示）只占一个号，由原子自增分配。
+  JS 侧一个插件内的等待编号（JS→原生、JS→JS、能力与裁决处理器）也只从一个计数器分配，不再撞号。
+
 ### 界面模型（原生插件需重编）
 - `cxx_pluginxx_ui` 的界面模型从「所有 kind 字段的扁平并集」改成「公共头 `Item` + 每个 kind 一个子类」
   （`include/pluginxx/ui/gen/model.g.h`，成员名 = JSON 字段名）：
