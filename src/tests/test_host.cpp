@@ -3472,7 +3472,8 @@ int main(int argc, char **argv) {
       const std::string eventsJson = pollEvents(host, 500).json;
       check(eventsJson.find("musicxx.plugin.log") != std::string::npos,
             "JS 日志经事件回传");
-      check(eventsJson.find("切歌") != std::string::npos,
+      // 插件日志文字统一用英文, 这里按日志内容断言 (含参数里的曲目名)
+      check(eventsJson.find("Song changed: 观察目标 JS") != std::string::npos,
             "JS 广播订阅已执行 (切歌通知)");
     }
 
@@ -4366,7 +4367,7 @@ int main(int argc, char **argv) {
             "调试模式开时 probe 照常可用");
       std::this_thread::sleep_for(std::chrono::milliseconds{200});
       const std::string loudEvents = pollEvents(host, 500).json;
-      check(loudEvents.find("调试探针") != std::string::npos,
+      check(loudEvents.find("Debug probe") != std::string::npos,
             "调试模式开: 插件的 debug 日志经事件回传");
 
       check(t_set_config(host, viewP(R"({"debug":false})"), &log) ==
