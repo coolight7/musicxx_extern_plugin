@@ -45,7 +45,7 @@ std::string infoRowJson(const std::string &title, const std::string &subtitle,
   if (!right.empty()) {
     params["trailing"] = right;
   }
-  return pluginxx::ui::dumpItem(kit::listRow(params)).dump();
+  return pluginxx::ui::dumpItem(*kit::listRow(params)).dump();
 }
 
 /// 一个动作参数（kit 的 `action` 参数：字符串短写 = dispatch，或完整对象）
@@ -778,53 +778,53 @@ struct ExampleCtx : public musicxx::plugin::PluginBase {
       ++uiOk;
     }
     Json blocks = Json::array();
-    blocks.push_back(pluginxx::ui::dumpItem(kit::hint(Json::object({
+    blocks.push_back(pluginxx::ui::dumpItem(*kit::hint(Json::object({
         {"text",
          "这个页面演示插件的声明式页面: 插件只返回块描述 (文本 / 布局 / "
          "按钮), 不写界面代码。"},
     }))));
-    blocks.push_back(pluginxx::ui::dumpItem(pluginxx::ui::build::divider()));
+    blocks.push_back(pluginxx::ui::dumpItem(*pluginxx::ui::build::divider()));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "create 事务线程"},
             {"subtitle", "能力处理器在同一条线程上执行"},
             {"trailing", startThread},
         }))));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "当前调用线程"},
             {"subtitle", "与 create 事务线程相同 = 单执行线程"},
             {"trailing", threadIdText()},
         }))));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "连续播放错误"},
             {"subtitle", "累计 2 次后建议换源"},
             {"trailing", std::to_string(consecutiveErrors)},
         }))));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "快照频道变化事件"},
             {"trailing", std::to_string(stateEvents)},
         }))));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "musicxx.test.ping 事件"},
             {"trailing", std::to_string(pingEvents)},
         }))));
     blocks.push_back(
-        pluginxx::ui::dumpItem(kit::listRow(Json::object({
+        pluginxx::ui::dumpItem(*kit::listRow(Json::object({
             {"title", "已注册的 UI 项"},
             {"subtitle", "主页入口 / 歌曲菜单"},
             {"trailing", std::to_string(uiOk)},
         }))));
-    blocks.push_back(pluginxx::ui::dumpItem(kit::button(Json::object({
+    blocks.push_back(pluginxx::ui::dumpItem(*kit::button(Json::object({
         {"label", "刷新本页"},
         {"variant", "full"},
         {"highlight", true},
         {"action", dispatchAction("card")},
     }))));
-    blocks.push_back(pluginxx::ui::dumpItem(kit::button(Json::object({
+    blocks.push_back(pluginxx::ui::dumpItem(*kit::button(Json::object({
         {"label", "发送一条通知"},
         {"variant", "full"},
         {"action", commandAction("musicxx.ui.toast",

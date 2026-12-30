@@ -132,7 +132,7 @@ inline double rows(const int count, const pluginxx::ui::Capabilities* env = null
 
 /// 标题行（覆盖基础 kit：自带上下留白，框架不再给隐含边距）
 /// 参数：text(text, 必填)
-inline pluginxx::ui::Item title(
+inline pluginxx::ui::ItemPtr title(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -141,7 +141,7 @@ inline pluginxx::ui::Item title(
 
 /// 次要说明行（覆盖基础 kit：自带上下留白，框架不再给隐含边距）
 /// 参数：text(text, 必填)
-inline pluginxx::ui::Item hint(
+inline pluginxx::ui::ItemPtr hint(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -150,7 +150,7 @@ inline pluginxx::ui::Item hint(
 
 /// 正文行（覆盖基础 kit：自带上下留白，框架不再给隐含边距）
 /// 参数：text(text, 必填)、color(color, 默认 normal)、mono(bool, 默认 false)
-inline pluginxx::ui::Item text(
+inline pluginxx::ui::ItemPtr text(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -159,7 +159,7 @@ inline pluginxx::ui::Item text(
 
 /// 状态小标签
 /// 参数：text(text, 必填)、color(color, 默认 accent)
-inline pluginxx::ui::Item badge(
+inline pluginxx::ui::ItemPtr badge(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -168,7 +168,7 @@ inline pluginxx::ui::Item badge(
 
 /// 图标（目标不支持 Icon 时退化成 glyph 文本）
 /// 参数：name(string)、glyph(string)、size(size)、color(color, 默认 normal)
-inline pluginxx::ui::Item icon(
+inline pluginxx::ui::ItemPtr icon(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -177,7 +177,7 @@ inline pluginxx::ui::Item icon(
 
 /// 竖直留白（缺省用客户端默认行距）
 /// 参数：size(size, 默认 gap)
-inline pluginxx::ui::Item gap(
+inline pluginxx::ui::ItemPtr gap(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -186,7 +186,7 @@ inline pluginxx::ui::Item gap(
 
 /// 分隔线（覆盖基础 kit：自带上下留白）
 /// 参数：
-inline pluginxx::ui::Item divider(
+inline pluginxx::ui::ItemPtr divider(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -195,7 +195,7 @@ inline pluginxx::ui::Item divider(
 
 /// 按钮（覆盖基础 kit：自带上下留白）
 /// 参数：label(text)、variant(enum:buttonVariant, 默认 normal)、highlight(bool, 默认 false)、icon(string)、glyph(string)、color(color)、size(size)、disabled(bool, 默认 false)、action(action)
-inline pluginxx::ui::Item button(
+inline pluginxx::ui::ItemPtr button(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -204,7 +204,7 @@ inline pluginxx::ui::Item button(
 
 /// 子树样式作用域：包住一块内容，data 由客户端定义（例如本客户端自己的配色规格：文本 / 背景 / 按钮 / 蒙版 / 占位五组颜色）；客户端不支持时只给内容，样式不生效
 /// 参数：child(item, 必填)、data(json, 必填)
-inline pluginxx::ui::Item themeScope(
+inline pluginxx::ui::ItemPtr themeScope(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -213,7 +213,7 @@ inline pluginxx::ui::Item themeScope(
 
 /// 一排等宽按钮（按钮列表里的每一项占一等份）
 /// 参数：buttons(items, 必填)
-inline pluginxx::ui::Item actionsRow(
+inline pluginxx::ui::ItemPtr actionsRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -222,7 +222,7 @@ inline pluginxx::ui::Item actionsRow(
 
 /// 内容块（卡片，覆盖基础 kit：留白在这里声明，框架不再给隐含边距）
 /// 参数：title(text)、variant(enum:blockVariant, 默认 card)、padding(edges, 默认 {horizontal: 50, vertical: 50})、margin(edges, 默认 {vertical: 50})、child(item)
-inline pluginxx::ui::Item card(
+inline pluginxx::ui::ItemPtr card(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -231,7 +231,7 @@ inline pluginxx::ui::Item card(
 
 /// 卡片里的一行（不带底色：卡片里直接按列表排列；右侧状态用说明字号）
 /// 参数：title(text, 必填)、subtitle(text)、trailing(text)、action(action)
-inline pluginxx::ui::Item listRow(
+inline pluginxx::ui::ItemPtr listRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -240,7 +240,7 @@ inline pluginxx::ui::Item listRow(
 
 /// 小节标题 + 若干行
 /// 参数：title(text, 必填)、rows(items, 必填)
-inline pluginxx::ui::Item section(
+inline pluginxx::ui::ItemPtr section(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -249,7 +249,7 @@ inline pluginxx::ui::Item section(
 
 /// 键值块（键列按最长键自适应）
 /// 参数：pairs(pairs, 必填)、sep(string)
-inline pluginxx::ui::Item kv(
+inline pluginxx::ui::ItemPtr kv(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -258,7 +258,7 @@ inline pluginxx::ui::Item kv(
 
 /// 表格（未指定的列宽由客户端自动分配）
 /// 参数：columns(columns, 必填)、rows(rows)、header(bool, 默认 true)
-inline pluginxx::ui::Item table(
+inline pluginxx::ui::ItemPtr table(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -267,7 +267,7 @@ inline pluginxx::ui::Item table(
 
 /// 层级列表
 /// 参数：nodes(nodes, 必填)、connector(bool, 默认 true)
-inline pluginxx::ui::Item tree(
+inline pluginxx::ui::ItemPtr tree(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -294,7 +294,7 @@ inline utilxx_base::Json menuItem(
 
 /// 迷你趋势图
 /// 参数：data(numbers, 必填)、height(int, 默认 1)、glyphStyle(enum:sparkStyle, 默认 block)、showLast(bool, 默认 true)、color(color, 默认 accent)
-inline pluginxx::ui::Item sparkline(
+inline pluginxx::ui::ItemPtr sparkline(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -303,7 +303,7 @@ inline pluginxx::ui::Item sparkline(
 
 /// 一行进度（覆盖基础 kit：musicxx 默认按百分比显示数值）
 /// 参数：label(text)、value(float, 必填)、total(float, 默认 100)、unit(string, 默认 %)
-inline pluginxx::ui::Item progressRow(
+inline pluginxx::ui::ItemPtr progressRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -312,7 +312,7 @@ inline pluginxx::ui::Item progressRow(
 
 /// 在这里渲染一个插槽的内容（应用预留的或插件声明的）；没写 fallback 时不占位
 /// 参数：slot(string, 必填)、args(json)、fallback(item)
-inline pluginxx::ui::Item slot(
+inline pluginxx::ui::ItemPtr slot(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -321,7 +321,7 @@ inline pluginxx::ui::Item slot(
 
 /// 一段带变量的文本（字符串里的 {变量 id} 由客户端绑定）
 /// 参数：text(text, 必填)、color(color, 默认 normal)
-inline pluginxx::ui::Item textVar(
+inline pluginxx::ui::ItemPtr textVar(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -330,7 +330,7 @@ inline pluginxx::ui::Item textVar(
 
 /// 把某个变量绑定成值（`{"var": …}`），可用在尺寸 / 进度 / 开关等值位置
 /// 参数：name(string, 必填)、fallback(json)、unit(string)
-inline pluginxx::ui::Item varValue(
+inline pluginxx::ui::ItemPtr varValue(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -339,7 +339,7 @@ inline pluginxx::ui::Item varValue(
 
 /// 目录列表：一层目录的条目 + 顶部路径栏（栏里的「上一级」按钮）+ 可选的多选勾选框，可以下拉刷新与滚到底加载更多；进入目录与勾选态都由插件自己维护（不认识它的客户端退回普通列表；行样式由客户端定）
 /// 参数：path(text)、items(listItems, 必填)、multi(bool, 默认 false)、showPath(bool, 默认 true)、pathAction(action)、itemAction(action)、selectAction(action)、refreshAction(action)、loadMoreAction(action)、height(size)、emptyText(text)
-inline pluginxx::ui::Item dirListView(
+inline pluginxx::ui::ItemPtr dirListView(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -348,7 +348,7 @@ inline pluginxx::ui::Item dirListView(
 
 /// 按窗口宽高比切换两套内容：竖屏（宽高比 < 1）用 columnBody、横屏用 rowBody；给了第二套就按比例分两栅；不认识它的客户端用 rowBody
 /// 参数：columnBody(items, 必填)、rowBody(items, 必填)、columnSecondBody(items)、rowSecondBody(items)、rowBodyRatio(float, 默认 0.5)、columnBodyRatio(float, 默认 0.5)、enableAnimations(bool, 默认 false)
-inline pluginxx::ui::Item adaptLayout(
+inline pluginxx::ui::ItemPtr adaptLayout(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -357,7 +357,7 @@ inline pluginxx::ui::Item adaptLayout(
 
 /// 设置行：标题 + 说明 + 右侧当前值（整行可点且不带底色，右侧值用说明字号）
 /// 参数：title(text, 必填)、subtitle(text)、value(text)、action(action)
-inline pluginxx::ui::Item settingRow(
+inline pluginxx::ui::ItemPtr settingRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -366,7 +366,7 @@ inline pluginxx::ui::Item settingRow(
 
 /// 开关行：标题 + 说明 + 右侧开关（整行可点，点标题也切换；不带底色，值变化即派发动作、参数带 id 与当前值）
 /// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、action(action)
-inline pluginxx::ui::Item switchRow(
+inline pluginxx::ui::ItemPtr switchRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -375,7 +375,7 @@ inline pluginxx::ui::Item switchRow(
 
 /// 输入行：标题 + 说明 + 输入框（不带底色，输入完成即派发动作）
 /// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、multiline(bool, 默认 false)、action(action)
-inline pluginxx::ui::Item inputRow(
+inline pluginxx::ui::ItemPtr inputRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -384,7 +384,7 @@ inline pluginxx::ui::Item inputRow(
 
 /// 密码输入行：标题 + 说明 + 遮住的输入框（带眼睛按钮，输入完成即派发动作）
 /// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、action(action)
-inline pluginxx::ui::Item passwordRow(
+inline pluginxx::ui::ItemPtr passwordRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -393,7 +393,7 @@ inline pluginxx::ui::Item passwordRow(
 
 /// 下拉选择行：标题 + 说明 + 下拉框（选中即派发动作；候选项只有一行标题时用它）
 /// 参数：id(string, 必填)、title(text, 必填)、subtitle(text)、value(json)、options(options, 必填)、action(action)
-inline pluginxx::ui::Item selectRow(
+inline pluginxx::ui::ItemPtr selectRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -402,7 +402,7 @@ inline pluginxx::ui::Item selectRow(
 
 /// 点击打开浮层的行（零代码：动作就是官方能力 musicxx.ui.overlay.show）
 /// 参数：label(text, 必填)、value(text)、title(text)、subtitle(text)、blocks(items, 必填)、textConfirm(text)
-inline pluginxx::ui::Item overlayRow(
+inline pluginxx::ui::ItemPtr overlayRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -411,7 +411,7 @@ inline pluginxx::ui::Item overlayRow(
 
 /// 插件着色器块（musicxx 专属组件；终端之类不认识它的客户端会跳过）
 /// 参数：bundle(string, 必填)、args(json)、speed(float, 默认 1)、maxFps(int)、animate(bool, 默认 true)、resolutionScale(float, 默认 1)
-inline pluginxx::ui::Item shaderBlock(
+inline pluginxx::ui::ItemPtr shaderBlock(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -420,7 +420,7 @@ inline pluginxx::ui::Item shaderBlock(
 
 /// 带封面的行：封面 + 标题 + 副标题 + 可选右侧状态（不带底色；取不到图片时显示标题）
 /// 参数：cover(string, 必填)、title(text, 必填)、subtitle(text)、trailing(text)、size(size, 默认 40)、action(action)
-inline pluginxx::ui::Item coverRow(
+inline pluginxx::ui::ItemPtr coverRow(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -429,7 +429,7 @@ inline pluginxx::ui::Item coverRow(
 
 /// 动画作用域：声明通道表（名字 → 同步计算表达式）并逐帧驱动子树（musicxx.AnimatedBuilder）
 /// 参数：values(json, 必填)、maxFps(int)、child(item, 必填)
-inline pluginxx::ui::Item animScope(
+inline pluginxx::ui::ItemPtr animScope(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -438,7 +438,7 @@ inline pluginxx::ui::Item animScope(
 
 /// 透明度过渡：按 value（0~1，字面量或同步计算表达式）淡入淡出；curve 是简写缓动
 /// 参数：value(value, 必填)、curve(enum:ease)、child(item, 必填)
-inline pluginxx::ui::Item fadeTransition(
+inline pluginxx::ui::ItemPtr fadeTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -447,7 +447,7 @@ inline pluginxx::ui::Item fadeTransition(
 
 /// 尺寸过渡：按 value（0~1）把子块从 0 撑开 / 收拢（axis 缺省竖直）
 /// 参数：value(value, 必填)、axis(enum:axis)、curve(enum:ease)、child(item, 必填)
-inline pluginxx::ui::Item sizeTransition(
+inline pluginxx::ui::ItemPtr sizeTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -456,7 +456,7 @@ inline pluginxx::ui::Item sizeTransition(
 
 /// 缩放过渡：按 value（0~1）从 from 缩放到 to（缺省 0 → 1）
 /// 参数：value(value, 必填)、from(value)、to(value)、curve(enum:ease)、child(item, 必填)
-inline pluginxx::ui::Item scaleTransition(
+inline pluginxx::ui::ItemPtr scaleTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -465,7 +465,7 @@ inline pluginxx::ui::Item scaleTransition(
 
 /// 旋转过渡：按 value（0~1）从 from 转到 to（单位 = 圈数，缺省 0 → 1）
 /// 参数：value(value, 必填)、from(value)、to(value)、curve(enum:ease)、child(item, 必填)
-inline pluginxx::ui::Item rotationTransition(
+inline pluginxx::ui::ItemPtr rotationTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
@@ -474,7 +474,7 @@ inline pluginxx::ui::Item rotationTransition(
 
 /// 位移过渡：按 value（0~1）从 from 移到 to（单位 = 自身尺寸的倍数，如 [0, 0.1] → [0, 0]）
 /// 参数：value(value, 必填)、from(value)、to(value)、curve(enum:ease)、child(item, 必填)
-inline pluginxx::ui::Item slideTransition(
+inline pluginxx::ui::ItemPtr slideTransition(
     const pluginxx::ui::Json& params = pluginxx::ui::Json::object(),
     const pluginxx::ui::Capabilities* env = nullptr
 ) {
