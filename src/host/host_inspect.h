@@ -90,6 +90,8 @@ struct MusicxxPluginInspect {
 ///   `amd64` 这类写法都认）；清单 `platforms` / `arch` 里的取值按同样规则比较；
 /// - 目录不存在、缺 `plugin.yaml`、YAML 非法、缺 `name` → `valid=false` +
 /// `error`；
+/// - `name` 不是合法插件 id（只能字母 / 数字 / `_` / `-`，且不能是 Windows 保留设备名，
+///   规则见 `host_naming.h` 的 `isValidPluginId`）→ `valid=false` + `error`；
 /// - `kinds` 给形态注册表：未登记的 `kind` 判为不支持（原因写清要先装运行器），
 ///   且只有要求 C ABI 的形态才检查 `api_version`；传空 = 不查形态（旧调用点）；
 /// - 不读取运行期开关（JS

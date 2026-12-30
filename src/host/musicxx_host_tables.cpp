@@ -33,18 +33,10 @@ namespace extern_plugin {
 
 using utilxx_base::Json;
 
-namespace {
-
-/// 命名空间规则 单一实现在 host_naming.h
-///
-/// 说明: 名字不再做归属校验 (插件可以调任意名字), 这里只保留广播频道的
-/// 归属判定 (发布事件仍要求 `musicxx.*` 或自己命名空间)。
-using naming::isTopicOwnedBy;
-
 /// 应用给一条能力声明的超时上限 (`tools/capabilities.def.json` 的 `timeout_ms`)
 ///
 /// 0 = 不限制; 未声明的 id 也返回 0。
-int32_t declaredTimeoutOf(const std::string &capabilityId) {
+int32_t appCapabilityDeclaredTimeout(const std::string &capabilityId) {
   for (size_t i = 0; i < musicxxCapabilityDeclCount; ++i) {
     const MusicxxCapabilityDecl &entry = musicxxCapabilityDecls[i];
     if (entry.id && capabilityId == entry.id) {
@@ -55,7 +47,7 @@ int32_t declaredTimeoutOf(const std::string &capabilityId) {
 }
 
 /// 三处超时取"最小的正数": 0 / 负数都当"这一处不限制"
-int64_t minPositiveTimeout(int64_t a, int64_t b) {
+int64_t minPositiveTimeoutMs(int64_t a, int64_t b) {
   if (a <= 0) {
     return b > 0 ? b : 0;
   }
@@ -64,6 +56,14 @@ int64_t minPositiveTimeout(int64_t a, int64_t b) {
   }
   return (std::min)(a, b);
 }
+
+namespace {
+
+/// 命名空间规则 单一实现在 host_naming.h
+///
+/// 说明: 名字不再做归属校验 (插件可以调任意名字), 这里只保留广播频道的
+/// 归属判定 (发布事件仍要求 `musicxx.*` 或自己命名空间)。
+using naming::isTopicOwnedBy;
 
 /// 阶段编号是否合法 (`impl` / `before` / `after`)
 bool isValidPhase(int32_t phase) {
@@ -1384,8 +1384,9 @@ int32_t MusicxxHostManager::requestAppCapability(MusicxxHostInstance *inst,
   const int64_t requestId = nextRequestId_++;
   /// 超时: 调用方与**应用声明**取最小的正数 (0 = 这一处不限制; 都缺省就一直等)。
   /// 应用内部的调用点不再写死默认值, 确实需要上限的由调用方自己传。
-  const int64_t effectiveTimeoutMs = minPositiveTimeout(
-      static_cast<int64_t>(timeoutMs), declaredTimeoutOf(capabilityName));
+  const int64_t effectiveTimeoutMs = minPositiveTimeoutMs(
+      static_cast<int64_t>(timeoutMs),
+      appCapabilityDeclaredTimeout(capabilityName));
   PendingAppCapability pending;
   pending.plugin = inst->name;
   pending.capability = capabilityName;

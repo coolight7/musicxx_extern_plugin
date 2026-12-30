@@ -508,8 +508,17 @@ private:
   /// 上次 JS 堆采样的时刻 (JS 线程使用)
   int64_t heapSampledAtMs_ = 0;
 
-  /// 跨插件能力调用的回执 id 计数器 (任意线程)
-  std::atomic<int64_t> nextCapabilityCallId_{1};
+  /// 等待凭据的编号计数器 (任意线程)
+  ///
+  /// 四处等待共用一个号段: 跨插件调用的回执号 (JS→原生 / JS→JS)、能力处理器的等待凭据、
+  /// 裁决型处理器的等待凭据。它们最后都在 JS 侧的 `capabilityWaiters` /
+  /// `pendingCapabilityWaits` 或 C++ 侧的等待表里按号查找, 号段分开就会撞号错投。
+  std::atomic<int64_t> nextWaitId_{1};
+
+  /// 取下一个等待号 (任意线程; 全局唯一)
+  int64_t allocateWaitId() {
+    return nextWaitId_.fetch_add(1, std::memory_order_relaxed);
+  }
 
   mutable std::mutex mutex_;
   std::condition_variable cv_;
@@ -545,7 +554,6 @@ private:
   };
 
   std::map<int64_t, ImplementationWait> implementationWaits_;
-  std::atomic<int64_t> nextImplementationWaitId_{1};
 
   /// 登记等待凭据 (任意线程); 返回等待 id
   int64_t beginImplementationWait(const std::string &instance,
@@ -568,7 +576,6 @@ private:
   };
 
   std::map<int64_t, CapabilityWait> capabilityWaits_;
-  std::atomic<int64_t> nextCapabilityWaitId_{1};
 
   int64_t beginCapabilityWait(const std::string &instance,
                              std::function<void(std::string)> deliver);
@@ -599,7 +606,6 @@ private:
   /// `ext.capabilityWaitResolve` 交回来, 再由 [deliverCapabilityResult] 按调用方实例
   /// 回执（`ext.onCapabilityResult(pendingId, json)`）—— 一次性条目, 取走即删。
   std::map<int64_t, std::pair<std::string, std::string>> jsCallWaits_;
-  std::atomic<int64_t> nextJsCallWaitId_{1};
 
   /// 把能力结果回执给调用方插件 (必须在 JS 线程上调用)
   void deliverCapabilityResult(const std::string &callerInstance,

@@ -1863,6 +1863,160 @@ int countResultEvents(const std::string &events) {
   return count;
 }
 
+/// 一段事件数组文本里每条事件的 `seq` (按出现顺序)
+std::vector<int64_t> eventSeqs(const std::string &events) {
+  std::vector<int64_t> out;
+  const std::string    key = "\"seq\":";
+  for (size_t at = events.find(key); at != std::string::npos;
+       at = events.find(key, at + key.size())) {
+    size_t begin = at + key.size();
+    size_t end = begin;
+    while (end < events.size() &&
+           std::isdigit(static_cast<unsigned char>(events[end])) != 0) {
+      ++end;
+    }
+    if (end > begin) {
+      out.push_back(std::strtoll(events.substr(begin, end - begin).c_str(),
+                                 nullptr, 10));
+    }
+    at = end;
+  }
+  return out;
+}
+
+/// 事件序号：每条入队事件正好占一个号
+///
+/// 回归：早期 `pushEvent` 给每条事件都 `++eventSeq_` 两次（本体与只在队满时用的
+/// 溢出提示各一次），序号成了 2、4、6……；主程序按序号间隙统计丢事件，于是每条事件
+/// 都被算成丢了一条。
+void testEventSeqNumbering() {
+  std::printf("\n-- 事件序号\n");
+  const std::string appV = "0.0.0-test";
+  const std::string plat = testPlatform();
+  const std::string lang = "zh-cn";
+
+  MusicxxExternPluginHostConfig cfg{};
+  cfg.struct_size          = sizeof(MusicxxExternPluginHostConfig);
+  cfg.app_version          = view(appV);
+  cfg.platform             = view(plat);
+  cfg.language             = view(lang);
+  cfg.log_level            = 4; ///< error: 这条用例不关心日志
+  cfg.event_queue_capacity = 1; ///< 一条事件就满
+
+  MusicxxExternPluginString createLog{};
+  auto *probe = musicxx_extern_plugin_host_create(&cfg, &createLog);
+  const std::string createText = take(createLog);
+  if (probe == nullptr) {
+    checkText(false, "容量 1 的宿主能建起来: " + createText);
+    return;
+  }
+
+  // 起动会在队列里挤进不止一条事件（自身事件 + 请求结果）：队满时补发的溢出提示
+  // 与本体按入队顺序连着号
+  int64_t                   startRid = 0;
+  MusicxxExternPluginString startLog{};
+  const int32_t startRc =
+      musicxx_extern_plugin_host_start(probe, &startRid, &startLog);
+  freeStr(startLog);
+  check(startRc == PLUGINXX_RESULT_OK, "容量 1 的宿主启动请求被受理");
+  (void)startRid;
+
+  const std::string drained = pollEvents(probe, 32).json;
+  const std::vector<int64_t> seqs = eventSeqs(drained);
+  checkText(seqs.size() >= 2,
+            "队满时留下多条事件（实际 " + std::to_string(seqs.size()) + " 条）");
+  bool consecutive = seqs.size() >= 2;
+  for (size_t i = 1; i < seqs.size(); ++i) {
+    if (seqs[i] != seqs[i - 1] + 1) {
+      consecutive = false;
+      std::printf("  [info] 序号不连续: %lld -> %lld\n",
+                  static_cast<long long>(seqs[i - 1]),
+                  static_cast<long long>(seqs[i]));
+    }
+  }
+  checkText(consecutive, "溢出提示与本体连着号（每条入队事件只占一个号）");
+  checkText(drained.find("event_queue_overflow") != std::string::npos,
+            "队满时补发了队列溢出提示");
+
+  // 清理：把队列腾空再停机
+  for (int i = 0; i < 8; ++i) {
+    if (stripArray(pollEvents(probe, 32).json).empty()) {
+      break;
+    }
+  }
+  MusicxxExternPluginString stopLog{};
+  t_host_stop(probe, 1000, &stopLog);
+  freeStr(stopLog);
+  musicxx_extern_plugin_host_destroy(probe);
+}
+
+/// 插件 id 规则：不允许点、不能是 Windows 保留设备名
+///
+/// 回归：原来的字符集校验放过了 `..` / `.`，而插件 id 要当目录名用 —— 安装与卸载
+/// 会把整个插件目录（甚至插件根目录）删掉。原生目录判定与主程序解包处是同一套规则。
+void testPluginIdRules(MusicxxExternPluginHost *host,
+                       const std::string &pluginsRoot) {
+  std::printf("\n-- 插件 id 规则\n");
+  auto inspect = [&](const std::string &dir) -> std::string {
+    MusicxxExternPluginString out{};
+    MusicxxExternPluginString log{};
+    const std::string empty;
+    const auto rc = t_plugin_inspect(host, viewP(dir), viewP(empty),
+                                     viewP(empty), &out, &log);
+    freeStr(log);
+    const std::string json = take(out);
+    return rc == PLUGINXX_RESULT_OK ? json : std::string{};
+  };
+
+  struct IdCase {
+    const char *name;    ///< 清单里的 name
+    const char *dirName; ///< 临时目录名（`..` 这类不能当目录名）
+    bool        valid;
+  };
+  const IdCase cases[] = {
+      {"my_plugin", "ok_my_plugin", true},
+      {"My-Plugin2", "ok_my_plugin2", true},
+      {"com10", "ok_com10", true},
+      {"a.b", "bad_dot", false},
+      {"..", "bad_dotdot", false},
+      {".", "bad_dot1", false},
+      {"CON", "bad_con", false},
+      {"nul", "bad_nul", false},
+      {"LPT1", "bad_lpt1", false},
+      {"com9", "bad_com9", false},
+  };
+  for (const IdCase &item : cases) {
+    const std::string manifest =
+        std::string{"name: "} + item.name + "\nkind: js\n";
+    const std::filesystem::path root =
+        makeTempPluginRoot(item.dirName, manifest, {"plugin.js"});
+    const std::string info = inspect((root / item.dirName).string());
+    const bool valid = info.find("\"valid\":true") != std::string::npos;
+    checkText(valid == item.valid,
+              std::string{"插件 id `"} + item.name +
+                  (item.valid ? "` 被判为合法" : "` 被拒绝"));
+    if (!item.valid) {
+      checkText(info.find("invalid plugin name") != std::string::npos,
+                std::string{"拒绝原因写明插件名不合法: "} + item.name);
+    }
+    removePath(root);
+  }
+
+  // 与扫描同源：手放进插件目录的非法名插件，扫描也判无效
+  {
+    const std::filesystem::path root =
+        makeTempPluginRoot("bad_scan", "name: a.b\nkind: js\n", {"plugin.js"});
+    const std::string item = scanPluginItem(host, root.string(), "bad_scan");
+    checkText(item.find("\"valid\":false") != std::string::npos,
+              "扫描把非法名插件判为无效");
+    checkText(item.find("invalid plugin name") != std::string::npos,
+              "扫描的无效原因写明插件名不合法");
+    removePath(root);
+    // 换回原来的插件目录（扫描入口是宿主配置，后面的用例还要用）
+    scanPluginItem(host, pluginsRoot, "example_native");
+  }
+}
+
 /// 应用推送能力声明 (`host.capabilities`)
 ///
 /// 应用是声明表的权威来源: 推过来的表里有什么, 插件就能给什么注册实现。
@@ -2163,6 +2317,9 @@ int main(int argc, char **argv) {
 
   // 插件目录静态判定（plugin_inspect）：安装预检用的入口，与扫描同源
   testPluginInspect(host, pluginDir);
+
+  // 插件 id 规则（不允许点、排除 Windows 保留名）：安装预检与扫描同一套
+  testPluginIdRules(host, pluginDir);
 
   // 加载 (同步)
   MusicxxExternPluginString empty{};
@@ -5109,6 +5266,10 @@ int main(int argc, char **argv) {
 
   // 容量 1 的宿主单独起一份: 框架是进程单例, 所以放在主宿主销毁之后
   testHostBusyQueue();
+
+  // 事件序号：每条入队事件只占一个号（含队满时补发的溢出提示）
+  // 同样要独起一份容量 1 的宿主，所以也放在主宿主销毁之后
+  testEventSeqNumbering();
   std::printf("\nchecks=%d failed=%d\n", g_checks, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

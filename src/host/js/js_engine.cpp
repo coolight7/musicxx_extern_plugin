@@ -27,6 +27,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 #if defined(MUSICXX_EXTERN_PLUGIN_HAS_JS)
@@ -3134,7 +3135,7 @@ void JsEngine::bridgeTimerClear(const std::string &instance, int64_t timerId) {
 int64_t JsEngine::beginImplementationWait(
     const std::string &instance,
     std::function<void(const std::string &)> deliver) {
-  const int64_t waitId = nextImplementationWaitId_.fetch_add(1);
+  const int64_t waitId = allocateWaitId();
   std::lock_guard lock{mutex_};
   implementationWaits_[waitId] =
       ImplementationWait{instance, std::move(deliver)};
@@ -3192,7 +3193,7 @@ void JsEngine::clearImplementationWaitsOf(const std::string &instance) {
 int64_t JsEngine::beginCapabilityWait(
     const std::string &instance,
     std::function<void(std::string)> deliver) {
-  const int64_t waitId = nextCapabilityWaitId_.fetch_add(1);
+  const int64_t waitId = allocateWaitId();
   std::lock_guard lock{mutex_};
   capabilityWaits_[waitId] = CapabilityWait{instance, std::move(deliver)};
   return waitId;
@@ -4097,7 +4098,8 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
     /// 等待号: 处理器的 **同步返回** 当场就有结果; 返回 Promise 时它按这个号
     /// 在结算后经 `ext.capabilityWaitResolve` 交回来, 这条路不能直接失败
     /// (`capability_async_without_wait`), 现在与"JS → 原生"一样能拿到结果。
-    const int64_t pendingId = nextJsCallWaitId_.fetch_add(1);
+    /// 号与其它三处等待共用一个号段 (见 `allocateWaitId`)。
+    const int64_t pendingId = allocateWaitId();
     std::string text;
     if (!callBridgeString(target, "invokeCapability",
                           {shortName, argsJson, std::to_string(pendingId)},
@@ -4136,7 +4138,7 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
     err = "the plugin framework is unavailable";
     return PLUGINXX_RESULT_ERR_STATE;
   }
-  const int64_t pendingId = nextCapabilityCallId_.fetch_add(1);
+  const int64_t pendingId = allocateWaitId();
   if (outPendingId) {
     *outPendingId = pendingId;
   }
@@ -5059,7 +5061,10 @@ int32_t JsEngine::requestAppCapability(MusicxxHostInstance *inst,
     pending.instance = inst->name;
     pending.pluginId = pluginId;
     pending.capability = action;
-    pending.deadlineMs = nowSteadyMs() + effectiveTimeoutMs;
+    /// 0 = 不设超时 (一直等): 给一个不会到期的截止时刻, 免得一登记就被当成已超时
+    pending.deadlineMs = effectiveTimeoutMs > 0
+                             ? nowSteadyMs() + effectiveTimeoutMs
+                             : std::numeric_limits<int64_t>::max();
     pendingAppCapabilities_[requestId] = std::move(pending);
   }
   cv_.notify_all();

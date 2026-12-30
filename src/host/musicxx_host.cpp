@@ -796,7 +796,6 @@ void MusicxxHostManager::pushEvent(const std::string &type,
                                    const std::string &plugin,
                                    const std::string &payloadJson) {
   Json ev;
-  ev["seq"] = ++eventSeq_;
   ev["ts"] = nowWallMs();
   ev["type"] = type;
   ev["plugin"] = plugin;
@@ -804,18 +803,25 @@ void MusicxxHostManager::pushEvent(const std::string &type,
       payloadJson.empty() ? Json::object() : parseJsonSafe(payloadJson);
   ev["payload"] = payload;
 
+  /// 序号只给真正入队的事件：先取一个号序列化并试入队（队列没满就这一个号）。
+  /// 队列满时这个号给排在前面补发的溢出提示，本体取下一个号再入队 —— 两条按入队顺序
+  /// 连着号，被丢最旧那条留下的缺口正好让主程序按序号间隙数出丢了几条。
+  const int64_t seq = nextEventSeq();
+  ev["seq"] = seq;
+  std::string text = ev.dump();
+  if (events_.push(std::move(text))) {
+    return;
+  }
   // 有界队列：队列满时丢最旧的一条，并补发一条框架错误（不能静默丢）
   Json overflow;
-  overflow["seq"] = ++eventSeq_;
+  overflow["seq"] = seq;
   overflow["ts"] = nowWallMs();
   overflow["type"] = "musicxx.host.error";
   overflow["plugin"] = "";
   overflow["payload"] = {{"code", "event_queue_overflow"},
                          {"message", "event queue is full, oldest event dropped"}};
-  std::string text = ev.dump();
-  if (!events_.push(text)) {
-    events_.pushWithOverflow(std::move(text), overflow.dump());
-  }
+  ev["seq"] = nextEventSeq();
+  events_.pushWithOverflow(ev.dump(), overflow.dump());
 }
 
 void MusicxxHostManager::pushHostError(const std::string &code,
@@ -863,8 +869,10 @@ int32_t MusicxxHostManager::pushAppCapabilityRequestEvent(
   /// 名字不校验、不拒绝 (与动态库插件的能力调用一致): 由 Dart 侧按注册表
   /// 决定理不理它。命名建议见 `requestAppCapability`。
   ///
-  /// 超时也不再限制区间: 0 = 不设超时。
-  const int64_t effectiveTimeoutMs = static_cast<int64_t>(timeoutMs);
+  /// 超时与原生插件的调用同一套规则: 调用方给的值与**应用声明**取最小的正数
+  /// (0 = 这一处不限制; 都缺省就一直等)。
+  const int64_t effectiveTimeoutMs = minPositiveTimeoutMs(
+      static_cast<int64_t>(timeoutMs), appCapabilityDeclaredTimeout(action));
   Json payload;
   payload["requestId"] = requestId;
   payload["plugin"] = pluginId;
@@ -1703,6 +1711,13 @@ int32_t MusicxxHostManager::loadPlugin(const std::string &idOrPath,
   }
   if (pluginId.empty()) {
     err = "plugin_load: cannot derive the plugin id from the path";
+    return PLUGINXX_RESULT_ERR_ARG;
+  }
+  // 插件 id 要当目录名用（下面拼配置路径、运行期拼数据目录），规则只有一处
+  if (!naming::isValidPluginId(pluginId)) {
+    err = "plugin_load: invalid plugin name `" + pluginId +
+          "` (use letters, digits, '_' and '-'; Windows device names are not "
+          "allowed)";
     return PLUGINXX_RESULT_ERR_ARG;
   }
   options->configPath = deriveConfigPath(pluginId, path);

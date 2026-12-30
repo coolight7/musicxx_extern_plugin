@@ -80,6 +80,10 @@ permissions:                       # 声明式权限：只做展示，运行时�
   - musicxx.storage
 ```
 
+`name`（插件 id）只能用 ASCII 字母、数字、下划线 `_` 和中划线 `-`，**不能含点**，也不能是
+Windows 保留设备名（`CON` / `PRN` / `AUX` / `NUL` / `COM1`-`COM9` / `LPT1`-`LPT9`，不分大小写）：
+id 要当插件目录名用，带点能拼出 `.` / `..`，所以安装与扫描都会拒绝这种清单。
+
 `entry` 的写法（跨平台要点）：
 
 - **统一按 Linux 写 `<名字>.so`**：插件框架在 Windows/macOS 上会把扩展名修正为 `.dll`/`.dylib`

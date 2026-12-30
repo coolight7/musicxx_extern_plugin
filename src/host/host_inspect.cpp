@@ -226,6 +226,14 @@ MusicxxPluginInspect inspectPluginDir(const fs::path &pluginDir,
     info.error = "failed to parse plugin.yaml (missing name or invalid YAML)";
     return info;
   }
+  // 插件 id 要当目录名用（插件目录 / 数据目录 / 配置文件），规则见 host_naming.h
+  if (!naming::isValidPluginId(name)) {
+    info.valid = false;
+    info.error = "invalid plugin name `" + name +
+                 "` (use letters, digits, '_' and '-'; Windows device names "
+                 "are not allowed)";
+    return info;
+  }
   const MusicxxManifestFields fields = readManifestFields(pluginDir);
   info.valid = true;
   info.id = name;

@@ -340,7 +340,8 @@ musicxx.ui.content.register({ id: "card", slot: "musicxx.ui.page", title: "我�
 
 清单与打包：
 
-- [ ] `plugin.yaml` 的 `name` = 插件 id = 目录名；`version` 已递增（同名视为同一插件的升级覆盖）；
+- [ ] `plugin.yaml` 的 `name` = 插件 id = 目录名（只能字母、数字、`_`、`-`，不能含点，不能是 Windows
+      保留设备名）；`version` 已递增（同名视为同一插件的升级覆盖）；
 - [ ] `api_version`：填**插件所属形态**的当前代次（动态库插件 11、JS 插件 3）；兼容下限是 11 / 3，
       写低到下限以下会被拒，写高不会被拒；
 - [ ] `platforms` / `arch` 只列真的支持的目标；`depends` / `optional_depends` 写对（缺失会拒绝加载 / 只影响顺序）；

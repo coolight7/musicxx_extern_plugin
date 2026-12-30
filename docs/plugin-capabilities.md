@@ -91,14 +91,14 @@
 | `musicxx.lyric.getBySrc` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.lyric.search` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.toast` | 命令、插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.ui.dialog` | 命令、插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.ui.overlay.show` | 插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.ui.dialog` | 命令、插件 | impl | - | async | - | - | - |
+| `musicxx.ui.overlay.show` | 插件 | impl | - | async | - | - | - |
 | `musicxx.ui.overlay.close` | 插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.openRoute` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.playing.openMenu` | 命令、插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.ui.drive.pickSongs` | 插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.ui.drive.pickDir` | 插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.ui.drive.browse` | 插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.ui.drive.pickSongs` | 插件 | impl | - | async | - | - | - |
+| `musicxx.ui.drive.pickDir` | 插件 | impl | - | async | - | - | - |
+| `musicxx.ui.drive.browse` | 插件 | impl | - | async | - | - | - |
 | `musicxx.ui.setFontFamily` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.getFontFamily` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.setAnimatedLevel` | 命令、插件 | impl | - | async | 5000 ms | - | - |
@@ -117,8 +117,8 @@
 | `musicxx.fs.stat` | 插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.fs.list` | 插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.fs.read` | 插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.net.fetch` | 命令、插件 | impl | - | async | 5000 ms | - | - |
-| `musicxx.net.download` | 命令、插件 | impl | - | async | 5000 ms | - | - |
+| `musicxx.net.fetch` | 命令、插件 | impl | - | async | - | - | - |
+| `musicxx.net.download` | 命令、插件 | impl | - | async | - | - | - |
 | `musicxx.ui.slot.list` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.slot.current` | 命令、插件 | impl | - | async | 5000 ms | - | - |
 | `musicxx.ui.slot.set` | 命令、插件 | before / impl / after | - | async | 5000 ms | - | - |

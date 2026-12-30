@@ -76,6 +76,18 @@ const void *uiIfaceForQuery();
 /// query_interface 分发)
 const void *netIfaceForQuery();
 
+/// 应用给一条能力声明的超时上限 (`tools/capabilities.def.json` 的 `timeoutMs`)
+///
+/// 0 = 不限制; 未声明的 id 也返回 0。读内置声明表 (与应用推来的声明同一份数据的两份
+/// 生成物)。原生插件的能力调用与 JS 插件的能力调用都用它取这次的有效超时。
+int32_t appCapabilityDeclaredTimeout(const std::string &capabilityId);
+
+/// 有效超时: 调用方与声明取"最小的正数" (0 / 负数 = 这一处不限制)
+///
+/// 两处都给正数时取小的那个; 只有一处给了就用那一处; 都没给 = 一直等。
+int64_t minPositiveTimeoutMs(int64_t callerTimeoutMs,
+                             int64_t declaredTimeoutMs);
+
 /* ==================== 有界等待槽 ==================== */
 
 /// 框架线程完成工作后唤醒等待方 (调用方线程等待有上界)
@@ -1076,7 +1088,17 @@ private:
   // 事件队列 (多生产者: 框架线程/工作线程池/Dart 线程；共享实现见
   // `pluginxx/host/ffi_bridge.h`)
   pluginxx::ffi::EventQueue events_;
-  int64_t eventSeq_ = 0;
+
+  /// 入队事件的序号 (任意线程)
+  ///
+  /// 每条**真正入队**的事件取一个号 (含队列满时补发的溢出提示)；分配与入队在 pushEvent
+  /// 里一次完成。主程序按序号间隙统计丢事件数，所以不能为没入队的事件白白占号。
+  std::atomic<int64_t> eventSeq_{0};
+
+  /// 取下一个事件序号 (任意线程)
+  int64_t nextEventSeq() {
+    return eventSeq_.fetch_add(1, std::memory_order_relaxed) + 1;
+  }
 
   // 状态广播 (Dart 线程写, 框架线程读)
   /// 频道声明簿记 (避免每个事件都去查一遍注册表; 只增不减)
