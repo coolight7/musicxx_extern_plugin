@@ -179,7 +179,8 @@ void main() {
       <String, Object?>{'path': '/', 'offset': '', 'limit': 10},
     );
     expect(noAccount['ok'], false);
-    expect('${noAccount['error']}', contains('账号'));
+    // 提示语现在是英文句子 + 中文提示（示例插件的提示文案改成了英文，见它的 plugin.js）
+    expect('${noAccount['error']}', contains('FTP account'));
 
     await harness.configureAccount();
 
@@ -781,7 +782,7 @@ void main() {
     expect(registrations.length, 1, reason: '一份内容 = 一个搜索类型');
     expect(registrations.single.title, 'FTP 音乐');
     expect(
-      registrations.single.deps,
+      registrations.single.inputs,
       containsAll(<String>[
         'scope:musicxx.search.keyword',
         'scope:musicxx.search.request',
