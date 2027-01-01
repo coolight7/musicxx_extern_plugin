@@ -115,6 +115,13 @@ const float kCoverRadius = 0.34;
 // 圆盘上的封面亮度：压一点，免得盖住蛛网与光晕，也让前景文字更清楚
 const float kCoverDim = 0.82;
 
+// 运行期才定下来的一个非正数（uEnv.w 是保留字段，主程序一直写 0；min(…, 0.0) 让它不会是正的）。
+// 加在循环上界上：驱动编译时看不出循环能走几轮，就不会把固定次数的循环完全展开成很多份
+// （编译耗时是第一次进播放页卡顿的来头，见插件包 docs/plugin-shader-bundle.md §6.1）。
+float loopSlack() {
+  return min(render_info.uEnv.w, 0.0);
+}
+
 // 取第 group 组的 4 个频带（0~1，写在 xyzw）
 //
 // 逐条比较见文件头"写法限制"：GLES 后端（GLSL ES 1.00）不允许用运行时下标取 uniform，
@@ -329,8 +336,21 @@ void main() {
   float angB = angA + delta;
   // 这一帧的峰值频带：每个点的振幅先按它归一，再套对比度曲线
   float peak = bandPeak();
-  float ampA = bandAmp(seg, peak);
-  float ampB = bandAmp(next, peak);
+  // 本段两个端点的振幅：同一段 bandAmp（里面是 64 组频带的逐条比较）只译一份
+  float ampA = 0.0;
+  float ampB = 0.0;
+  float ampLimit = 2.0 + loopSlack();
+  for (int i = 0; i < 2; ++i) {
+    if (float(i) >= ampLimit) {
+      break;
+    }
+    float ampOne = bandAmp(i == 0 ? seg : next, peak);
+    if (i == 0) {
+      ampA = ampOne;
+    } else {
+      ampB = ampOne;
+    }
+  }
   // 本像素在这两点之间的进度（最后一个点绕回正上方，进度仍然从 angA 往前走）
   float localT = (ang - angA) / delta;
   float outA = kRingRadius + kSpikeOut * ampA;
@@ -349,9 +369,26 @@ void main() {
   vec2 vOutB = vec2(sinB, cosB) * outB;
   vec2 vInA = vec2(sinA, cosA) * inA;
   vec2 vInB = vec2(sinB, cosB) * inB;
-  float dOutline = min(
-      min(distToSegment(cursor, vOutA, vOutB), distToSegment(cursor, vInA, vInB)),
-      min(distToSegment(cursor, vInA, vOutA), distToSegment(cursor, vInB, vOutB)));
+  // 本段四条边（外沿 / 内沿 / 两条径向线）取最近距离，逐条叠加（distToSegment 只译一份）
+  float dOutline = 1e9;
+  float edgeLimit = 4.0 + loopSlack();
+  for (int i = 0; i < 4; ++i) {
+    if (float(i) >= edgeLimit) {
+      break;
+    }
+    vec2 ea;
+    vec2 eb;
+    if (i == 0) {
+      ea = vOutA; eb = vOutB;
+    } else if (i == 1) {
+      ea = vInA; eb = vInB;
+    } else if (i == 2) {
+      ea = vInA; eb = vOutA;
+    } else {
+      ea = vInB; eb = vOutB;
+    }
+    dOutline = min(dOutline, distToSegment(cursor, ea, eb));
+  }
 
   // 本段内部的填充范围（在两端之间按角度线性插值；尖角里只有很淡的一层，让蛛网有厚度）
   float outLocal = mix(outA, outB, localT);

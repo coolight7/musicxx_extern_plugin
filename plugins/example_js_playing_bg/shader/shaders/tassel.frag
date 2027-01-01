@@ -89,6 +89,12 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+// 运行期才定下来的一个非正数（uEnv.w 是保留字段，主程序一直写 0；min(…, 0.0) 让它不会是正的）。
+// 加在循环上界上：驱动编译时看不出循环能走几轮，就不会把固定次数的循环完全展开成很多份。
+float loopSlack() {
+  return min(render_info.uEnv.w, 0.0);
+}
+
 // 稳定的二维随机向量（两个分量都在 0~1）
 vec2 hash22(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -220,12 +226,32 @@ vec3 pigment(vec2 q, float t, Palette pal) {
     vec3 n = noiseSlope(p + vec2(3.1, 8.3) + vec2(0.025, -0.018) * t);
     p += 0.28 * vec2(n.z, -n.y) / max(0.35, length(n.yz));
   }
-  float n0 = noiseSlope(p * 0.90 + 23.1).x;
-  float n1 = noiseSlope(p * 0.55 + 11.7).x;
-  float n2 = noiseSlope(p * 1.60 + 2.9).x;
-  float n3 = noiseSlope(p * 1.30 + 4.7).x;
-  float n4 = noiseSlope(p * 2.40 + 7.7).x;
-  float n5 = noiseSlope(p * 0.80 + 31.7).x;
+  // 6 个噪声场：同一段 noiseSlope 换 6 组（频率, 偏移）各取一次值。
+  // 写 6 遍的话翻译时每遍都会各自内联一份代码（第一次出帧卡顿跟代码量成正比），
+  // 写成循环只留一份；上界带 loopSlack()，驱动看不出循环能走几轮
+  float n0 = 0.0;
+  float n1 = 0.0;
+  float n2 = 0.0;
+  float n3 = 0.0;
+  float n4 = 0.0;
+  float n5 = 0.0;
+  float fieldLimit = 6.0 + loopSlack();
+  for (int i = 0; i < 6; ++i) {
+    if (float(i) >= fieldLimit) {
+      break;
+    }
+    float f = i == 0 ? 0.90 : i == 1 ? 0.55 : i == 2 ? 1.60
+        : i == 3 ? 1.30 : i == 4 ? 2.40 : 0.80;
+    float c = i == 0 ? 23.1 : i == 1 ? 11.7 : i == 2 ? 2.9
+        : i == 3 ? 4.7 : i == 4 ? 7.7 : 31.7;
+    float v = noiseSlope(p * f + c).x;
+    n0 = i == 0 ? v : n0;
+    n1 = i == 1 ? v : n1;
+    n2 = i == 2 ? v : n2;
+    n3 = i == 3 ? v : n3;
+    n4 = i == 4 ? v : n4;
+    n5 = i == 5 ? v : n5;
+  }
 
   float stream = smoothstep(0.44, 0.74, n1 * 0.8 + n2 * 0.2);
   // 沙层横纹：沿 y 方向分层，层的边缘被 n3 扭弯
@@ -246,12 +272,32 @@ vec3 pigment(vec2 q, float t, Palette pal) {
 // 像被揉开的一大片颜色云（配合屏幕多点平均用）
 vec3 pigmentSoft(vec2 q, float t, Palette pal) {
   vec2 p = q * 0.72 + vec2(0.028, -0.020) * t;
-  float n0 = noiseSlope(p * 0.26 + 23.1).x;
-  float n1 = noiseSlope(p * 0.17 + 11.7).x;
-  float n2 = noiseSlope(p * 0.42 + 2.9).x;
-  float n3 = noiseSlope(p * 0.34 + 4.7).x;
-  float n4 = noiseSlope(p * 0.68 + 7.7).x;
-  float n5 = noiseSlope(p * 0.26 + 31.7).x;
+  // 6 个噪声场：同一段 noiseSlope 换 6 组（频率, 偏移）各取一次值。
+  // 写 6 遍的话翻译时每遍都会各自内联一份代码（第一次出帧卡顿跟代码量成正比），
+  // 写成循环只留一份；上界带 loopSlack()，驱动看不出循环能走几轮
+  float n0 = 0.0;
+  float n1 = 0.0;
+  float n2 = 0.0;
+  float n3 = 0.0;
+  float n4 = 0.0;
+  float n5 = 0.0;
+  float fieldLimit = 6.0 + loopSlack();
+  for (int i = 0; i < 6; ++i) {
+    if (float(i) >= fieldLimit) {
+      break;
+    }
+    float f = i == 0 ? 0.26 : i == 1 ? 0.17 : i == 2 ? 0.42
+        : i == 3 ? 0.34 : i == 4 ? 0.68 : 0.26;
+    float c = i == 0 ? 23.1 : i == 1 ? 11.7 : i == 2 ? 2.9
+        : i == 3 ? 4.7 : i == 4 ? 7.7 : 31.7;
+    float v = noiseSlope(p * f + c).x;
+    n0 = i == 0 ? v : n0;
+    n1 = i == 1 ? v : n1;
+    n2 = i == 2 ? v : n2;
+    n3 = i == 3 ? v : n3;
+    n4 = i == 4 ? v : n4;
+    n5 = i == 5 ? v : n5;
+  }
   float stream = smoothstep(0.40, 0.80, n1 * 0.8 + n2 * 0.2);
   float layer = p.y * 1.8 + n3 * 1.2;
   float lf = fract(layer);
