@@ -2,16 +2,17 @@
 
 // 播放页背景示例着色器：『倒影』（悬浮的封面投影 + 螺旋流星 + 底部水平水面上的光追倒影）
 //
-// 画面（新海诚式白天动漫风：透亮的蓝天积云 + 强烈的日光 + 粼粼海面；光与封面在左、流星在右）：
+// 画面（新海诚式白天动漫风：透亮的蓝天积云 + 强烈的日光 + 粼粼海面；光与封面在左、流星在右；
+// 竖屏时只留封面屏与水面，不画流星）：
 //   · 左侧一块悬浮的封面屏（不偏转：法线 = 默认视角相机的朝向轴，面板平面与默认画面平行，
 //     画面里是正对镜头的方形）：
 //     封面顶边与左边被从左上方照下来的阳光照亮 —— 亮芯 + 往屏内晕开的暖光，
 //     屏外也晕开一圈暖色光晕（屏外那段只在封面屏不遮住背景的像素上画），左上亮、右下暗；
 //     左上角有几条软边的斜向光柱（sunShaft，丁达尔效应：离开太阳变宽变淡、沿光柱明暗起伏）；
-//   · 右侧 6 个流星：位置一直在封面右边，时而偏左靠近封面、时而回到更右边；
+//   · 宽屏右侧 6 个流星：位置一直在封面右边，时而偏左靠近封面、时而回到更右边；
 //     拖尾始终向右拖在身后（头部朝左、尾巴向右，像镜头追着朝左飞的流星看），同组相位错开、互相追赶；
 //     拖尾按过去时刻的螺旋位置采样，是弯曲的螺旋尾；螺旋角速度较慢；
-//     竖屏时这 6 个流星改到画面上半屏（按画面坐标叠加绘制，从顶部到画面中线都能飞）：头朝左、尾朝右，从右往左飞；
+//     竖屏（narrow > 0.5）不画流星：直接绘制与水里的倒影都不评估流星；
 //   · 底部是一面水平的水面（世界坐标 y = kFloorY，与竖着的封面屏垂直），按光追算反射：
 //     每个水面像素用一组方向 / 波长 / 速度各不相同的波叠出波面坡度（长涌浪 + 交叉波 + 细纹），
 //     视线在波面法线上反射，沿反射射线去求交场景 —— 命中封面屏所在的平面
@@ -45,10 +46,9 @@
 //   · 悬浮封面屏中心约 (-0.50, 0.06, 0.18)，边长约 1.0 世界单位；
 //     法线 = 默认视角相机的朝向轴（yaw 20°、elev 10°）：面板平面与默认画面平行，默认视角下正对镜头、不歪；
 //     水平位置：竖屏在画面正中（50%），宽屏在左半屏正中（25%），由相机目标 x 按面板中心投影反解；
-//     竖屏时镜头拉近、取景目标下移：面板保持同样大小（约占画面宽 70%）、位置落到画面上方（往下一点、留出顶部给流星）；
-//   · 右侧流星活动区：x 约 -0.1 ~ 1.2（始终在封面右边），y 约 -0.45 ~ 0.55，z 约 -0.2 ~ 0.4；
-//     竖屏时这 6 个流星改成按画面坐标叠加绘制（不走世界坐标）：铺在画面上半屏（0~50% 高，
-//     三条高度带从顶部到画面中线），头朝左、尾朝右，从右往左飞，不随横向拖动跑掉；
+//     竖屏时镜头拉近、取景目标下移：面板保持同样大小（约占画面宽 70%）、位置落到画面上方；
+//   · 右侧流星活动区（只在宽屏画）：x 约 -0.1 ~ 1.2（始终在封面右边），
+//     y 约 -0.45 ~ 0.55，z 约 -0.2 ~ 0.4；
 //   · 水平水面在 y = kFloorY（-0.45），比封面屏下沿（约 -0.44）低一点，倒影紧贴在封面屏下方；
 //   · 暖色逆光方向 `kSunDir` 在默认视角里落在画面左上角。
 //
@@ -63,6 +63,15 @@
 //
 // 写法限制（与其它背景一致）：源码会翻译成 GLSL ES 1.00 ——
 // 只用浮点版内置函数、循环上界写常量、不用运行期下标取 uniform、不定义常量数组。
+//
+// 编译耗时（第一次进播放页卡顿的来头，见插件包 docs/plugin-shader-bundle.md）：
+// 管线在第一次 draw 里由显卡驱动编译；GLSL ES 1.00 里每处函数调用都会内联一份、
+// 固定次数的循环会被驱动完全展开，所以「同一段代码出现几遍」直接等于编译时间。
+// 这份着色器为此做了三件事，改代码时别把它们拆回去：
+//   · 天空的白天 / 夜间共用一份云噪声，配色按 night 混合（原来是白天、夜间各写一份）；
+//   · 主视线与水面反射射线共用一份天空、一份流星（main 的 5.1 / 5.2 按次数循环取用）；
+//   · 光柱 / 六颗流星 / 拖尾 / 封面屏叠加都走循环，循环上界加 loopSlack()（运行期值，驱动不展开）。
+// 改完重新量一次首次出帧耗时：超过 200ms 时日志里会有「Plugin shader first frame is slow」。
 
 uniform MusicxxRenderInfo {
   vec4 uParams;
@@ -101,6 +110,13 @@ float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
+}
+
+// 运行期才定下来的一个非正数（uEnv.w 是保留字段，主程序一直写 0；min(…, 0.0) 让它不会是正的）。
+// 加在循环上界上：驱动编译时看不出循环能走几轮，就不会把固定次数的循环完全展开成很多份。
+// 展开后的代码量是驱动编译着色器耗时的大头（见插件包 docs/plugin-shader-bundle.md）。
+float loopSlack() {
+  return min(render_info.uEnv.w, 0.0);
 }
 
 // 二维值噪声（0~1，平滑插值）：天空的云用
@@ -145,70 +161,38 @@ vec4 cloudField(vec3 d, float time) {
   return vec4(veil, cloud, lit, 0.0);
 }
 
-// 新海诚式的白天天空（按视线方向取，天空与水面反射共用）：
-// 地平线淡青白 → 中空透亮青蓝 → 天顶钴蓝，叠高处的薄云与横向铺开的大朵积云
-// （朝光面乳白、背光面蓝灰），太阳方向有暖白光晕与刺眼的日轮
-vec3 skyDay(vec3 rd, float time) {
+// 天空底色（天空与水面反射共用）：白天与夜间共用同一套云形，只在配色上不同
+// - 白天：地平线淡青白 → 中空透亮青蓝 → 天顶钴蓝，叠高处的薄云与横向铺开的大朵积云
+//   （朝光面乳白、背光面蓝灰），太阳方向有暖白光晕与刺眼的日轮；
+// - 夜间（uEnv.x = 1）：地平线暗紫 + 落山方位的暖橙晚霞余光 → 深蓝 → 天顶玄蓝，
+//   高处稀疏闪烁的星星、冷白的月亮（小月轮 + 淡晕），云变成暗蓝灰的夜云（朝月一面银蓝）。
+// 两套配色一起算、按 night 混合，而不是各写一份：云噪声是整份着色器里代码量最大的一段，
+// 写两份等于把它翻译两遍，而驱动编译着色器的时间跟代码量成正比。
+vec3 skyColorD(vec3 rd, float time) {
   vec3 d = normalize(rd);
   float up = clamp(d.y, 0.0, 1.0);
+  float night = render_info.uEnv.x > 0.5 ? 1.0 : 0.0;
+  vec3 sunDir = normalize(kSunDir);
+  float s = max(dot(d, sunDir), 0.0);
 
-  // 天空渐变：地平线淡青 → 中空透亮青蓝 → 天顶钴蓝
+  // 白天渐变：地平线淡青 → 中空透亮青蓝 → 天顶钴蓝
   vec3 col = mix(vec3(0.70, 0.89, 0.99), vec3(0.33, 0.67, 0.97), smoothstep(0.0, 0.07, up));
   col = mix(col, vec3(0.11, 0.42, 0.89), smoothstep(0.05, 0.20, up));
   col = mix(col, vec3(0.030, 0.165, 0.560), smoothstep(0.18, 0.62, up));
-
-  vec3 sunDir = normalize(kSunDir);
-  float s = max(dot(d, sunDir), 0.0);
-
-  vec4 cf = cloudField(d, time);
-  if (d.y > 0.01) {
-    // 高处的薄云丝缕
-    col = mix(col, vec3(0.93, 0.97, 1.0), cf.x * 0.22);
-    // 大朵积云：朝光面乳白、背光面蓝灰
-    vec3 ccol = mix(vec3(0.58, 0.72, 0.93), vec3(1.0, 0.98, 0.95), cf.z);
-    // 太阳附近给云镶一圈暖白亮边
-    ccol = mix(ccol, vec3(1.0, 0.95, 0.86), smoothstep(0.25, 0.85, s) * 0.30);
-    // 云底贴地平线压暗一点，更有体积感
-    ccol *= 0.92 + 0.08 * smoothstep(0.04, 0.18, d.y);
-    col = mix(col, ccol, cf.y * 0.94);
-  }
-
-  // 太阳：大片暖白光晕 + 收紧的日轮
-  float s2 = s * s;
-  float s4 = s2 * s2;
-  float s8 = s4 * s4;
-  float s16 = s8 * s8;
-  float s32 = s16 * s16;
-  float s64 = s32 * s32;
-  float s128 = s64 * s64;
-  float s256 = s128 * s128;
-  col += vec3(1.0, 0.94, 0.80) * (s4 * 0.020 + s16 * 0.055 + s64 * 0.16);
-  col += vec3(1.0, 0.99, 0.95) * (s128 * 0.30 + s256 * 0.70);
-  return col;
-}
-
-// 傍晚到黑夜的夜空（同一套云形，只换颜色）：
-// 地平线暗紫 + 落山方位的暖橙晚霞余晖 → 深蓝 → 天顶玄蓝，高处撒星星，
-// 太阳方向换成冷白的月亮（小月轮 + 淡晕），云变成暗蓝灰的夜云（朝月一面银蓝）
-vec3 skyNight(vec3 rd, float time) {
-  vec3 d = normalize(rd);
-  float up = clamp(d.y, 0.0, 1.0);
-  vec3 sunDir = normalize(kSunDir);
-  float s = max(dot(d, sunDir), 0.0);
-
   // 夜空渐变：地平线暗紫 → 深蓝 → 天顶玄蓝
-  vec3 col = mix(vec3(0.200, 0.145, 0.285), vec3(0.085, 0.075, 0.195), smoothstep(0.0, 0.11, up));
-  col = mix(col, vec3(0.030, 0.036, 0.110), smoothstep(0.08, 0.28, up));
-  col = mix(col, vec3(0.008, 0.014, 0.052), smoothstep(0.24, 0.70, up));
+  vec3 ncol = mix(vec3(0.200, 0.145, 0.285), vec3(0.085, 0.075, 0.195), smoothstep(0.0, 0.11, up));
+  ncol = mix(ncol, vec3(0.030, 0.036, 0.110), smoothstep(0.08, 0.28, up));
+  ncol = mix(ncol, vec3(0.008, 0.014, 0.052), smoothstep(0.24, 0.70, up));
+  col = mix(col, ncol, night);
 
-  // 落山方位（太阳所在的水平方位）地平线上的暖橙晚霞
+  // 落山方位（太阳所在的水平方位）地平线上的暖橙晚霞（只在夜间）
   vec2 hVec = d.xz + vec2(0.00001, 0.0);
   vec2 hSun = sunDir.xz + vec2(0.00001, 0.0);
   float az = max(dot(normalize(hVec), normalize(hSun)), 0.0);
-  float dusk = az * az * az * exp(-up * 11.0) * smoothstep(-0.03, 0.03, d.y);
+  float dusk = az * az * az * exp(-up * 11.0) * smoothstep(-0.03, 0.03, d.y) * night;
   col += vec3(0.62, 0.22, 0.08) * dusk;
 
-  // 星星：在高处按格子稀疏撒小亮点，缓慢闪烁（地平线附近与晚霞里淡出）
+  // 星星：在高处按格子稀疏撒小亮点，缓慢闪烁（地平线附近与晚霞里淡出；只在夜间）
   if (d.y > 0.02) {
     vec2 sp = d.xz / (d.y + 0.42) * 52.0;
     vec2 cell = floor(sp);
@@ -221,21 +205,31 @@ vec3 skyNight(vec3 rd, float time) {
     float core = exp(-dot(dv, dv) / (rstar * rstar));
     float tw = 0.62 + 0.38 * sin(time * (1.1 + h2 * 2.4) + h * 31.0);
     float vis = step(0.70, h) * smoothstep(0.03, 0.20, d.y);
-    col += vec3(0.72, 0.84, 1.0) * core * tw * vis * (0.45 + 0.55 * h2) * (1.0 - 0.55 * dusk);
+    col += vec3(0.72, 0.84, 1.0) * core * tw * vis * (0.45 + 0.55 * h2)
+        * (1.0 - 0.55 * dusk) * night;
   }
 
-  // 夜云：背光暗蓝灰、朝月一面银蓝，月亮附近镶冷白亮边，靠晚霞的低空云边染一点暖橙
+  // 云层：白天与夜间同一套形状（薄云丝缕 + 大朵积云），只换颜色
+  // （cloudField 在 d.y <= 0.01 时返回全 0，下面的混合就都不起作用）
   vec4 cf = cloudField(d, time);
-  if (d.y > 0.01) {
-    col = mix(col, vec3(0.15, 0.17, 0.27), cf.x * 0.20);
-    vec3 ccol = mix(vec3(0.026, 0.036, 0.082), vec3(0.30, 0.39, 0.62), cf.z);
-    ccol = mix(ccol, vec3(0.58, 0.70, 0.98), smoothstep(0.25, 0.85, s) * 0.35);
-    ccol *= 0.90 + 0.10 * smoothstep(0.04, 0.18, d.y);
-    ccol += vec3(0.28, 0.10, 0.04) * dusk * (1.0 - smoothstep(0.10, 0.30, up));
-    col = mix(col, ccol, cf.y * 0.90);
-  }
+  col = mix(col, mix(vec3(0.93, 0.97, 1.0), vec3(0.15, 0.17, 0.27), night),
+      cf.x * mix(0.22, 0.20, night));
+  // 大朵积云：白天朝光面乳白、背光面蓝灰；夜间背光暗蓝灰、朝月一面银蓝
+  vec3 ccol = mix(
+      mix(vec3(0.58, 0.72, 0.93), vec3(1.0, 0.98, 0.95), cf.z),
+      mix(vec3(0.026, 0.036, 0.082), vec3(0.30, 0.39, 0.62), cf.z),
+      night);
+  // 太阳（夜间是月亮）附近给云镶一圈亮边：白天暖白、夜间冷白
+  ccol = mix(ccol, mix(vec3(1.0, 0.95, 0.86), vec3(0.58, 0.70, 0.98), night),
+      smoothstep(0.25, 0.85, s) * mix(0.30, 0.35, night));
+  // 云底贴地平线压暗一点，更有体积感
+  ccol *= mix(0.92, 0.90, night)
+      + mix(0.08, 0.10, night) * smoothstep(0.04, 0.18, d.y);
+  // 夜间低空的云边染一点晚霞的暖橙
+  ccol += vec3(0.28, 0.10, 0.04) * dusk * (1.0 - smoothstep(0.10, 0.30, up));
+  col = mix(col, ccol, cf.y * mix(0.94, 0.90, night));
 
-  // 月亮：冷白月光 + 小小的月轮
+  // 太阳（夜间是月亮）：大片暖白光晕 + 收紧的日轮（夜间是月光 + 小月轮）
   float s2 = s * s;
   float s4 = s2 * s2;
   float s8 = s4 * s4;
@@ -244,18 +238,14 @@ vec3 skyNight(vec3 rd, float time) {
   float s64 = s32 * s32;
   float s128 = s64 * s64;
   float s256 = s128 * s128;
-  col += vec3(0.42, 0.55, 0.92) * (s4 * 0.010 + s16 * 0.026 + s64 * 0.060);
-  col += vec3(0.72, 0.84, 1.0) * (s128 * 0.12 + s256 * 0.24);
-  col = mix(col, vec3(0.95, 0.97, 1.0), (1.0 - smoothstep(0.032, 0.040, length(d - sunDir))) * 0.85);
+  col += mix(vec3(1.0, 0.94, 0.80), vec3(0.42, 0.55, 0.92), night)
+      * (s4 * mix(0.020, 0.010, night) + s16 * mix(0.055, 0.026, night)
+          + s64 * mix(0.16, 0.060, night));
+  col += mix(vec3(1.0, 0.99, 0.95), vec3(0.72, 0.84, 1.0), night)
+      * (s128 * mix(0.30, 0.12, night) + s256 * mix(0.70, 0.24, night));
+  col = mix(col, vec3(0.95, 0.97, 1.0),
+      (1.0 - smoothstep(0.032, 0.040, length(d - sunDir))) * 0.85 * night);
   return col;
-}
-
-// 天空（天空与水面反射共用）：夜间开关打开时走夜景，否则是白天
-vec3 skyColorD(vec3 rd, float time) {
-  if (render_info.uEnv.x > 0.5) {
-    return skyNight(rd, time);
-  }
-  return skyDay(rd, time);
 }
 
 // 水面坡度（波面高度对世界 x / z 的梯度）：世界平面坐标 xz 处的波面高度梯度
@@ -480,7 +470,11 @@ vec3 helixMeteor(vec2 p, vec3 ro, vec3 right, vec3 up, vec3 fwd, float time,
   // 尾巴：位置始终拖在头部右侧（朝向固定向左，头部漂到左边 / 退回右边时尾巴都向右），
   // y / z 按过去时刻的螺旋角取，连起来是一条弯曲的螺旋尾
   const float kStep = 0.070;
+  float trailLimit = 10.0 + loopSlack();
   for (int i = 1; i <= 10; i++) {
+    if (float(i) > trailLimit) {
+      break;
+    }
     float tt = time - kStep * float(i);
     float theta = spin * tt + spinPhase;
     float sx = hw.x + tailStep * float(i);
@@ -528,83 +522,13 @@ vec3 helixMeteor(vec2 p, vec3 ro, vec3 right, vec3 up, vec3 fwd, float time,
   return acc;
 }
 
-// 竖屏的流星路径（画面坐标 p：x 约 ±aspect、y ±1，+y 朝上）：沿 x 从右往左飞（x0 → x1），
-// y 围着基准线小幅上下摆动；prog 的来回节奏与宽屏相同（0 → 1 向左飞，1 → 0 退回右边）
-vec2 helixScreenH(float tt, float period, float phase, float x0, float x1,
-                  float yBase, float slopeY, float radius, float spin, float spinPhase) {
-  float u = tt / period + phase;
-  float a = kTau * u;
-  float sa = sin(a);
-  float ca = cos(a);
-  float g = a + 0.55 * sa + 0.25 * (2.0 * sa * ca);
-  float prog = 0.5 - 0.5 * cos(g);
-  float th = spin * tt + spinPhase;
-  float px = mix(x0, x1, prog);
-  float py = yBase + slopeY * (prog - 0.5)
-      + 0.030 * sin(tt * 0.43 + phase * 9.0) + radius * sin(th);
-  return vec2(px, py);
-}
-
-// 竖屏的一个螺旋流星（直接按画面坐标画，不随拖动视角跑掉）：
-// 亮头朝左 + 向右拖的弯曲拖尾（头从右往左飞，尾巴在右侧）
-//   width 是画面坐标里的头部半径（约等于屏幕高的百分比 / 2）
-vec3 helixMeteorH(vec2 p, float time, float period, float phase, float x0, float x1,
-                  float yBase, float slopeY, float radius, float spin,
-                  float spinPhase, float width, vec3 tint) {
-  vec3 acc = vec3(0.0);
-  vec2 hp = helixScreenH(time, period, phase, x0, x1, yBase, slopeY, radius, spin, spinPhase);
-  float spanX = abs(x1 - x0);
-  // 尾端每个采样点向右多跨多少画面宽度（拉成一条朝右的流星尾）
-  float tailStep = spanX * 0.034;
-
-  // 头部的亮斑
-  float hd = length(p - hp);
-  float hn = hd / (width * 1.15);
-  float hcore = exp(-hn * hn);
-  float hhalo = exp(-hd / (width * 4.5)) * 0.16;
-  acc += tint * (hcore * 0.88 + hhalo) + vec3(1.0, 0.98, 0.94) * hcore * 0.28;
-
-  // 尾巴：位置始终拖在头部右侧（朝向固定向左），y 按过去时刻的螺旋角取，连成弯曲的螺旋尾
-  const float kStep = 0.070;
-  vec2 prev = hp;
-  for (int i = 1; i <= 10; i++) {
-    float tt = time - kStep * float(i);
-    float theta = spin * tt + spinPhase;
-    float sx = hp.x + tailStep * float(i);
-    float frac = clamp((x0 - sx) / spanX, -0.25, 1.0);
-    vec2 cur = vec2(
-        sx,
-        yBase + slopeY * (frac - 0.5)
-            + 0.030 * sin(tt * 0.43 + phase * 9.0) + radius * sin(theta));
-    vec2 ab = cur - prev;
-    float ab2 = dot(ab, ab);
-    float s = 0.0;
-    float d;
-    if (ab2 > 0.0000001) {
-      s = clamp(dot(p - prev, ab) / ab2, 0.0, 1.0);
-      d = length(p - (prev + ab * s));
-    } else {
-      d = length(p - prev);
-    }
-    float along = (float(i) - 1.0 + s) / 11.0;
-    float taper = pow(1.0 - along, 1.35);
-    float segW = max(width * mix(0.58, 1.0, taper), 0.0008);
-    float q = d / segW;
-    float core = exp(-q * q);
-    float halo = exp(-q * q * 0.12) * 0.18;
-    acc += (tint * (core * 0.70 + halo)
-        + vec3(1.0, 0.98, 0.94) * core * core * 0.22) * taper;
-    prev = cur;
-  }
-  return acc;
-}
-
 // 新海诚式的白天天空背景：底 = skyColorD（渐变 + 积云 + 日轮），
 // 再叠画面上的镜头效果：十字星芒、横向拉丝、暖白丁达尔光柱、沿日心连线的镜头光斑与日晕
-// 天空分支直接拿它当底色；水面在靠近地平线处也混到它，水面和天空在交界处颜色连续
-vec3 skyBackdrop(vec2 p, float aspect, vec3 rd, vec3 right, vec3 up, vec3 fwd, float time) {
+// 天空分支直接拿它当底色；水面在靠近地平线处也混到它，水面和天空在交界处颜色连续。
+// `base` 是主调调用方先用 skyColorD 算好的天空色（渐变 + 积云 + 日轮），这里不再重复算一遍
+vec3 skyBackdrop(vec2 p, float aspect, vec3 right, vec3 up, vec3 fwd, float time, vec3 base) {
   float night = render_info.uEnv.x > 0.5 ? 1.0 : 0.0;
-  vec3 bg = skyColorD(rd, time);
+  vec3 bg = base;
   // 画面中部的空气感柔光（白天淡青白，夜间弱一点）
   vec2 gc = vec2(p.x * 0.5 - 0.14 * aspect, -p.y * 0.5);
   float coreGlow = exp(-dot(gc, gc) * 2.2);
@@ -618,22 +542,35 @@ vec3 skyBackdrop(vec2 p, float aspect, vec3 rd, vec3 right, vec3 up, vec3 fwd, f
     vec2 ds = p - sunP;
     float streakH = exp(-abs(ds.y) * 80.0) * exp(-abs(ds.x) * 1.25);
     float streakV = exp(-abs(ds.x) * 100.0) * exp(-abs(ds.y) * 2.2);
-    vec2 d1 = vec2(0.8207, -0.5714);
-    vec2 d2 = vec2(0.9474, -0.3200);
-    vec2 d3 = vec2(0.6626, -0.7490);
-    vec2 d4 = vec2(0.8990, -0.4380);
-    vec2 d5 = vec2(0.5450, -0.8385);
-    vec2 d6 = vec2(0.7600, -0.6500);
-    vec2 d7 = vec2(0.7900, -0.6130);
-    float shaft1 = sunShaft(dot(ds, d1), dot(ds, vec2(-d1.y, d1.x)), 0.018, time, 0.3);
-    float shaft2 = sunShaft(dot(ds, d2), dot(ds, vec2(-d2.y, d2.x)), 0.050, time, 1.1);
-    float shaft3 = sunShaft(dot(ds, d3), dot(ds, vec2(-d3.y, d3.x)), 0.015, time, 2.4);
-    float shaft4 = sunShaft(dot(ds, d4), dot(ds, vec2(-d4.y, d4.x)), 0.105, time, 3.3);
-    float shaft5 = sunShaft(dot(ds, d5), dot(ds, vec2(-d5.y, d5.x)), 0.012, time, 4.6);
-    float shaft6 = sunShaft(dot(ds, d6), dot(ds, vec2(-d6.y, d6.x)), 0.036, time, 5.5);
-    float shaft7 = sunShaft(dot(ds, d7), dot(ds, vec2(-d7.y, d7.x)), 0.024, time, 6.8);
-    float shafts = shaft1 * 0.52 + shaft2 * 0.30 + shaft3 * 0.46 + shaft4 * 0.15
-        + shaft5 * 0.40 + shaft6 * 0.34 + shaft7 * 0.42;
+    // 七条丁达尔光柱：方向 / 宽度 / 相位 / 权重各不同，用循环逐条叠加
+    // （写七遍调用会被翻译成七份 sunShaft；循环 + 运行期上界只留一份）
+    float shafts = 0.0;
+    float shaftLimit = 7.0 + loopSlack();
+    for (int i = 0; i < 7; i++) {
+      if (float(i) > shaftLimit) {
+        break;
+      }
+      vec2 dir;
+      float sw;
+      float seed;
+      float amp;
+      if (i == 0) {
+        dir = vec2(0.8207, -0.5714); sw = 0.018; seed = 0.3; amp = 0.52;
+      } else if (i == 1) {
+        dir = vec2(0.9474, -0.3200); sw = 0.050; seed = 1.1; amp = 0.30;
+      } else if (i == 2) {
+        dir = vec2(0.6626, -0.7490); sw = 0.015; seed = 2.4; amp = 0.46;
+      } else if (i == 3) {
+        dir = vec2(0.8990, -0.4380); sw = 0.105; seed = 3.3; amp = 0.15;
+      } else if (i == 4) {
+        dir = vec2(0.5450, -0.8385); sw = 0.012; seed = 4.6; amp = 0.40;
+      } else if (i == 5) {
+        dir = vec2(0.7600, -0.6500); sw = 0.036; seed = 5.5; amp = 0.34;
+      } else {
+        dir = vec2(0.7900, -0.6130); sw = 0.024; seed = 6.8; amp = 0.42;
+      }
+      shafts += sunShaft(dot(ds, dir), dot(ds, vec2(-dir.y, dir.x)), sw, time, seed) * amp;
+    }
     float star = streakH * 0.18 + streakV * 0.06;
     float sunVis = clamp(cs * 2.0, 0.0, 1.0);
     // 太阳在窄屏里落到画面外很远时把光柱调淡，避免变成悬在画面上的几条宽光带
@@ -667,59 +604,64 @@ vec3 skyBackdrop(vec2 p, float aspect, vec3 rd, vec3 right, vec3 up, vec3 fwd, f
   return bg;
 }
 
-// 六个螺旋流星在给定相机下的画面贡献
+// 六个螺旋流星在给定相机下的画面贡献（只在宽屏评估：竖屏不画流星）
 // - 直接绘制用主相机的 p / ro / right / up / fwd；
 // - 水面倒影把 ro 换成水面命中点、fwd 换成反射方向、p = (0, 0)，
 //   得到的就是沿这条反射射线看到的流星（同一条世界坐标轨迹）
 vec3 meteorsRender(vec2 p, vec3 ro, vec3 right, vec3 up, vec3 fwd, float time, float narrow) {
   vec3 meteor = vec3(0.0);
-  vec3 tintWarm = vec3(1.0, 0.90, 0.72);
-  vec3 tintCool = vec3(0.78, 0.92, 1.0);
-  vec3 tintAmber = vec3(1.0, 0.85, 0.64);
   float mx0 = mix(1.10, 0.26, narrow);
   float mx1 = mix(0.22, -0.08, narrow);
-
-  if (narrow > 0.5) {
-    // 竖屏：流星铺在画面上半屏（画面坐标 p.y 0~1 就是 0~50% 高，从顶部到画面中线，
-    // 不随拖动跑掉），头朝左、尾朝右，从右往左飞；
-    // 三股螺旋、双股螺旋、一颗长流星分三条高度带，各自的上下盘旋幅度撑满这一带：
-    //   三股：p.y 0.60~0.96（画面 2%~20% 高）
-    //   双股：p.y 0.28~0.70（画面 15%~36% 高）
-    //   单颗：p.y 0.02~0.36（画面 32%~49% 高）
-    meteor += helixMeteorH(p, time, 7.2, 0.000, 0.34, -0.34, 0.780, 0.040, 0.130, 1.5, 0.0, 0.0160, tintWarm);
-    meteor += helixMeteorH(p, time, 7.2, 0.100, 0.34, -0.34, 0.780, 0.040, 0.130, 1.5, 2.0944, 0.0140, tintCool);
-    meteor += helixMeteorH(p, time, 7.2, 0.220, 0.34, -0.34, 0.780, 0.040, 0.130, 1.5, 4.1888, 0.0150, tintAmber);
-
-    meteor += helixMeteorH(p, time, 5.6, 0.000, 0.30, -0.32, 0.490, 0.050, 0.160, -1.7, 0.0, 0.0145, tintCool);
-    meteor += helixMeteorH(p, time, 5.6, 0.045, 0.30, -0.32, 0.490, 0.050, 0.160, -1.7, 3.1416, 0.0155, tintWarm);
-
-    meteor += helixMeteorH(p, time, 8.4, 0.55, 0.36, -0.36, 0.190, 0.040, 0.120, 1.2, 1.0, 0.0160, vec3(1.0, 0.92, 0.76));
-    return meteor;
+  // 六颗流星逐颗叠加：参数各不相同，用循环 + 运行期上界只译出一份 helixMeteor
+  float meteorLimit = 6.0 + loopSlack();
+  for (int k = 0; k < 6; k++) {
+    if (float(k) > meteorLimit) {
+      break;
+    }
+    float period;
+    float phase;
+    float yBase;
+    float zBase;
+    float slopeY;
+    float slopeZ;
+    float radius;
+    float flattenZ;
+    float spin;
+    float spinPhase;
+    float width;
+    vec3 tint;
+    if (k < 3) {
+      // 三股螺旋：绕同一根前进轴转 120°，相位略错开，靠近 / 退回时互相追赶
+      period = 7.2;
+      yBase = 0.08; zBase = 0.06; slopeY = 0.10; slopeZ = -0.04;
+      radius = 0.120; flattenZ = 0.64; spin = 1.5;
+      phase = k == 0 ? 0.000 : (k == 1 ? 0.100 : 0.220);
+      spinPhase = float(k) * 2.0944;
+      width = k == 0 ? 0.0150 : (k == 1 ? 0.0130 : 0.0140);
+      tint = k == 0
+          ? vec3(1.0, 0.90, 0.72)
+          : (k == 1 ? vec3(0.78, 0.92, 1.0) : vec3(1.0, 0.85, 0.64));
+    } else if (k < 5) {
+      // 双股螺旋（反向旋转）
+      period = 5.6;
+      yBase = -0.20; zBase = 0.24; slopeY = 0.07; slopeZ = 0.03;
+      radius = 0.095; flattenZ = 0.56; spin = -1.7;
+      phase = k == 3 ? 0.000 : 0.045;
+      spinPhase = k == 3 ? 0.0 : 3.1416;
+      width = k == 3 ? 0.0135 : 0.0145;
+      tint = k == 3 ? vec3(0.78, 0.92, 1.0) : vec3(1.0, 0.90, 0.72);
+    } else {
+      // 单独的一颗长流星，位置偏上，螺旋半径更大
+      period = 8.4; phase = 0.55;
+      yBase = 0.30; zBase = 0.08; slopeY = -0.08; slopeZ = 0.02;
+      radius = 0.100; flattenZ = 0.70; spin = 1.2; spinPhase = 1.0;
+      width = 0.0150;
+      tint = vec3(1.0, 0.92, 0.76);
+    }
+    meteor += helixMeteor(p, ro, right, up, fwd, time,
+        period, phase, mx0, mx1, yBase, zBase, slopeY, slopeZ,
+        radius, flattenZ, spin, spinPhase, width, tint);
   }
-
-  // 三股螺旋：绕同一根前进轴转 120°，相位略错开，靠近 / 退回时互相追赶（螺旋角速度已大幅调慢）
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      7.2, 0.000, mx0, mx1, 0.08, 0.06, 0.10, -0.04,
-      0.120, 0.64, 1.5, 0.0, 0.0150, tintWarm);
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      7.2, 0.100, mx0, mx1, 0.08, 0.06, 0.10, -0.04,
-      0.120, 0.64, 1.5, 2.0944, 0.0130, tintCool);
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      7.2, 0.220, mx0, mx1, 0.08, 0.06, 0.10, -0.04,
-      0.120, 0.64, 1.5, 4.1888, 0.0140, tintAmber);
-
-  // 双股螺旋（反向旋转）
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      5.6, 0.000, mx0, mx1, -0.20, 0.24, 0.07, 0.03,
-      0.095, 0.56, -1.7, 0.0, 0.0135, tintCool);
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      5.6, 0.045, mx0, mx1, -0.20, 0.24, 0.07, 0.03,
-      0.095, 0.56, -1.7, 3.1416, 0.0145, tintWarm);
-
-  // 单独的一颗长流星，位置偏上，螺旋半径更大
-  meteor += helixMeteor(p, ro, right, up, fwd, time,
-      8.4, 0.55, mx0, mx1, 0.30, 0.08, -0.08, 0.02,
-      0.100, 0.70, 1.2, 1.0, 0.0150, vec3(1.0, 0.92, 0.76));
   return meteor;
 }
 
@@ -739,7 +681,7 @@ void main() {
   float vy = render_info.uDrag.y * 5.0;
   float pitch = radians(18.0) * (vy / (1.0 + abs(vy)));
   float elev = radians(10.0) + pitch;
-  // 相机目标与取景：竖屏时目标下移（封面屏落到画面上方、留出顶部给流星）、镜头拉近（面板约占画面宽 70%）
+  // 相机目标与取景：竖屏时目标下移（封面屏落到画面上方）、镜头拉近（面板约占画面宽 70%）
   float wantWidth = mix(2.95, 1.42, narrow);
   float fitAspect = max(aspect, 0.45);
   float distWidth = kFocal * wantWidth / (2.0 * fitAspect * 0.94);
@@ -821,30 +763,24 @@ void main() {
 
   // 3) 封面屏的局部坐标与画面：直接用上面粗算的 panelT0 / laTmp / shapeTmp
   //    （封面屏在这个平面上；水面上的倒影在下面按反射求交）
-  // 直接看到的流星（空气里）：竖屏流星按画面坐标直接画在上半屏（p.y > 0.0 才评估，省开销）；
-  // 宽屏射线进流星活动区才评估；天空与水面前方都直接叠这一份
-  vec3 directMeteor = vec3(0.0);
-  if (narrow > 0.5) {
-    if (p.y > 0.0) {
-      directMeteor = meteorsRender(p, ro, right, up, fwd, time, narrow);
-    }
-  } else if (rayBoxHit(ro, rd, kMeteorBoxMin, kMeteorBoxMax)) {
-    directMeteor = meteorsRender(p, ro, right, up, fwd, time, narrow);
-  }
-
   // 5) 背景 / 水面
-  vec3 color = vec3(0.0);
+  //
+  // 水面命中点上的反射射线（只有 onFloor 的像素用得到）先算出来：
+  // 下面的天空与流星都按「用几次」循环取用 —— 同一段代码只译一份，
+  // 驱动编译着色器的时间跟翻译出来的代码量成正比（见插件包 docs/plugin-shader-bundle.md）。
+  vec3 fP = ro + rd * max(floorT, 0.00001);
+  vec3 rdRef = vec3(0.0, 1.0, 0.0);
+  float fres = 0.0;
+  float foot = 0.0;
   if (onFloor) {
-    // 水面（光追反射）：从水面命中点出发，视线按波面法线反射，沿反射射线去求交场景
-    vec3 fP = ro + rd * floorT;
     // 这个像素在水面上跨过的世界长度：越远、越贴近水平面越大
     float pixelAngle = 2.0 / (res.y * kFocal);
-    float foot = floorT * pixelAngle / max(-rd.y, 0.035);
+    foot = floorT * pixelAngle / max(-rd.y, 0.035);
     // 水面法线：一组波的坡度叠起来（x 沿世界 x，y 沿世界 z）
     vec2 slope = waterSlope(fP.xz, time, foot);
     vec3 waterN = normalize(vec3(-slope.x, 1.0, -slope.y));
     // 反射射线（向上；贴水平面时压一点，避免反射进水下）
-    vec3 rdRef = reflect(rd, waterN);
+    rdRef = reflect(rd, waterN);
     rdRef.y = max(rdRef.y, 0.015);
     rdRef = normalize(rdRef);
     // 菲涅耳：贴水面看（掠射）反射接近满，垂直往下看大多是深水色
@@ -852,9 +788,63 @@ void main() {
     //  指数取 1.7 让水面更通透，倒影里的封面颜色更清楚）
     float cosV = clamp(dot(-rd, waterN), 0.0, 1.0);
     float oneMinus = 1.0 - cosV;
-    float fres = 0.05 + 0.95 * pow(oneMinus, 1.7);
-    // 反射到的环境：新海诚式的天空（渐变 + 积云 + 日轮）
-    vec3 refl = skyColorD(rdRef, time);
+    fres = 0.05 + 0.95 * pow(oneMinus, 1.7);
+  }
+
+  // 5.1) 两次天空：主视线（rd）与水面反射射线（rdRef）走同一份 skyColorD
+  vec3 skyMain = vec3(0.0);
+  vec3 reflSky = vec3(0.0);
+  float skyCount = (onFloor ? 2.0 : 1.0) + loopSlack();
+  for (int v = 0; v < 2; v++) {
+    if (float(v) >= skyCount) {
+      break;
+    }
+    vec3 skyOne = skyColorD(v == 0 ? rd : rdRef, time);
+    if (v == 0) {
+      skyMain = skyOne;
+    } else {
+      reflSky = skyOne;
+    }
+  }
+  // 主视线再叠上画面上的镜头效果（十字星芒、丁达尔光柱、镜头光斑与日晕）
+  skyMain = skyBackdrop(p, aspect, right, up, fwd, time, skyMain);
+
+  // 5.2) 两次流星：主视线（空气里，直接叠在背景上）与水面反射射线（映进水里）
+  // 只在宽屏画流星，射线进流星活动区才评估
+  vec3 directMeteor = vec3(0.0);
+  vec3 reflMeteor = vec3(0.0);
+  if (narrow < 0.5) {
+    float meteorCount = (onFloor ? 2.0 : 1.0) + loopSlack();
+    for (int v = 0; v < 2; v++) {
+      if (float(v) >= meteorCount) {
+        break;
+      }
+      // v = 0 用主相机；v = 1 以水面命中点为视点、沿反射方向看（同一套世界坐标轨迹）
+      vec3 mro = v == 0 ? ro : fP;
+      vec3 mfwd = v == 0 ? fwd : rdRef;
+      if (rayBoxHit(mro, mfwd, kMeteorBoxMin, kMeteorBoxMax)) {
+        // 沿射线看的相机基：p = 0 处就是这条射线看到的流星
+        vec3 mright = cross(mfwd, vec3(0.0, 1.0, 0.0));
+        float mrlen = length(mright);
+        mright = mrlen > 0.0001 ? mright / mrlen : vec3(1.0, 0.0, 0.0);
+        vec3 mup = cross(mright, mfwd);
+        vec3 mm = meteorsRender(v == 0 ? p : vec2(0.0), mro, mright, mup, mfwd,
+            time, narrow);
+        if (v == 0) {
+          directMeteor = mm;
+        } else {
+          reflMeteor = mm;
+        }
+      }
+    }
+  }
+
+  // 5.3) 背景 / 水面
+  vec3 color = vec3(0.0);
+  if (onFloor) {
+    // 水面（光追反射）：从水面命中点出发，视线按波面法线反射，沿反射射线去求交场景
+    // 反射到的环境：天空 + 映进水里的流星（封面屏的倒影在下面盖上去）
+    vec3 refl = reflSky + reflMeteor;
     // 光线追到封面屏所在的平面：命中处就是倒影里的封面
     float dnR = dot(rdRef, panelN);
     float tR = -1.0;
@@ -869,19 +859,6 @@ void main() {
         laR = vec2(dot(qR, panelU) * flipR, dot(qR, panelV)) / panelHalf;
         shapeR = sdRoundRect2(laR, vec2(kPanelFit, kPanelFit), 0.075);
       }
-    }
-    // 流星也映进水里：反射射线进流星活动区才评估（同一套世界包围盒；竖屏流星是画面叠加，不映）
-    if (narrow < 0.5 && rayBoxHit(fP, rdRef, kMeteorBoxMin, kMeteorBoxMax)) {
-      // 以水面命中点为视点、沿反射方向看的虚拟相机：p = 0 处就是这条反射射线看到的流星
-      vec3 reflRight = cross(rdRef, vec3(0.0, 1.0, 0.0));
-      float reflRightLen = length(reflRight);
-      if (reflRightLen > 0.0001) {
-        reflRight = reflRight / reflRightLen;
-      } else {
-        reflRight = vec3(1.0, 0.0, 0.0);
-      }
-      vec3 reflUp = cross(reflRight, rdRef);
-      refl += meteorsRender(vec2(0.0), fP, reflRight, reflUp, rdRef, time, narrow);
     }
     // 封面图盖在流星上面（与直接绘制同样的前后顺序）
     if (tR > 0.0) {
@@ -950,34 +927,26 @@ void main() {
     // 地平线附近渐隐到同一方向的天空背景（与天空分支同一套背景，交界处不出亮暗接缝）
     float graze = smoothstep(0.0, 0.16, -rd.y);
     if (graze < 0.999) {
-      color = mix(skyBackdrop(p, aspect, rd, right, up, fwd, time), color, graze);
+      color = mix(skyMain, color, graze);
     }
     // 空气里的流星在水面前方，直接看到的流星也补在水面上（与水面下的倒影分开）
     color += directMeteor;
-    // 封面屏浮在水面上方：视线先穿过封面屏平面（panelT0 < floorT）的像素，
-    // 把圆角边按覆盖率叠在水面前、并补上屏外的暖色光晕（面板边缘不再被切出一圈暗边）
-    if (panelT0 > 0.0 && panelT0 < floorT) {
-      float edgeInside = 1.0 - smoothstep(-0.012, 0.0, shapeTmp);
-      if (edgeInside > 0.001) {
-        color = mix(color, panelShade(laTmp, shapeTmp, coverOn, time), edgeInside);
-      }
-      color += panelHalo(laTmp, shapeTmp);
-    }
   } else {
-    // 5) 背景（天空）
-    vec3 bg = skyBackdrop(p, aspect, rd, right, up, fwd, time);
-
-    // 7) 合成：背景 + 流星 → 封面屏
-    color = bg + directMeteor;
-    if (panelT0 > 0.0) {
-      // 竖着的封面屏边缘清楚、窄过渡
-      float panelInside = 1.0 - smoothstep(-0.012, 0.0, shapeTmp);
-      if (panelInside > 0.001) {
-        color = mix(color, panelShade(laTmp, shapeTmp, coverOn, time), panelInside);
-      }
-      // 阳光在封面屏顶边 / 左边外侧晕出的暖色光晕
-      color += panelHalo(laTmp, shapeTmp);
+    // 5) 背景（天空） + 空气里的流星
+    color = skyMain + directMeteor;
+  }
+  // 7) 封面屏叠在天空 / 水面前面：
+  //    · 竖着的封面屏边缘清楚、窄过渡，圆角边按覆盖率混合；
+  //    · 水面上方的像素只处理"视线先穿过封面屏平面"（panelT0 < floorT）的那些，
+  //      面板挡住的水面走的是天空分支，面板四周不会被切出一圈暗边；
+  //    · 最后补上屏外（顶边 / 左边）晕出的暖色光晕。
+  //    两种情况写在一处：panelShade / panelHalo 只译出一份
+  if (panelT0 > 0.0 && (!onFloor || panelT0 < floorT)) {
+    float panelInside = 1.0 - smoothstep(-0.012, 0.0, shapeTmp);
+    if (panelInside > 0.001) {
+      color = mix(color, panelShade(laTmp, shapeTmp, coverOn, time), panelInside);
     }
+    color += panelHalo(laTmp, shapeTmp);
   }
 
   // 10) 轻微提亮与蓝色倾向 + 夜间冷蓝倾向 + 柔和暗角 + 轻微颗粒（防暗部色带）
