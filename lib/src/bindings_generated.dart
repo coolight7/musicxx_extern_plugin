@@ -252,7 +252,7 @@ class MusicxxExternPluginBindings {
 
   /// 取消一条已受理的请求（**幂等**；不推 `musicxx.request.result` 之外的东西）
   ///
-  /// - 立刻以 `canceled`（`PLUGINXX_RESULT_ERR_CANCELED`，`reason = "canceled"`）收尾，
+  /// - 立刻以 `canceled`（`PLUGINXX_RESULT_ERROR_CANCELED`，`reason = "canceled"`）收尾，
   /// 晚到的真实结果被丢弃（扣不住，因为请求已经结算过）；
   /// - 请求不存在 / 已经收尾过：返回 `0`（OK）且不补第二条结果 —— 调用方可以无脑重试；
   /// - 同步调用（只改请求表）；不涉及插件代码，不会阻塞。
@@ -432,7 +432,7 @@ class MusicxxExternPluginBindings {
             )
           >();
 
-  /// 批量取事件 (JSON 数组字符串); 无事件返回 PLUGINXX_RESULT_ERR_TIMEOUT
+  /// 批量取事件 (JSON 数组字符串); 无事件返回 PLUGINXX_RESULT_ERROR_TIMEOUT
   int musicxx_extern_plugin_poll_events(
     ffi.Pointer<MusicxxExternPluginHost> h,
     int max_count,
@@ -1450,8 +1450,14 @@ class MusicxxExternPluginBindings {
   /// - 结果 `data`: `{handle, slot, valid, slotVersion, items: [条目…]}`；
   /// 一条的字段: itemId / plugin / slot / title / subtitle / order / seq / rev /
   /// documentVersion / hasResult / hasContent / hasAnimation / json / data / error；
-  /// - 激活后同一槽位的变化只推 `musicxx.ui.slot` 事件 (只带变化的条目与被删的条目)：
-  /// `{slot, slotVersion, items: [...], removed: [itemId…]}`；
+  /// - 条目按这次激活的作用域求值：同一个槽位挂多个挂载点 (多次激活、多个句柄) 时
+  /// 各自的条目互不影响，`documentVersion` 也按句柄各自算；
+  /// - 激活后这个句柄的变化只推 `musicxx.ui.slot` 事件 (带句柄号与这个句柄自己的版本号，
+  /// 只带变化的条目与被删的条目)：`{handle, slot, slotVersion, items: [...], removed: [itemId…]}`；
+  /// `slotVersion` 按句柄各自递增，新句柄的激活结果从 1 开始；取消激活之后
+  /// 这个句柄号不再收到事件；
+  /// - 同一个内容的生成结果只有一份：生成函数拿到的是拥有它的句柄 (最后激活、`ids` 为空
+  /// 或包含它的那个) 的作用域，求值成文档时每个挂载点用自己的作用域；
   /// - 嵌套深度超限 / 循环 / 不能嵌时 `valid` 为 false、`items` 为空（渲染侧画 fallback）。
   int musicxx_extern_plugin_ui_activate(
     ffi.Pointer<MusicxxExternPluginHost> h,

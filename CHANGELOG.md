@@ -6,6 +6,21 @@
 版本按插件框架版本号（格式 `<年>.<月日>.<小版本号>`，见 `lib/src/version.dart`、
 `src/include/musicxx_extern_plugin_api.h` 与 `docs/version-history.md`）与 git commit 记。
 
+### 原生插件 SDK 改名（原生插件需重编）
+- 跟着 `cxx_pluginxx` 的命名统一，musicxx 侧给原生插件用的宏与类型把 `Iface` 改成 `Interface`、
+  阶段名 `IMPL` 改成 `IMPLEMENTATION`。**结构体布局、IID 字符串、JSON 协议都不变**，按旧头编译好的
+  原生插件库照常加载；要用新头重新编译的插件源码得改成新名：
+  - `MUSICXX_PLUGIN_IFACE_*` → `MUSICXX_PLUGIN_INTERFACE_*`（`HOST` / `UI` / `KIND` 与预留表那组）
+  - `MusicxxPluginHostIface` / `MusicxxPluginUIIface` / `MusicxxPluginKindIface` → `…Interface`；
+    `MusicxxPluginIfaces` → `MusicxxPluginInterfaces`
+  - `MUSICXX_CAPABILITY_IMPLS_*` → `MUSICXX_CAPABILITY_IMPLEMENTATIONS_*`
+  - `MUSICXX_CAPABILITY_PHASE_IMPL` → `MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION`，
+    `MUSICXX_CAPABILITY_PHASE_MASK_IMPL` → `MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION`，
+    `MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL` → `MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION`
+  - `musicxx::plugin::CapabilityPhase::Impl` → `musicxx::plugin::CapabilityPhase::Implementation`
+- **JS 插件不用改**：插件描述里的 `impls`、阶段字符串 `"impl"` / `"before"` / `"after"` 以及能力、
+  广播的 id 都没动。
+
 ### 插件 id 与能力超时
 - 插件 id 只允许 ASCII 字母、数字、`_`、`-`，**不再允许 `.`**；`CON` / `PRN` / `AUX` / `NUL` /
   `COM1`–`COM9` / `LPT1`–`LPT9`（不分大小写）也不能当 id。id 会当目录名用，`.` 能拼出 `..` 越界路径。

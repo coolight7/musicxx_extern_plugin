@@ -378,7 +378,7 @@ int32_t MusicxxHostManager::start(std::string &err) {
   }
   if (!ctx_) {
     err = "host_start: host context missing";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
 
   // 工作线程池 (插件 offload 用) + 框架线程 (唯一动态库插件执行线程)
@@ -458,7 +458,7 @@ int32_t MusicxxHostManager::start(std::string &err) {
   if (!bindIoThread()) {
     running_.store(false, std::memory_order_release);
     err = "host_start: the plugin framework IO thread was not ready within the timeout";
-    return PLUGINXX_RESULT_ERR_TIMEOUT;
+    return PLUGINXX_RESULT_ERROR_TIMEOUT;
   }
 
   // 插件框架内运行时: JS 线程 (全部 JS插件实例共享这 1 条线程)
@@ -626,12 +626,12 @@ MusicxxHostManager::~MusicxxHostManager() {
 int32_t MusicxxHostManager::acceptRequest(std::string_view op,
                                           int64_t *outRequestId) {
   if (op.empty() || !outRequestId) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   /// 结果事件不参与队列裁剪: 队列满了就**拒绝受理**, 而不是把排不下的结果丢掉
   /// (丢掉结果等于让调用方的 Future 永远悬挂)。高频操作由调用方自己降频。
   if (events_.size() >= events_.capacity()) {
-    return PLUGINXX_RESULT_ERR_BUSY;
+    return PLUGINXX_RESULT_ERROR_BUSY;
   }
   *outRequestId = requests_.begin(op);
   return PLUGINXX_RESULT_OK;
@@ -668,7 +668,7 @@ void MusicxxHostManager::cancelRequest(int64_t requestId) {
     return; ///< 请求不存在 / 已经收尾: 按幂等处理 (不补结果事件)
   }
   pushRequestResult(entry.id, entry.op,
-                    RequestOutcome::fail(PLUGINXX_RESULT_ERR_CANCELED,
+                    RequestOutcome::fail(PLUGINXX_RESULT_ERROR_CANCELED,
                                          "canceled", "canceled"));
 }
 
@@ -713,12 +713,12 @@ int32_t MusicxxHostManager::submitOnHostThread(
     RequestOutcome outcome;
     try {
       outcome = work ? work()
-                     : RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL,
+                     : RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL,
                                             "no work body");
     } catch (const std::exception &e) {
-      outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL, e.what());
+      outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL, e.what());
     } catch (...) {
-      outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL, "unknown exception");
+      outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL, "unknown exception");
     }
     self->completeRequest(requestId, std::move(outcome));
   });
@@ -743,12 +743,12 @@ int32_t MusicxxHostManager::submitCoroutine(
         RequestOutcome outcome;
         try {
           outcome = work ? co_await work()
-                         : RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL,
+                         : RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL,
                                                 "no work body");
         } catch (const std::exception &e) {
-          outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL, e.what());
+          outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL, e.what());
         } catch (...) {
-          outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL, "unknown exception");
+          outcome = RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL, "unknown exception");
         }
         self->completeRequest(requestId, std::move(outcome));
       },
@@ -769,7 +769,7 @@ void MusicxxHostManager::finishRequestsOf(const std::string &pluginId,
       exceptRequestId);
   for (const auto &hit : hits) {
     pushRequestResult(hit.id, hit.op,
-                      RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+                      RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE,
                                            "plugin unloaded: " + pluginId,
                                            "plugin_unloaded"));
   }
@@ -779,7 +779,7 @@ void MusicxxHostManager::finishAllRequests(int64_t exceptRequestId) {
   const auto hits = requests_.failAll(exceptRequestId);
   for (const auto &hit : hits) {
     pushRequestResult(hit.id, hit.op,
-                      RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+                      RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE,
                                            "plugin host stopped", "host_stopped"));
   }
 }
@@ -864,7 +864,7 @@ int32_t MusicxxHostManager::pushAppCapabilityRequestEvent(
     const std::string &argsJson, uint32_t timeoutMs,
     int64_t *outEffectiveTimeoutMs) {
   if (action.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   /// 名字不校验、不拒绝 (与动态库插件的能力调用一致): 由 Dart 侧按注册表
   /// 决定理不理它。命名建议见 `requestAppCapability`。
@@ -907,11 +907,11 @@ int32_t MusicxxHostManager::prepareJsPlugin(
     err = (flags_ & MUSICXX_EXTERN_PLUGIN_FLAG_NO_JS) != 0
               ? "JS plugins are disabled by the framework config"
               : "the JS runtime is unavailable (not built or failed to start)";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if ((flags_ & MUSICXX_EXTERN_PLUGIN_FLAG_SAFE_MODE) != 0) {
     err = "safe mode: no external plugin is loaded in this start";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   const fs::path dir{pluginDir};
   // 脚本清单：清单 `scripts` 为准；没写时退回 `entry`（写成 .js 时）→
@@ -921,7 +921,7 @@ int32_t MusicxxHostManager::prepareJsPlugin(
     const fs::path candidate = dir / hint;
     if (!fs::is_regular_file(candidate)) {
       err = "JS plugin is missing its scripts: " + candidate.string();
-      return PLUGINXX_RESULT_ERR_NOT_FOUND;
+      return PLUGINXX_RESULT_ERROR_NOT_FOUND;
     }
     scripts.push_back(candidate);
   }
@@ -937,7 +937,7 @@ int32_t MusicxxHostManager::prepareJsPlugin(
     std::error_code ec;
     if (!fs::is_regular_file(script, ec)) {
       err = "JS plugin is missing its scripts: " + script.string();
-      return PLUGINXX_RESULT_ERR_NOT_FOUND;
+      return PLUGINXX_RESULT_ERROR_NOT_FOUND;
     }
     scripts.push_back(script);
   }
@@ -947,7 +947,7 @@ int32_t MusicxxHostManager::prepareJsPlugin(
     paths.push_back(script.string());
   }
   if (!engine->registerBuiltin(pluginId, paths, version, err)) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   return PLUGINXX_RESULT_OK;
 }
@@ -957,14 +957,14 @@ MusicxxHostManager::broadcastPublishFrom(const std::string &pluginId,
                                          const std::string &topic,
                                          const std::string &payloadJson) {
   if (!running_.load(std::memory_order_acquire)) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 归属校验: 插件只能发布自己命名空间下的主题 (官方频道属于应用)
   if (!naming::isTopicOwnedBy(topic, pluginId)) {
     XX_LOGW("[musicxx_ext] publish-broadcast by plugin `{}` rejected: topic `{}` "
             "is not in the plugin namespace",
             pluginId, topic);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string payload =
       payloadJson.empty() ? std::string{"{}"} : payloadJson;
@@ -978,9 +978,9 @@ MusicxxHostManager::broadcastPublishFrom(const std::string &pluginId,
   if (rc != PLUGINXX_RESULT_OK) {
     XX_LOGW("[musicxx_ext] publish-broadcast by plugin `{}` of `{}` rejected (code={}): {}",
             pluginId, topic, rc, broadcastError);
-    return rc == PLUGINXX_RESULT_ERR_PERMISSION
-               ? PLUGINXX_RESULT_ERR_PERMISSION
-               : PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return rc == PLUGINXX_RESULT_ERROR_PERMISSION
+               ? PLUGINXX_RESULT_ERROR_PERMISSION
+               : PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   auto self = shared_from_this();
   // 广播计数 (只统计不限制) 放在框架线程做: 实例计数器只在那条线程上改
@@ -1007,14 +1007,14 @@ int32_t MusicxxHostManager::broadcastEndFrom(const std::string &pluginId,
                                              const std::string &topic,
                                              const std::string &reasonJson) {
   if (!running_.load(std::memory_order_acquire)) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 与发布同一条归属规则: 只能结束自己命名空间下的频道
   if (!naming::isTopicOwnedBy(topic, pluginId)) {
     XX_LOGW("[musicxx_ext] end-broadcast by plugin `{}` rejected: topic `{}` "
             "is not in the plugin namespace",
             pluginId, topic);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string reason = reasonJson.empty() ? std::string{"{}"} : reasonJson;
   // 注册表内部加锁, 所以与发布一样直接在调用方线程上结束: 订阅方的结束回调就在本次
@@ -1024,18 +1024,18 @@ int32_t MusicxxHostManager::broadcastEndFrom(const std::string &pluginId,
   if (rc != PLUGINXX_RESULT_OK) {
     XX_LOGW("[musicxx_ext] end-broadcast by plugin `{}` of `{}` rejected (code={}): {}",
             pluginId, topic, rc, broadcastError);
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   return PLUGINXX_RESULT_OK;
 }
 
 int32_t MusicxxHostManager::watchBroadcast(std::string_view id, bool watch) {
   if (id.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string topic = qualifyEventTopic(id);
   if (topic.empty()) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   std::lock_guard<std::mutex> lock{watchedBroadcastsMutex_};
   const auto it = watchedBroadcasts_.find(topic);
@@ -1248,7 +1248,7 @@ int32_t MusicxxHostManager::netCall(const std::string &pluginId,
                                     const std::string &argsJson,
                                     std::string &outJson) {
   if (!netHub_) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   return netHub_->call(pluginId, op, argsJson, outJson);
 }
@@ -1261,7 +1261,7 @@ int32_t MusicxxHostManager::netCallAsync(
   if (!netHub_) {
     outJson =
         R"({"ok":false,"error":"not_running","message":"the plugin network capability is not running"})";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   return netHub_->callAsync(pluginId, op, argsJson, std::move(done), outJson,
                             outRequestId);
@@ -1270,7 +1270,7 @@ int32_t MusicxxHostManager::netCallAsync(
 int32_t MusicxxHostManager::netCancel(const std::string &pluginId,
                                       int64_t requestId, std::string &outJson) {
   if (!netHub_) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   return netHub_->cancel(pluginId, requestId, outJson);
 }
@@ -1434,7 +1434,7 @@ int32_t MusicxxHostManager::scanPlugins(std::string &outJson,
                                         std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_scan: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   std::string json = "[";
   bool first = true;
@@ -1651,11 +1651,11 @@ int32_t MusicxxHostManager::loadPlugin(const std::string &idOrPath,
                                        std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_load: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if (idOrPath.empty()) {
     err = "plugin_load: empty id/path";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
 
   auto options = std::make_shared<pluginxx::PluginLoadOptions>();
@@ -1664,7 +1664,7 @@ int32_t MusicxxHostManager::loadPlugin(const std::string &idOrPath,
     Json parsed = parseJsonSafe(optionsJson, &parseOk);
     if (!parseOk) {
       err = "plugin_load: options_json is invalid";
-      return PLUGINXX_RESULT_ERR_JSON;
+      return PLUGINXX_RESULT_ERROR_JSON;
     }
     if (parsed.is_object() && parsed.contains("args") &&
         parsed["args"].is_object()) {
@@ -1711,14 +1711,14 @@ int32_t MusicxxHostManager::loadPlugin(const std::string &idOrPath,
   }
   if (pluginId.empty()) {
     err = "plugin_load: cannot derive the plugin id from the path";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   // 插件 id 要当目录名用（下面拼配置路径、运行期拼数据目录），规则只有一处
   if (!naming::isValidPluginId(pluginId)) {
     err = "plugin_load: invalid plugin name `" + pluginId +
           "` (use letters, digits, '_' and '-'; Windows device names are not "
           "allowed)";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   options->configPath = deriveConfigPath(pluginId, path);
 
@@ -1808,7 +1808,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
           payload["message"] = *failMsg;
           self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
           XX_LOGE("[musicxx_ext] {}", *failMsg);
-          co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND, *failMsg);
+          co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND, *failMsg);
         }
         // 托管形态：运行器负责跑，插件框架只转发加载 / 卸载，并留一条记录
         if (!kindSpec->frameworkOwned()) {
@@ -1827,7 +1827,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
               payload["code"] = "dependency_missing";
               payload["message"] = *failMsg;
               self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
-              co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND, *failMsg);
+              co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND, *failMsg);
             }
           }
           std::string hostedFail;
@@ -1842,7 +1842,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
             payload["kind"] = manifestKind;
             payload["message"] = hostedFail;
             self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
-            co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE, *failMsg);
+            co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE, *failMsg);
           }
           co_return RequestOutcome::ok();
         }
@@ -1870,7 +1870,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
               payload["message"] = *failMsg;
               self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
               XX_LOGE("[musicxx_ext] {}", *failMsg);
-              co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND, *failMsg);
+              co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND, *failMsg);
             }
             jsDependsResolved.push_back(depInst->name);
           }
@@ -1914,7 +1914,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
             payload["code"] = "js_load_failed";
             payload["message"] = *failMsg;
             self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
-            co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE, *failMsg);
+            co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE, *failMsg);
           }
           jsInst->kind = "js";
           if (!manifestVersion.empty()) {
@@ -1953,7 +1953,7 @@ asio::awaitable<RequestOutcome> MusicxxHostManager::loadPluginTransaction(
           payload["code"] = "load_failed";
           payload["message"] = *failMsg;
           self->pushEvent("musicxx.plugin.error", pluginId, payload.dump());
-          co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE, *failMsg);
+          co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE, *failMsg);
         }
         if (options->args.contains("kind") &&
             options->args["kind"].is_string()) {
@@ -1973,7 +1973,7 @@ int32_t MusicxxHostManager::enablePlugin(const std::string &id,
                                          std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_enable: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   int64_t requestId = 0;
   const int32_t acceptRc = acceptRequest("plugin.enable", &requestId);
@@ -2019,7 +2019,7 @@ MusicxxHostManager::enablePluginWork(const std::string &id) {
     const bool ok = co_await startHostedKind(hosted, failReason);
     if (!ok) {
       co_return RequestOutcome::fail(
-          PLUGINXX_RESULT_ERR_STATE,
+          PLUGINXX_RESULT_ERROR_STATE,
           failReason.empty() ? ("runner plugin `" + hosted.provider +
                                 "` failed to reload `" + id + "`")
                              : failReason);
@@ -2036,7 +2036,7 @@ MusicxxHostManager::enablePluginWork(const std::string &id) {
   }
   auto inst = resolveInstance(id);
   if (!inst) {
-    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
+    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND,
                                    "plugin_enable: plugin not loaded: " + id);
   }
   /// 启用 = 等 create 事务真的走完 (依赖插件先启用、注册重新声明)
@@ -2044,14 +2044,14 @@ MusicxxHostManager::enablePluginWork(const std::string &id) {
   try {
     enabled = co_await enable(inst->name);
   } catch (const std::exception &e) {
-    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE,
                                    "`" + id + "` failed to enable: " + e.what());
   } catch (...) {
     enabled = false;
   }
   if (!enabled) {
     co_return RequestOutcome::fail(
-        PLUGINXX_RESULT_ERR_STATE,
+        PLUGINXX_RESULT_ERROR_STATE,
         "`" + id + "` enable did not finish (the create transaction failed)");
   }
   co_return RequestOutcome::ok();
@@ -2062,7 +2062,7 @@ int32_t MusicxxHostManager::disablePlugin(const std::string &id,
                                           std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_disable: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   int64_t requestId = 0;
   const int32_t acceptRc = acceptRequest("plugin.disable", &requestId);
@@ -2114,7 +2114,7 @@ MusicxxHostManager::disablePluginWork(const std::string &id) {
   }
   auto inst = resolveInstance(id);
   if (!inst) {
-    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
+    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND,
                                    "plugin_disable: plugin not loaded: " + id);
   }
   /// 停用 = 等 stop 事务真的走完 (注册随之摘除)
@@ -2122,14 +2122,14 @@ MusicxxHostManager::disablePluginWork(const std::string &id) {
   try {
     disabled = co_await disable(inst->name);
   } catch (const std::exception &e) {
-    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+    co_return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE,
                                    "`" + id + "` failed to disable: " + e.what());
   } catch (...) {
     disabled = false;
   }
   if (!disabled) {
     co_return RequestOutcome::fail(
-        PLUGINXX_RESULT_ERR_STATE,
+        PLUGINXX_RESULT_ERROR_STATE,
         "`" + id + "` disable did not finish (the stop transaction failed)");
   }
   co_return RequestOutcome::ok();
@@ -2140,7 +2140,7 @@ int32_t MusicxxHostManager::unloadPlugin(const std::string &id,
                                          std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_unload: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   int64_t requestId = 0;
   const int32_t acceptRc = acceptRequest("plugin.unload", &requestId);
@@ -2192,7 +2192,7 @@ MusicxxHostManager::unloadPluginWork(const std::string &id, int64_t requestId) {
       inst->name, std::chrono::milliseconds{static_cast<int64_t>(30000)});
   if (!ok) {
     co_return RequestOutcome::fail(
-        PLUGINXX_RESULT_ERR_TIMEOUT,
+        PLUGINXX_RESULT_ERROR_TIMEOUT,
         "plugin_unload: unload did not finish (a long-running task exists or the stop transaction did not return)");
   }
   co_return RequestOutcome::ok();
@@ -2203,7 +2203,7 @@ int32_t MusicxxHostManager::reloadPlugin(const std::string &id,
                                          std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_reload: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   int64_t requestId = 0;
   const int32_t acceptRc = acceptRequest("plugin.reload", &requestId);
@@ -2255,7 +2255,7 @@ int32_t MusicxxHostManager::setPluginArgs(const std::string &id,
   Json args = parseJsonSafe(argsJson, &parseOk);
   if (!parseOk || !args.is_object()) {
     err = "plugin_set_args: args_json must be a JSON object";
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   auto slot = std::make_shared<WaitSlot<bool>>();
   MusicxxHostManager *self = this;
@@ -2271,7 +2271,7 @@ int32_t MusicxxHostManager::setPluginArgs(const std::string &id,
   bool ok = false;
   if (!slot->wait(3000, ok) || !ok) {
     err = "plugin_set_args: plugin not loaded: " + id;
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   return PLUGINXX_RESULT_OK;
 }
@@ -2302,7 +2302,7 @@ int32_t MusicxxHostManager::pluginConfigPath(const std::string &id,
                                      : deriveConfigPath(id, {});
   if (out.empty()) {
     err = "plugin_get_config_path: cannot derive the plugin directory (the user plugin directory is not configured)";
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   return PLUGINXX_RESULT_OK;
 }
@@ -2315,13 +2315,13 @@ int32_t MusicxxHostManager::registerPluginKind(const std::string &instanceName,
   auto inst = find(instanceName);
   if (!inst) {
     err = "register plugin kind: the plugin is not loaded";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   bool parseOk = false;
   Json spec = parseJsonSafe(specJson, &parseOk);
   if (!parseOk || !spec.is_object()) {
     err = "register plugin kind: spec_json must be a JSON object";
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   MusicxxPluginKindSpec entry;
   entry.kind = spec.value("kind", std::string{});
@@ -2348,23 +2348,23 @@ int32_t MusicxxHostManager::registerPluginKind(const std::string &instanceName,
   // "接管内置形态"（例如把 JS 运行器搬进插件）要显式声明
   if (entry.kind.empty()) {
     err = "register plugin kind: kind is missing";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   // 能力必须落在本插件自己的命名空间: 否则谁都能把自己登记的形态指向别人的能力
   const std::string expected = "plugin." + pluginIdOf(instanceName) + ".";
   if (entry.loadCapability.rfind(expected, 0) != 0) {
     err = "register plugin kind: loadCapability must be under `" + expected + "`";
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   if (!entry.unloadCapability.empty() &&
       entry.unloadCapability.rfind(expected, 0) != 0) {
     err = "register plugin kind: unloadCapability must be under `" + expected + "`";
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   if (!entry.validateCapability.empty() &&
       entry.validateCapability.rfind(expected, 0) != 0) {
     err = "register plugin kind: validateCapability must be under `" + expected + "`";
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   std::string problem;
   bool overrideBuiltin = false;
@@ -2379,7 +2379,7 @@ int32_t MusicxxHostManager::registerPluginKind(const std::string &instanceName,
   }
   if (!registered) {
     err = "register plugin kind: " + problem;
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   XX_LOGD("[musicxx_ext] plugin `{}` registered plugin kind `{}` (requiresPluginAbi={}, "
           "interface versions {}/{})",
@@ -2394,7 +2394,7 @@ MusicxxHostManager::unregisterPluginKind(const std::string &instanceName,
                                          std::string &err) {
   if (!find(instanceName)) {
     err = "unregister plugin kind: the plugin is not loaded";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   std::string problem;
   bool removed = false;
@@ -2404,7 +2404,7 @@ MusicxxHostManager::unregisterPluginKind(const std::string &instanceName,
   }
   if (!removed) {
     err = "unregister plugin kind: " + problem;
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   return PLUGINXX_RESULT_OK;
 }
@@ -2683,7 +2683,7 @@ void PLUGINXX_CALL capabilityCallTrampoline(
   if (holder->done) {
     holder->done(status == PLUGINXX_OPERATOR_OK
                      ? PLUGINXX_RESULT_OK
-                     : PLUGINXX_RESULT_ERR_STATE,
+                     : PLUGINXX_RESULT_ERROR_STATE,
                  text);
   }
 }
@@ -2697,7 +2697,7 @@ int32_t MusicxxHostManager::acceptCapabilityCall(const std::string &id,
                                                  std::string &problem) {
   if (id.empty() || method.empty()) {
     problem = "plugin_call: id and method must not be empty";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   // 能力全名: 官方前缀 (plugin.<pluginId>.) 缺失时由插件框架补齐
   cap = method.rfind("plugin.", 0) == 0 ? method
@@ -2705,16 +2705,16 @@ int32_t MusicxxHostManager::acceptCapabilityCall(const std::string &id,
   auto inst = resolveInstance(id);
   if (!inst) {
     problem = "plugin is not loaded: " + id;
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   const auto *entry = capabilities()->get(cap);
   if (!entry || !entry->start) {
     problem = "the plugin did not declare this capability (register it in the create transaction): " + cap;
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   if (entry->provider != inst->name) {
     problem = "capability ownership check failed (declared by plugin: " + entry->provider + ")";
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   outInst = std::move(inst);
   return PLUGINXX_RESULT_OK;
@@ -2748,7 +2748,7 @@ void MusicxxHostManager::startCapabilityCall(
       pluginxx::hostMemoryFree(callErr.data);
     }
     if (holder->done) {
-      holder->done(PLUGINXX_RESULT_ERR_STATE, message);
+      holder->done(PLUGINXX_RESULT_ERROR_STATE, message);
     }
   }
 }
@@ -2777,11 +2777,11 @@ int32_t MusicxxHostManager::pluginCall(const std::string &id,
                                        std::string &err) {
   if (!running_.load(std::memory_order_acquire)) {
     err = "plugin_call: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if (id.empty() || method.empty()) {
     err = "plugin_call: id and method must not be empty";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
 
   /// 受理判定要在框架线程上做 (实例表与能力表都归它), 但它只是几次查表:
@@ -2791,7 +2791,7 @@ int32_t MusicxxHostManager::pluginCall(const std::string &id,
     std::string cap;
     InstancePtr inst;
     std::string problem;
-    int32_t code = PLUGINXX_RESULT_ERR_TIMEOUT;
+    int32_t code = PLUGINXX_RESULT_ERROR_TIMEOUT;
   };
   auto accepted = std::make_shared<AcceptedCall>();
   auto self = shared_from_this();
@@ -2811,7 +2811,7 @@ int32_t MusicxxHostManager::pluginCall(const std::string &id,
     bool arrived = false;
     if (!slot->wait(3000, arrived) || !arrived) {
       err = "plugin_call: the plugin framework thread did not respond in time";
-      return PLUGINXX_RESULT_ERR_TIMEOUT;
+      return PLUGINXX_RESULT_ERROR_TIMEOUT;
     }
   }
   if (accepted->code != PLUGINXX_RESULT_OK) {
@@ -2847,7 +2847,7 @@ int32_t MusicxxHostManager::pluginCall(const std::string &id,
           }
           self->completeRequest(requestId,
                                 RequestOutcome::fail(
-                                    PLUGINXX_RESULT_ERR_STATE,
+                                    PLUGINXX_RESULT_ERROR_STATE,
                                     text.empty() ? std::string{"the plugin capability failed"}
                                                  : text));
         });
@@ -2865,7 +2865,7 @@ void MusicxxHostManager::pluginCall(
     std::function<void(int32_t, const std::string &)> done) {
   if (!running_.load(std::memory_order_acquire)) {
     if (done) {
-      done(PLUGINXX_RESULT_ERR_STATE, "plugin_call: host not started");
+      done(PLUGINXX_RESULT_ERROR_STATE, "plugin_call: host not started");
     }
     return;
   }
@@ -2952,7 +2952,7 @@ void MusicxxHostManager::ensureBroadcastChannel(const std::string &id) {
 int32_t MusicxxHostManager::broadcastPublish(const std::string &topic,
                                              const std::string &payloadJson) {
   if (!running_.load(std::memory_order_acquire)) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 插件框架自身没有插件命名空间: 只允许发布官方主题
   // (插件自定义主题由插件自己发布)
@@ -2960,7 +2960,7 @@ int32_t MusicxxHostManager::broadcastPublish(const std::string &topic,
     XX_LOGW(
         "[musicxx_ext] framework event publish rejected: topic `{}` must start with musicxx.",
         topic);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string payload =
       payloadJson.empty() ? std::string{"{}"} : payloadJson;
@@ -2977,7 +2977,7 @@ MusicxxHostManager::publishOnHostThread(const std::string &topic,
                                         const std::string &payloadJson) {
   const std::string fullTopic = qualifyEventTopic(topic);
   if (fullTopic.empty()) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   /// 事件计数与速率 (只统计不限制): 只有插件自定义主题才归属到插件,
   /// 官方 `musicxx.*` 主题 (插件框架/Dart 发布) 不计入任何插件的速率
@@ -2989,7 +2989,7 @@ MusicxxHostManager::publishOnHostThread(const std::string &topic,
   const int32_t rc =
       publishBroadcast(fullTopic, payload, std::string{}, &broadcastError);
   if (rc != PLUGINXX_RESULT_OK) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 被主程序 watch 的频道: 推一次值变化 (变量来源靠它刷新)
   notifyBroadcastChanged(fullTopic, payload);
@@ -3183,7 +3183,7 @@ int32_t MusicxxHostManager::statsConfig(const std::string &cfgJson,
   Json cfg = parseJsonSafe(cfgJson, &parseOk);
   if (!parseOk || !cfg.is_object()) {
     err = "stats_config: a JSON object is required";
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   if (cfg.contains("enable") && cfg["enable"].is_boolean()) {
     statsEnabled_ = cfg["enable"].get<bool>();
@@ -3211,7 +3211,7 @@ int32_t MusicxxHostManager::setConfig(const std::string &cfgJson,
   Json cfg = parseJsonSafe(cfgJson, &parseOk);
   if (!parseOk || !cfg.is_object()) {
     err = "set_config: a JSON object is required";
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   auto readString = [&cfg](const char *key, std::string &dst) {
     if (cfg.contains(key) && cfg[key].is_string()) {
@@ -3362,17 +3362,17 @@ PluginxxOperatorHandle *PLUGINXX_CALL xxNetCall(
 
 int32_t PLUGINXX_CALL xxNetCancel(const PluginxxHost *host, int64_t requestId,
                                   PluginxxString *outJson) {
-  return pluginxx::guardVtableCall(PLUGINXX_RESULT_ERR_INTERNAL, [&]() -> int32_t {
+  return pluginxx::guardVtableCall(PLUGINXX_RESULT_ERROR_INTERNAL, [&]() -> int32_t {
     auto call =
         pluginxx::enterPluginHost<MusicxxHostInstance, MusicxxHostManager>(
             host);
     if (!call.ok()) {
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
     auto mgr = call.manager();
     auto inst = call.instance();
     if (!mgr || !inst) {
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
     const std::string pluginId = MusicxxHostManager::pluginIdOf(inst->name);
     std::string result;
@@ -3387,16 +3387,16 @@ int32_t PLUGINXX_CALL xxNetCancel(const PluginxxHost *host, int64_t requestId,
   });
 }
 
-const PluginxxNetIface g_ifaceNet = {
-    /* version */ PLUGINXX_IFACE_NET_VERSION,
-    /* struct_size */ sizeof(PluginxxNetIface),
+const PluginxxNetInterface g_interfaceNet = {
+    /* version */ PLUGINXX_INTERFACE_NET_VERSION,
+    /* struct_size */ sizeof(PluginxxNetInterface),
     /* call */ xxNetCall,
     /* cancel */ xxNetCancel,
 };
 
 } // namespace
 
-const void *netIfaceForQuery() { return &g_ifaceNet; }
+const void *netInterfaceForQuery() { return &g_interfaceNet; }
 
 } // namespace extern_plugin
 } // namespace musicxx

@@ -232,7 +232,7 @@ MUSICXX_EXTERN_PLUGIN_EXPORT void MUSICXX_EXTERN_PLUGIN_CALL
 
 /// 取消一条已受理的请求（**幂等**；不推 `musicxx.request.result` 之外的东西）
 ///
-/// - 立刻以 `canceled`（`PLUGINXX_RESULT_ERR_CANCELED`，`reason = "canceled"`）收尾，
+/// - 立刻以 `canceled`（`PLUGINXX_RESULT_ERROR_CANCELED`，`reason = "canceled"`）收尾，
 ///   晚到的真实结果被丢弃（扣不住，因为请求已经结算过）；
 /// - 请求不存在 / 已经收尾过：返回 `0`（OK）且不补第二条结果 —— 调用方可以无脑重试；
 /// - 同步调用（只改请求表）；不涉及插件代码，不会阻塞。
@@ -298,7 +298,7 @@ MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
         void*                           user_data
     );
 
-/// 批量取事件 (JSON 数组字符串); 无事件返回 PLUGINXX_RESULT_ERR_TIMEOUT
+/// 批量取事件 (JSON 数组字符串); 无事件返回 PLUGINXX_RESULT_ERROR_TIMEOUT
 MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
     musicxx_extern_plugin_poll_events(
         MusicxxExternPluginHost*    h,
@@ -464,9 +464,9 @@ MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
 /* ---------- 分阶段派发 / 查询（不分阶段的符号 = impl 阶段 / 全部阶段） ---------- */
 
 /// 阶段编号（与生成头 `capability_ids.g.h` 的 `MUSICXX_CAPABILITY_PHASE_*` 一致）
-#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL   0
-#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_BEFORE 1
-#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_AFTER  2
+#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION 0
+#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_BEFORE         1
+#define MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_AFTER          2
 
 /// 按阶段派发能力 (`op = "capability.dispatch"`)
 ///

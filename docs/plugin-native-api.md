@@ -364,18 +364,18 @@ MUSICXX_PLUGIN_EXPORT(
 （表头不可用时返回 NULL / 空操作）；判断某张表能不能用时用 `pluginxx_host_vtable_usable`。
 
 `iface.*` 的每一张表都是自述「版本 + 字节长度」的结构体，判定只有两条：
-`version >= 该表的最低版本`（`MUSICXX_PLUGIN_IFACE_*_MIN_VERSION`）且
+`version >= 该表的最低版本`（`MUSICXX_PLUGIN_INTERFACE_*_MIN_VERSION`）且
 `struct_size >= 该表的基线字节数`（`..._BASELINE_SIZE`）。SDK 的 `pluginxx::queryInterface<表>(host, IID)`
 已经按它做完：拿到非空指针 = 表可用，**基线段成员全部可用**；不满足门槛时整张表返回 NULL
 （`iface.host` / `iface.ui` / `iface.net` 为 `nullptr`），按"这个能力没有"降级即可。
 
 - **表能查到 ≠ 表里每个成员都能用**：以后往表尾追加的成员要单独判
-  `pluginxx::ifaceHas<&MusicxxPluginUIIface::新成员>(iface.ui) && iface.ui->新成员`。
+  `pluginxx::interfaceHas<&MusicxxPluginUIInterface::新成员>(iface.ui) && iface.ui->新成员`。
   只判空指针会读到紧邻的另一块内存（老主程序给的表比插件期望的短）。
-- 专用表（`musicxx.host` / `musicxx.ui` / `musicxx.kind`）的 `MUSICXX_PLUGIN_IFACE_*_VERSION` /
+- 专用表（`musicxx.host` / `musicxx.ui` / `musicxx.kind`）的 `MUSICXX_PLUGIN_INTERFACE_*_VERSION` /
   `..._MIN_VERSION` / `..._BASELINE_SIZE` 与表体一起声明在 `plugin_api.h`；通用表（能力、广播、
-  网络、形态、界面）的在插件框架库的 `pluginxx/api/*.h` 里。`pluginxx::IfaceMeta` 特化跟着表走：
-  通用表的在 `pluginxx/api/iface_meta.h`，专用表的在 `plugin_kit.h`（上面两条门槛读的就是它）。
+  网络、形态、界面）的在插件框架库的 `pluginxx/api/*.h` 里。`pluginxx::InterfaceMeta` 特化跟着表走：
+  通用表的在 `pluginxx/api/interface_meta.h`，专用表的在 `plugin_kit.h`（上面两条门槛读的就是它）。
   插件不要自己造表、也不要改主程序给的表。
 - 现在的 `musicxx.host` / `musicxx.ui` / `musicxx.kind` 三张专用表都是 v1，
   基线 = 整表大小，也就是"表可用即全部成员可用"；
@@ -585,7 +585,7 @@ co_await kindRegister(R"({
 - **加载 / 卸载**：插件框架把插件目录交给登记的能力（请求
   `{"action":"load","kind","id","path","instance","version"}`），回答 `{"ok":true}` 表示接手；
   卸载同一条能力（`"action":"unload"`），也可以另给 `unloadCapability`。字段与超时见
-  `plugin_api.h` 的 `MUSICXX_PLUGIN_IFACE_KIND`。
+  `plugin_api.h` 的 `MUSICXX_PLUGIN_INTERFACE_KIND`。
 - **归属**：托管插件的能力 / UI 都是**运行器插件自己的注册**（插件框架不为它们创建实例）；
   停用 / 卸载托管插件只是转告运行器。管理页与 `plugin_list` 会把它们列成独立插件
   （带 `hosted: true` 与 `provider`）。
@@ -657,8 +657,8 @@ co_await subscribeBroadcast("musicxx.player.mpv.volume",
 ## 5.6 网络（`<应用名>.net`：HTTP / TCP / WebSocket / UDP）
 
 接口表 `<应用名>.net`（本项目是 `musicxx.net`）是插件框架的**通用表**，声明在
-`pluginxx/api/net.h`：IID `PLUGINXX_IFACE_NET`（= `PLUGINXX_APP_ID("net")`）、表体类型
-`PluginxxNetIface`（SDK 里是 `iface.net`）。实现不在本包：它是 `cxx_utilxx` 的
+`pluginxx/api/net.h`：IID `PLUGINXX_INTERFACE_NET`（= `PLUGINXX_APP_ID("net")`）、表体类型
+`PluginxxNetInterface`（SDK 里是 `iface.net`）。实现不在本包：它是 `cxx_utilxx` 的
 `utilxx::PluginNetHub`（自有网络线程）；本包只做“宿主 + 实例 → 插件 id”的解析。
 
 只有两个入口：`call`（异步操作契约：受理就返回，结果经完成回调交回）与 `cancel`。所有操作都是 `op + 参数 JSON → 结果 JSON`，op 全表、参数、

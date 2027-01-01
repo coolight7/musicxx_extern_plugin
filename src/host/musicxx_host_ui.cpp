@@ -262,22 +262,22 @@ std::string normalizeItemId(std::string_view raw, std::string_view pluginId,
 int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
                                             const MusicxxPluginUIEntrySpec &spec) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.struct_size != 0 &&
       spec.struct_size < sizeof(MusicxxPluginUIEntrySpec)) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.flags != 0) {
     XX_LOGW("[musicxx_ext] entry registration by plugin `{}`: flags must be 0", inst->name);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (inst->unloadRequested || !inst->enabled) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if (!spec.item_id.data || spec.item_id.size == 0 || !spec.type.data ||
       spec.type.size == 0) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   const std::string type{spec.type.data, static_cast<size_t>(spec.type.size)};
@@ -286,13 +286,13 @@ int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
   if (nullptr == known) {
     XX_LOGW("[musicxx_ext] entry registration by plugin `{}` rejected: unknown slot/entry `{}`", inst->name,
             type);
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   const std::string_view kindOf = known->kind;
   if (kindOf != "item" && kindOf != "selectable" && kindOf != "pageBackground") {
     XX_LOGW("[musicxx_ext] plugin `{}` registered slot `{}` through register_entry"
             " (that slot is for content)", inst->name, typeId);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
 
   bool idOk = false;
@@ -302,7 +302,7 @@ int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
   if (!idOk) {
     XX_LOGW("[musicxx_ext] entry registration by plugin `{}` of `{}` rejected: invalid namespace",
             inst->name, itemId);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
 
   std::string dataJson =
@@ -314,12 +314,12 @@ int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
   if (!validateEntryData(kindOf, dataJson, pluginId, err)) {
     XX_LOGW("[musicxx_ext] entry registration by plugin `{}` of `{}` rejected: {}", inst->name,
             itemId, err);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
 
   const auto existing = uiRegistry_.entries().find(itemId);
   if (existing != uiRegistry_.entries().end() && existing->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
 
   UiEntry entry;
@@ -347,20 +347,20 @@ int32_t MusicxxHostManager::registerUiEntry(MusicxxHostInstance *inst,
 int32_t MusicxxHostManager::unregisterUiEntry(MusicxxHostInstance *inst,
                                               std::string_view itemId) {
   if (itemId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = inst ? pluginIdOf(inst->name) : std::string{};
   bool idOk = false;
   const std::string fullId = normalizeItemId(itemId, pluginId, idOk);
   if (!idOk) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   auto it = uiRegistry_.entries().find(fullId);
   if (it == uiRegistry_.entries().end()) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   if (inst && it->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string ownerId = it->second.pluginId;
   uiRegistry_.entries().erase(it);
@@ -383,13 +383,13 @@ int32_t MusicxxHostManager::listUiEntries(MusicxxHostInstance *inst,
 int32_t MusicxxHostManager::notifyUi(MusicxxHostInstance *inst,
                                      std::string_view messageJson) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string message{messageJson};
   bool parseOk = false;
   Json data = parseJsonSafe(message, &parseOk);
   if (!parseOk || !data.is_object()) {
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   int64_t effectiveTimeout = 0;
@@ -404,23 +404,23 @@ int32_t MusicxxHostManager::registerUiContent(
     MusicxxHostInstance *inst, const MusicxxPluginUIContentSpec &spec,
     bool fromJs) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.struct_size != 0 &&
       spec.struct_size < sizeof(MusicxxPluginUIContentSpec)) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.flags != 0 || spec.min_interval_ms < 0 || !spec.generate) {
     XX_LOGW("[musicxx_ext] content registration by plugin `{}`: flags / min_interval_ms / generate "
             "is invalid", inst->name);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (inst->unloadRequested || !inst->enabled) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if (!spec.id.data || spec.id.size == 0 || !spec.slot.data ||
       spec.slot.size == 0) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   bool idOk = false;
@@ -430,25 +430,25 @@ int32_t MusicxxHostManager::registerUiContent(
   if (!idOk) {
     XX_LOGW("[musicxx_ext] content registration by plugin `{}` of `{}` rejected: invalid namespace",
             inst->name, fullId);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string shortId = pluginxx::unqualifyOwnedId(pluginId, fullId);
 
   const std::string slot = slotFullName(
       std::string_view{spec.slot.data, static_cast<size_t>(spec.slot.size)});
   if (slot.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const pluginxx::host::UiSlotDecl *known = knownSlotById(slot);
   const auto pluginSlot = uiRegistry_.pluginSlots().find(slot);
   const bool declared = pluginSlot != uiRegistry_.pluginSlots().end();
   if (nullptr == known && !declared) {
     XX_LOGW("[musicxx_ext] plugin `{}` registered content on an unknown slot `{}`", inst->name, slot);
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   if (nullptr != known && known->kind == "item") {
     XX_LOGW("[musicxx_ext] slot `{}` is an entry slot, content cannot be attached", slot);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
 
   UiContent content;
@@ -456,7 +456,7 @@ int32_t MusicxxHostManager::registerUiContent(
   if (!pluginxx::host::applyContentSpec(content, spec, &specError)) {
     XX_LOGW("[musicxx_ext] content `{}` from plugin `{}`: {}", fullId,
             inst->name, specError);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   // 依赖前缀（`scope:` / `musicxx.` / `plugin.` …）是 musicxx 自己的规则：形状已由共享
   // 规则查过，这里逐条查前缀
@@ -465,7 +465,7 @@ int32_t MusicxxHostManager::registerUiContent(
     if (!validDependency(dep, err)) {
       XX_LOGW("[musicxx_ext] content `{}` from plugin `{}` has an invalid dependency `{}`: {}",
               fullId, inst->name, dep, err);
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
   }
   content.plugin = inst->name;
@@ -477,7 +477,7 @@ int32_t MusicxxHostManager::registerUiContent(
   const auto existing = uiRegistry_.contents().find(fullId);
   if (existing != uiRegistry_.contents().end() &&
       existing->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   // 写注册表并交给内容运行时: 覆盖注册沿用上一份结果与注册顺序,
   // 已激活的槽位立刻按当前输入重新生成
@@ -494,20 +494,20 @@ int32_t MusicxxHostManager::registerUiContent(
 int32_t MusicxxHostManager::unregisterUiContent(MusicxxHostInstance *inst,
                                                 std::string_view contentId) {
   if (contentId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = inst ? pluginIdOf(inst->name) : std::string{};
   bool idOk = false;
   const std::string fullId = normalizeItemId(contentId, pluginId, idOk);
   if (!idOk) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   auto it = uiRegistry_.contents().find(fullId);
   if (it == uiRegistry_.contents().end()) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   if (inst && it->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string owner = it->second.pluginId;
   // 注册表与内容运行时一起撤掉 (已激活的槽位会推一条去掉这份内容的 `musicxx.ui.slot`)
@@ -526,27 +526,27 @@ int32_t MusicxxHostManager::pushUiContent(MusicxxHostInstance *inst,
                                           std::string_view contentId,
                                           std::string_view contentJson) {
   if (contentId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = inst ? pluginIdOf(inst->name) : std::string{};
   bool idOk = false;
   const std::string fullId = normalizeItemId(contentId, pluginId, idOk);
   if (!idOk) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   UiContent *content = findUiContent(fullId);
   if (nullptr == content) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   bool parseOk = false;
   const std::string text{contentJson};
   Json json = parseJsonSafe(text, &parseOk);
   if (!parseOk || !json.is_object()) {
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   // 只写结果: 不回调插件, 不等结果; 结果同时交给内容运行时 (挂着的槽位跟着重画)
   if (!uiHost().pushContent(fullId, text)) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   const std::string payload = uiContentPayloadJson(fullId, std::string{});
   if (!payload.empty()) {
@@ -567,12 +567,12 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
                                          std::string_view slot,
                                          std::string_view idsJson) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   const std::string slotId = slotFullName(slot);
   if (slotId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::vector<std::string> wanted;
   {
@@ -581,11 +581,11 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
       bool ok = false;
       Json parsed = parseJsonSafe(text, &ok);
       if (!ok || !parsed.is_array()) {
-        return PLUGINXX_RESULT_ERR_ARG;
+        return PLUGINXX_RESULT_ERROR_ARG;
       }
       for (const Json &item : parsed) {
         if (!item.is_string()) {
-          return PLUGINXX_RESULT_ERR_ARG;
+          return PLUGINXX_RESULT_ERROR_ARG;
         }
         wanted.push_back(item.get<std::string>());
       }
@@ -614,7 +614,7 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
     runUiGeneration(key, context, UiGenerateDone{});
     ++count;
   }
-  return count > 0 ? PLUGINXX_RESULT_OK : PLUGINXX_RESULT_ERR_NOT_FOUND;
+  return count > 0 ? PLUGINXX_RESULT_OK : PLUGINXX_RESULT_ERROR_NOT_FOUND;
 }
 
 /* ==================== 插件声明的槽位 ==================== */
@@ -622,15 +622,15 @@ int32_t MusicxxHostManager::updateUiSlot(MusicxxHostInstance *inst,
 int32_t MusicxxHostManager::defineUiSlot(MusicxxHostInstance *inst,
                                          const MusicxxPluginUISlotSpec &spec) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.struct_size != 0 &&
       spec.struct_size < sizeof(MusicxxPluginUISlotSpec)) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (spec.flags != 0 || !spec.id.data || spec.id.size == 0 || !spec.kind.data ||
       spec.kind.size == 0) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   const std::string id{spec.id.data, static_cast<size_t>(spec.id.size)};
@@ -638,20 +638,20 @@ int32_t MusicxxHostManager::defineUiSlot(MusicxxHostInstance *inst,
   if (kind != "insert" && kind != "replace") {
     XX_LOGW("[musicxx_ext] slot `{}` declared by plugin `{}` must be insert / replace",
             id, inst->name);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string prefix = "plugin." + pluginId + ".ui.";
   if (id.rfind(prefix, 0) != 0 || id.size() == prefix.size()) {
     XX_LOGW("[musicxx_ext] slot `{}` declared by plugin `{}` must be written plugin.{}.ui.<name>",
             id, inst->name, pluginId);
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   if (nullptr != knownSlotById(id)) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const auto existing = uiRegistry_.pluginSlots().find(id);
   if (existing != uiRegistry_.pluginSlots().end() && existing->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   UiPluginSlot slot;
   slot.plugin = inst->name;
@@ -673,15 +673,15 @@ int32_t MusicxxHostManager::defineUiSlot(MusicxxHostInstance *inst,
 int32_t MusicxxHostManager::undefineUiSlot(MusicxxHostInstance *inst,
                                            std::string_view slot) {
   if (!inst || slot.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = pluginIdOf(inst->name);
   auto it = uiRegistry_.pluginSlots().find(std::string{slot});
   if (it == uiRegistry_.pluginSlots().end()) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   if (it->second.pluginId != pluginId) {
-    return PLUGINXX_RESULT_ERR_PERMISSION;
+    return PLUGINXX_RESULT_ERROR_PERMISSION;
   }
   const std::string id = it->second.id;
   uiRegistry_.pluginSlots().erase(it);
@@ -729,7 +729,7 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
                                              int64_t *outRequestId) {
   const std::string fullId{contentId};
   if (fullId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   int64_t requestId = 0;
   const int32_t acceptRc = acceptRequest("ui.request", &requestId);
@@ -743,7 +743,7 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
     if (nullptr == self->findUiContent(fullId)) {
       self->completeRequest(
           requestId,
-          RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
+          RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND,
                                "no such content (" + fullId + ")", "not_found"));
       return;
     }
@@ -755,7 +755,7 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
               self->completeUiGeneration(fullId, jsonText, error);
           if (!error.empty()) {
             self->completeRequest(requestId,
-                                  RequestOutcome::fail(PLUGINXX_RESULT_ERR_STATE,
+                                  RequestOutcome::fail(PLUGINXX_RESULT_ERROR_STATE,
                                                        error, "ui_failed"));
             return;
           }
@@ -763,7 +763,7 @@ int32_t MusicxxHostManager::requestUiContent(std::string_view contentId,
             self->completeRequest(
                 requestId,
                 RequestOutcome::fail(
-                    PLUGINXX_RESULT_ERR_NOT_FOUND,
+                    PLUGINXX_RESULT_ERROR_NOT_FOUND,
                     "the plugin removed this content (" + fullId + ")",
                     "not_found"));
             return;
@@ -1223,14 +1223,14 @@ int32_t MusicxxHostManager::activateUiSlot(std::string_view argsJson,
   bool parseOk = false;
   const Json args = parseJsonSafe(std::string{argsJson}, &parseOk);
   if (!parseOk || !args.is_object()) {
-    return PLUGINXX_RESULT_ERR_JSON;
+    return PLUGINXX_RESULT_ERROR_JSON;
   }
   if (!args.contains("slot") || !args["slot"].is_string()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string slot = slotFullName(args["slot"].get<std::string>());
   if (slot.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::vector<std::string> ids;
   if (args.contains("ids") && args["ids"].is_array()) {
@@ -1336,7 +1336,7 @@ int32_t MusicxxHostManager::updateUiScope(int64_t handle,
     bool parseOk = false;
     parsed = parseJsonSafe(std::string{argsJson}, &parseOk);
     if (!parseOk || !parsed.is_object()) {
-      return PLUGINXX_RESULT_ERR_JSON;
+      return PLUGINXX_RESULT_ERROR_JSON;
     }
   }
   const auto scopeHandle =
@@ -1346,13 +1346,13 @@ int32_t MusicxxHostManager::updateUiScope(int64_t handle,
   Json scopeValues = scope != nullptr ? scope->values : Json::object();
   if (parsed.contains("args")) {
     if (!parsed["args"].is_object()) {
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
     scopeArgs = parsed["args"];
   }
   if (parsed.contains("values")) {
     if (!parsed["values"].is_object()) {
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
     scopeValues = parsed["values"];
   }
@@ -1367,7 +1367,7 @@ int32_t MusicxxHostManager::selectUiContent(std::string_view slot,
                                             std::string &outJson) {
   const std::string slotId = slotFullName(slot);
   if (slotId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string selected;
   if (!itemId.empty()) {
@@ -1396,7 +1396,7 @@ int32_t MusicxxHostManager::setUiRoute(std::string_view slot,
                                        std::string &outJson) {
   const std::string slotId = slotFullName(slot);
   if (slotId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   uiHost().setRoute(slotId, route);
   Json out;
@@ -1410,7 +1410,7 @@ int32_t MusicxxHostManager::listUiRegistrations(std::string_view slot,
                                                 std::string &outJson) {
   const std::string slotId = slotFullName(slot);
   if (slotId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const auto regs = uiHost().registrations(slotId);
   Json array = Json::array();
@@ -1453,7 +1453,7 @@ int32_t MusicxxHostManager::requestUiUpdate(std::string_view slot,
                                             std::string &outJson) {
   const std::string slotId = slotFullName(slot);
   if (slotId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::vector<std::string> ids;
   const std::string text{idsJson};
@@ -1461,12 +1461,12 @@ int32_t MusicxxHostManager::requestUiUpdate(std::string_view slot,
     bool parseOk = false;
     const Json parsed = parseJsonSafe(text, &parseOk);
     if (!parseOk || !parsed.is_array()) {
-      return PLUGINXX_RESULT_ERR_ARG;
+      return PLUGINXX_RESULT_ERROR_ARG;
     }
     const auto regs = uiHost().registrations(slotId);
     for (const Json &item : parsed) {
       if (!item.is_string()) {
-        return PLUGINXX_RESULT_ERR_ARG;
+        return PLUGINXX_RESULT_ERROR_ARG;
       }
       const std::string raw = item.get<std::string>();
       std::string full = raw;
@@ -1579,16 +1579,16 @@ PluginxxStringView uiViewOf(const std::string &text) {
 /// 表成员的业务失败原因 (kit 与脚本看到的就是这段文本)
 const char *uiReasonOf(int32_t rc) {
   switch (rc) {
-  case PLUGINXX_RESULT_ERR_ARG:
+  case PLUGINXX_RESULT_ERROR_ARG:
     return "arg";
-  case PLUGINXX_RESULT_ERR_PERMISSION:
+  case PLUGINXX_RESULT_ERROR_PERMISSION:
     return "namespace";
-  case PLUGINXX_RESULT_ERR_NOT_DECLARED:
-  case PLUGINXX_RESULT_ERR_NOT_FOUND:
+  case PLUGINXX_RESULT_ERROR_NOT_DECLARED:
+  case PLUGINXX_RESULT_ERROR_NOT_FOUND:
     return "not_found";
-  case PLUGINXX_RESULT_ERR_NO_VALUE:
+  case PLUGINXX_RESULT_ERROR_NO_VALUE:
     return "no_value";
-  case PLUGINXX_RESULT_ERR_ENDED:
+  case PLUGINXX_RESULT_ERROR_ENDED:
     return "ended";
   default:
     return "state";
@@ -1967,9 +1967,9 @@ PluginxxOperatorHandle *PLUGINXX_CALL xx_ui_notify(
       });
 }
 
-const MusicxxPluginUIIface g_ifaceUi = {
-    /* version */ MUSICXX_PLUGIN_IFACE_UI_VERSION,
-    /* struct_size */ sizeof(MusicxxPluginUIIface),
+const MusicxxPluginUIInterface g_interfaceUi = {
+    /* version */ MUSICXX_PLUGIN_INTERFACE_UI_VERSION,
+    /* struct_size */ sizeof(MusicxxPluginUIInterface),
     /* register_entry */ xx_ui_register_entry,
     /* unregister_entry */ xx_ui_unregister_entry,
     /* list_entries */ xx_ui_list_entries,
@@ -1986,7 +1986,7 @@ const MusicxxPluginUIIface g_ifaceUi = {
 
 } // namespace
 
-const void *uiIfaceForQuery() { return &g_ifaceUi; }
+const void *uiInterfaceForQuery() { return &g_interfaceUi; }
 
 } // namespace extern_plugin
 } // namespace musicxx

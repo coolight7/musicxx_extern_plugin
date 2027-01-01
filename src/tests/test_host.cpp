@@ -135,7 +135,7 @@ std::string jsonStringField(const std::string &json, const std::string &key);
 /// 提交成功后结果经 `musicxx.request.result` 事件回填。测试里等结果是允许的 ——
 /// 这里是同步测试代码, 等的东西只可能是事件, 不会互锁。
 struct CapabilityCallOutcome {
-  int32_t acceptRc = PLUGINXX_RESULT_ERR_STATE; ///< 受理码 (0 = 已受理)
+  int32_t acceptRc = PLUGINXX_RESULT_ERROR_STATE; ///< 受理码 (0 = 已受理)
   std::string acceptErr;                              ///< 受理失败原因
   int64_t requestId = 0;
   bool gotResult = false; ///< 收到结果事件 (受理成功时一定有)
@@ -609,9 +609,9 @@ int32_t replyCode(const RequestReply &reply) {
     return PLUGINXX_RESULT_OK;
   }
   if (!reply.got) {
-    return PLUGINXX_RESULT_ERR_TIMEOUT;
+    return PLUGINXX_RESULT_ERROR_TIMEOUT;
   }
-  return reply.code != 0 ? reply.code : PLUGINXX_RESULT_ERR_STATE;
+  return reply.code != 0 ? reply.code : PLUGINXX_RESULT_ERROR_STATE;
 }
 
 /// 把结果数据写进出参（失败时不碰出参，把原因写进 log）
@@ -2136,7 +2136,7 @@ void testHostBusyQueue() {
       &busyLog
   );
   const std::string busyText = take(busyLog);
-  check(busyRc == PLUGINXX_RESULT_ERR_BUSY, "队列满时加载请求回 busy");
+  check(busyRc == PLUGINXX_RESULT_ERROR_BUSY, "队列满时加载请求回 busy");
   check(busyRid == 0, "拒绝受理时不写 requestId");
   checkText(
       busyText.find("event queue is full") != std::string::npos,
@@ -2378,7 +2378,7 @@ int main(int argc, char **argv) {
     int32_t afterCount = -1;
     check(t_capability_handler_count_phase(
               host, viewCP("musicxx.player.beforePlaySong"),
-              MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL, &implCount,
+              MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION, &implCount,
               &log) == PLUGINXX_RESULT_OK &&
               implCount == 1,
           "beforePlaySong 的 impl 阶段处理器数为 1");
@@ -2396,7 +2396,7 @@ int main(int argc, char **argv) {
           "beforePlaySong 的 after 阶段处理器数为 0");
     check(t_capability_handler_count_phase(
               host, viewCP("musicxx.player.beforePlaySong"), 9, &afterCount,
-              &log) == PLUGINXX_RESULT_ERR_ARG,
+              &log) == PLUGINXX_RESULT_ERROR_ARG,
           "非法阶段编号被拒绝");
   }
 
@@ -2432,7 +2432,7 @@ int main(int argc, char **argv) {
     int32_t lyricImpl = -1;
     check(t_capability_handler_count_phase(
               host, viewCP("musicxx.lyric.load"),
-              MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL, &lyricImpl,
+              MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION, &lyricImpl,
               &log) == PLUGINXX_RESULT_OK &&
               lyricImpl == 0,
           "包装点没有 impl 阶段");
@@ -2571,7 +2571,7 @@ int main(int argc, char **argv) {
         R"({"sid":"s0","song":{"name":"广告插播 - 阶段测试"}})";
     const auto rc = t_capability_dispatch_phase(
         host, viewCP("musicxx.player.beforePlaySong"),
-        MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL, viewP(payload),
+        MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION, viewP(payload),
         MUSICXX_EXTERN_PLUGIN_DISPATCH_SYNC, 200, &out, &log);
     const std::string result = take(out);
     check(rc == PLUGINXX_RESULT_OK,
@@ -2593,7 +2593,7 @@ int main(int argc, char **argv) {
     check(t_capability_dispatch_phase(
               host, viewCP("musicxx.player.beforePlaySong"), 7, viewP(payload),
               MUSICXX_EXTERN_PLUGIN_DISPATCH_SYNC, 200, &badOut,
-              &log) == PLUGINXX_RESULT_ERR_ARG,
+              &log) == PLUGINXX_RESULT_ERROR_ARG,
           "非法阶段派发被拒绝");
     freeStr(badOut);
   }
@@ -2603,7 +2603,7 @@ int main(int argc, char **argv) {
     const PolledEvents pumped = pollEvents(host, 200);
     const std::string eventsJson = pumped.json;
     check(pumped.rc == PLUGINXX_RESULT_OK ||
-              pumped.rc == PLUGINXX_RESULT_ERR_TIMEOUT,
+              pumped.rc == PLUGINXX_RESULT_ERROR_TIMEOUT,
           "poll_events 可调用");
     check(eventsJson.find("musicxx.plugin.loaded") != std::string::npos ||
               eventsJson.find("musicxx.host.ready") != std::string::npos,
@@ -2742,7 +2742,7 @@ int main(int argc, char **argv) {
     {
       const CapabilityCallOutcome gone = callCapability(
           host, "example_native", "noSuchCapability", "{}", 1500);
-      check(gone.acceptRc == PLUGINXX_RESULT_ERR_NOT_FOUND,
+      check(gone.acceptRc == PLUGINXX_RESULT_ERROR_NOT_FOUND,
             "未声明能力: 受理阶段返回未找到");
       check(!gone.gotResult, "受理失败不推结果事件");
     }
@@ -2814,7 +2814,7 @@ int main(int argc, char **argv) {
     MusicxxExternPluginString badPubLog{};
     const auto badPubRc = t_broadcast_publish(
         host, viewCP("foo.bar"), viewCP("{}"), &badPubLog);
-    check(badPubRc == PLUGINXX_RESULT_ERR_PERMISSION,
+    check(badPubRc == PLUGINXX_RESULT_ERROR_PERMISSION,
           "broadcast_publish 非法主题被拒绝");
     freeStr(badPubLog);
 
@@ -2832,7 +2832,7 @@ int main(int argc, char **argv) {
     //
     // 所有者结束自己的一条流: 带结束回调的订阅 → 发布一个值 → 结束 → 再发布。
     // 期望: 订阅/发布/结束都是 0; 结束回调恰好一次且拿到 reason; 结束之后再发布
-    // 返回 `PLUGINXX_RESULT_ERR_ENDED` (-5)。
+    // 返回 `PLUGINXX_RESULT_ERROR_ENDED` (-5)。
     {
       const CapabilityCallOutcome endCall = callCapability(
           host, "example_native", "plugin.example_native.probe",
@@ -2853,7 +2853,7 @@ int main(int argc, char **argv) {
       check(jsonIntField(result, "streamEndReasonOk") == "1",
             "结束回调拿到 reason JSON");
       check(jsonIntField(result, "streamEndPublishAfterRc") ==
-                std::to_string(PLUGINXX_RESULT_ERR_ENDED),
+                std::to_string(PLUGINXX_RESULT_ERROR_ENDED),
             "流结束之后再发布返回 ended");
     }
 
@@ -3341,10 +3341,10 @@ int main(int argc, char **argv) {
 
     // 能力 / 事件命名空间校验 (官方 id 归应用: 应用没声明的不能注册)
     check(jsonIntField(probe, "unknownCapabilityRc") ==
-              std::to_string(PLUGINXX_RESULT_ERR_NOT_DECLARED),
+              std::to_string(PLUGINXX_RESULT_ERROR_NOT_DECLARED),
           "应用没声明的官方能力注册被拒绝（not_declared）");
     check(jsonIntField(probe, "foreignActionRc") ==
-              std::to_string(PLUGINXX_RESULT_ERR_NOT_DECLARED),
+              std::to_string(PLUGINXX_RESULT_ERROR_NOT_DECLARED),
           "没声明过的动作名（能力）被拒绝");
     check(jsonIntField(probe, "dupImplementRc") == "0",
           "同一能力覆盖式重复注册成功");
@@ -3381,7 +3381,7 @@ int main(int argc, char **argv) {
     const PolledEvents events = pollEvents(host, 500);
     const std::string eventsJson = events.json;
     check(events.rc == PLUGINXX_RESULT_OK ||
-              events.rc == PLUGINXX_RESULT_ERR_TIMEOUT,
+              events.rc == PLUGINXX_RESULT_ERROR_TIMEOUT,
           "poll_events 可调用");
     check(eventsJson.find("musicxx.capability.app.request") !=
               std::string::npos,
@@ -3404,13 +3404,13 @@ int main(int argc, char **argv) {
   {
     const CapabilityCallOutcome notLoaded =
         callCapability(host, "no_such_plugin", "probe", "{}", 2000);
-    check(notLoaded.acceptRc == PLUGINXX_RESULT_ERR_NOT_FOUND,
+    check(notLoaded.acceptRc == PLUGINXX_RESULT_ERROR_NOT_FOUND,
           "plugin_call 未加载插件返回未找到 (受理阶段, 不推事件)");
     check(notLoaded.gotResult == false, "受理失败不推结果事件");
 
     const CapabilityCallOutcome noCapability =
         callCapability(host, "example_native", "noSuchCapability", "{}", 2000);
-    check(noCapability.acceptRc == PLUGINXX_RESULT_ERR_NOT_FOUND,
+    check(noCapability.acceptRc == PLUGINXX_RESULT_ERROR_NOT_FOUND,
           "plugin_call 未声明能力返回未找到");
     check(noCapability.gotResult == false, "未声明能力也不推结果事件");
   }
@@ -3423,7 +3423,7 @@ int main(int argc, char **argv) {
         &loadLog);
     const std::string loadErr = take(loadLog);
     check(rc != PLUGINXX_RESULT_OK, "加载不存在的插件返回失败");
-    check(rc != PLUGINXX_RESULT_ERR_TIMEOUT,
+    check(rc != PLUGINXX_RESULT_ERROR_TIMEOUT,
           "失败是明确失败而非挂住超时");
     check(!loadErr.empty(), "失败原因有可读文本");
     std::printf("  [info] load-fail rc=%d log=%s\n", rc, loadErr.c_str());
@@ -4688,7 +4688,7 @@ int main(int argc, char **argv) {
         host, viewCP("example_js_broken"), viewCP("{}"), 5000, &loadLog);
     const std::string errText = take(loadLog);
     check(rc != PLUGINXX_RESULT_OK, "脚本错误的 JS 插件加载失败");
-    check(rc != PLUGINXX_RESULT_ERR_TIMEOUT,
+    check(rc != PLUGINXX_RESULT_ERROR_TIMEOUT,
           "脚本错误是明确失败而非超时");
     std::printf("  [info] example_js_broken rc=%d log=%s\n", rc,
                 errText.c_str());
@@ -4724,7 +4724,7 @@ int main(int argc, char **argv) {
         host, viewCP("example_native_bad_entry"), viewCP("{}"), 5000, &loadLog);
     const std::string errText = take(loadLog);
     check(rc != PLUGINXX_RESULT_OK, "缺 destroy 入口的库被拒绝加载");
-    check(rc != PLUGINXX_RESULT_ERR_TIMEOUT,
+    check(rc != PLUGINXX_RESULT_ERROR_TIMEOUT,
           "拒绝是明确失败而非挂住超时");
     check(errText.find("entry symbol") != std::string::npos,
           "失败原因指向缺失的入口符号");
@@ -4951,7 +4951,7 @@ int main(int argc, char **argv) {
       const int32_t readRc = t_broadcast_read(
           host, viewCP("musicxx.test.missing"), &out, &log);
       take(out);
-      check(readRc == PLUGINXX_RESULT_ERR_NOT_FOUND,
+      check(readRc == PLUGINXX_RESULT_ERROR_NOT_FOUND,
             "读未声明的频道返回未找到");
     }
 
@@ -4980,7 +4980,7 @@ int main(int argc, char **argv) {
       const int32_t readRc =
           t_broadcast_read(host, viewP(topic), &out, &log);
       take(out);
-      check(readRc == PLUGINXX_RESULT_ERR_ARG,
+      check(readRc == PLUGINXX_RESULT_ERROR_ARG,
             "没有当前值的频道读值返回参数错误");
     }
 
@@ -4988,7 +4988,7 @@ int main(int argc, char **argv) {
     {
       const int32_t rc = t_broadcast_publish(
           host, viewCP("plugin.someone.tip"), viewCP("{}"), &log);
-      check(rc == PLUGINXX_RESULT_ERR_PERMISSION,
+      check(rc == PLUGINXX_RESULT_ERROR_PERMISSION,
             "应用侧不能发布插件命名空间的频道");
     }
 

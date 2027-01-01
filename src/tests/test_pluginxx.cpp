@@ -16,7 +16,7 @@
 /// 运行: musicxx_pluginxx_test (无参数; 由 tools/build_native.ps1 -RunTests 一起跑)
 
 #include "pluginxx/api/abi.h"
-#include "pluginxx/api/iface_meta.h"
+#include "pluginxx/api/interface_meta.h"
 #include "pluginxx/api/kinds.h"
 #include "pluginxx/api/net.h"
 #include "pluginxx/api/result.h"
@@ -73,9 +73,9 @@ void *PLUGINXX_CALL fakeStart(void *, const PluginxxHost *, const PluginxxString
 void PLUGINXX_CALL fakeCancel(void *, void *) {}
 
 /// 一个只带表头的空表 (表长不足以覆盖任何成员)
-template<typename Iface>
-Iface headerOnly() {
-  Iface t{};
+template<typename Interface>
+Interface headerOnly() {
+  Interface t{};
   t.version = 1;
   t.struct_size = 8;  // 只有 version + struct_size
   return t;
@@ -100,9 +100,9 @@ void testScopeRef() {
 
 /* ==================== 接口表元信息 ==================== */
 
-template<typename Iface>
-void checkIfaceMeta(const char *name, int32_t version, int32_t minVersion,
-                    uint32_t baseline) {
+template<typename Interface>
+void checkInterfaceMeta(const char *name, int32_t version, int32_t minVersion,
+                        uint32_t baseline) {
   char what[160];
   std::snprintf(what, sizeof(what), "%s: 最低版本不高于当前版本 (%d <= %d)",
                 name, minVersion, version);
@@ -112,90 +112,90 @@ void checkIfaceMeta(const char *name, int32_t version, int32_t minVersion,
                 name, baseline);
   check(baseline >= 8u, what);
 
-  // IfaceMeta 的特化必须与表头声明的常量一致, 否则判定门槛会和头文件说的不是一件事
-  std::snprintf(what, sizeof(what), "%s: IfaceMeta 的基线等于表头常量", name);
-  check(pluginxx::IfaceMeta<Iface>::baseline_size == baseline, what);
+  // InterfaceMeta 的特化必须与表头声明的常量一致, 否则判定门槛会和头文件说的不是一件事
+  std::snprintf(what, sizeof(what), "%s: InterfaceMeta 的基线等于表头常量", name);
+  check(pluginxx::InterfaceMeta<Interface>::baseline_size == baseline, what);
 
-  std::snprintf(what, sizeof(what), "%s: IfaceMeta 的最低版本等于表头常量", name);
-  check(pluginxx::IfaceMeta<Iface>::min_version == minVersion, what);
+  std::snprintf(what, sizeof(what), "%s: InterfaceMeta 的最低版本等于表头常量", name);
+  check(pluginxx::InterfaceMeta<Interface>::min_version == minVersion, what);
 
   // 追加成员是往表尾加的: 基线必须能落在表内
   std::snprintf(what, sizeof(what), "%s: 基线不超过完整表长 (%u <= %zu)",
-                name, baseline, sizeof(Iface));
-  check(baseline <= sizeof(Iface), what);
+                name, baseline, sizeof(Interface));
+  check(baseline <= sizeof(Interface), what);
 }
 
-void testIfaceMeta() {
+void testInterfaceMeta() {
   std::printf("\n-- 接口表元信息\n");
-  checkIfaceMeta<PluginxxBroadcastsIface>("broadcasts",
-                                          PLUGINXX_IFACE_BROADCASTS_VERSION,
-                                          PLUGINXX_IFACE_BROADCASTS_MIN_VERSION,
-                                          PLUGINXX_IFACE_BROADCASTS_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxCapabilitiesIface>(
-      "capabilities", PLUGINXX_IFACE_CAPABILITIES_VERSION,
-      PLUGINXX_IFACE_CAPABILITIES_MIN_VERSION,
-      PLUGINXX_IFACE_CAPABILITIES_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxSchedulerIface>("scheduler",
-                                         PLUGINXX_IFACE_SCHEDULER_VERSION,
-                                         PLUGINXX_IFACE_SCHEDULER_MIN_VERSION,
-                                         PLUGINXX_IFACE_SCHEDULER_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxPluginsIface>("plugins", PLUGINXX_IFACE_PLUGINS_VERSION,
-                                       PLUGINXX_IFACE_PLUGINS_MIN_VERSION,
-                                       PLUGINXX_IFACE_PLUGINS_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxConfigIface>("config", PLUGINXX_IFACE_CONFIG_VERSION,
-                                      PLUGINXX_IFACE_CONFIG_MIN_VERSION,
-                                      PLUGINXX_IFACE_CONFIG_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxCancelIface>("cancel", PLUGINXX_IFACE_CANCEL_VERSION,
-                                      PLUGINXX_IFACE_CANCEL_MIN_VERSION,
-                                      PLUGINXX_IFACE_CANCEL_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxJsonIface>("json", PLUGINXX_IFACE_JSON_VERSION,
-                                    PLUGINXX_IFACE_JSON_MIN_VERSION,
-                                    PLUGINXX_IFACE_JSON_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxLogIface>("log", PLUGINXX_IFACE_LOG_VERSION,
-                                   PLUGINXX_IFACE_LOG_MIN_VERSION,
-                                   PLUGINXX_IFACE_LOG_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxTasksIface>("tasks", PLUGINXX_IFACE_TASKS_VERSION,
-                                     PLUGINXX_IFACE_TASKS_MIN_VERSION,
-                                     PLUGINXX_IFACE_TASKS_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxKindIface>("kind", PLUGINXX_IFACE_KIND_VERSION,
-                                    PLUGINXX_IFACE_KIND_MIN_VERSION,
-                                    PLUGINXX_IFACE_KIND_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxNetIface>("net", PLUGINXX_IFACE_NET_VERSION,
-                                   PLUGINXX_IFACE_NET_MIN_VERSION,
-                                   PLUGINXX_IFACE_NET_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxUiIface>("ui", PLUGINXX_IFACE_UI_VERSION,
-                                  PLUGINXX_IFACE_UI_MIN_VERSION,
-                                  PLUGINXX_IFACE_UI_BASELINE_SIZE);
-  checkIfaceMeta<PluginxxHostVtable>("host_vtable", PLUGINXX_HOST_VTABLE_VERSION,
-                                     PLUGINXX_HOST_VTABLE_MIN_VERSION,
-                                     PLUGINXX_HOST_VTABLE_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxBroadcastsInterface>("broadcasts",
+                                                  PLUGINXX_INTERFACE_BROADCASTS_VERSION,
+                                                  PLUGINXX_INTERFACE_BROADCASTS_MIN_VERSION,
+                                                  PLUGINXX_INTERFACE_BROADCASTS_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxCapabilitiesInterface>(
+                                                    "capabilities", PLUGINXX_INTERFACE_CAPABILITIES_VERSION,
+                                                    PLUGINXX_INTERFACE_CAPABILITIES_MIN_VERSION,
+                                                    PLUGINXX_INTERFACE_CAPABILITIES_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxSchedulerInterface>("scheduler",
+                                                 PLUGINXX_INTERFACE_SCHEDULER_VERSION,
+                                                 PLUGINXX_INTERFACE_SCHEDULER_MIN_VERSION,
+                                                 PLUGINXX_INTERFACE_SCHEDULER_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxPluginsInterface>("plugins", PLUGINXX_INTERFACE_PLUGINS_VERSION,
+                                               PLUGINXX_INTERFACE_PLUGINS_MIN_VERSION,
+                                               PLUGINXX_INTERFACE_PLUGINS_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxConfigInterface>("config", PLUGINXX_INTERFACE_CONFIG_VERSION,
+                                              PLUGINXX_INTERFACE_CONFIG_MIN_VERSION,
+                                              PLUGINXX_INTERFACE_CONFIG_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxCancelInterface>("cancel", PLUGINXX_INTERFACE_CANCEL_VERSION,
+                                              PLUGINXX_INTERFACE_CANCEL_MIN_VERSION,
+                                              PLUGINXX_INTERFACE_CANCEL_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxJsonInterface>("json", PLUGINXX_INTERFACE_JSON_VERSION,
+                                            PLUGINXX_INTERFACE_JSON_MIN_VERSION,
+                                            PLUGINXX_INTERFACE_JSON_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxLogInterface>("log", PLUGINXX_INTERFACE_LOG_VERSION,
+                                           PLUGINXX_INTERFACE_LOG_MIN_VERSION,
+                                           PLUGINXX_INTERFACE_LOG_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxTasksInterface>("tasks", PLUGINXX_INTERFACE_TASKS_VERSION,
+                                             PLUGINXX_INTERFACE_TASKS_MIN_VERSION,
+                                             PLUGINXX_INTERFACE_TASKS_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxKindInterface>("kind", PLUGINXX_INTERFACE_KIND_VERSION,
+                                            PLUGINXX_INTERFACE_KIND_MIN_VERSION,
+                                            PLUGINXX_INTERFACE_KIND_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxNetInterface>("net", PLUGINXX_INTERFACE_NET_VERSION,
+                                           PLUGINXX_INTERFACE_NET_MIN_VERSION,
+                                           PLUGINXX_INTERFACE_NET_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxUiInterface>("ui", PLUGINXX_INTERFACE_UI_VERSION,
+                                          PLUGINXX_INTERFACE_UI_MIN_VERSION,
+                                          PLUGINXX_INTERFACE_UI_BASELINE_SIZE);
+  checkInterfaceMeta<PluginxxHostVtable>("host_vtable", PLUGINXX_HOST_VTABLE_VERSION,
+                                         PLUGINXX_HOST_VTABLE_MIN_VERSION,
+                                         PLUGINXX_HOST_VTABLE_BASELINE_SIZE);
 
   // 成员结束偏移: 偏移 + 成员大小
   const uint32_t logEnd =
-      pluginxx::memberEndOffset<&PluginxxLogIface::log, PluginxxLogIface>();
-  check(logEnd == offsetof(PluginxxLogIface, log) + sizeof(void *),
+      pluginxx::memberEndOffset<&PluginxxLogInterface::log, PluginxxLogInterface>();
+  check(logEnd == offsetof(PluginxxLogInterface, log) + sizeof(void *),
         "memberEndOffset = 成员偏移 + 成员大小");
-  check(logEnd == sizeof(PluginxxLogIface), "log 表只有表头与这一个成员");
+  check(logEnd == sizeof(PluginxxLogInterface), "log 表只有表头与这一个成员");
 
   // 追加成员判定: 表长不够时不能读那个成员
-  check(!pluginxx::ifaceHas<&PluginxxLogIface::log, PluginxxLogIface>(nullptr),
-        "ifaceHas: 空表判为没有该成员");
-  PluginxxLogIface shortTable = headerOnly<PluginxxLogIface>();
-  check(!pluginxx::ifaceHas<&PluginxxLogIface::log, PluginxxLogIface>(&shortTable),
-        "ifaceHas: 表长不足判为没有该成员");
-  PluginxxLogIface fullTable{};
-  fullTable.version = PLUGINXX_IFACE_LOG_VERSION;
-  fullTable.struct_size = sizeof(PluginxxLogIface);
-  check(pluginxx::ifaceHas<&PluginxxLogIface::log, PluginxxLogIface>(&fullTable),
-        "ifaceHas: 完整表判为有该成员");
+  check(!pluginxx::interfaceHas<&PluginxxLogInterface::log, PluginxxLogInterface>(nullptr),
+        "interfaceHas: 空表判为没有该成员");
+  PluginxxLogInterface shortTable = headerOnly<PluginxxLogInterface>();
+  check(!pluginxx::interfaceHas<&PluginxxLogInterface::log, PluginxxLogInterface>(&shortTable),
+        "interfaceHas: 表长不足判为没有该成员");
+  PluginxxLogInterface fullTable{};
+  fullTable.version = PLUGINXX_INTERFACE_LOG_VERSION;
+  fullTable.struct_size = sizeof(PluginxxLogInterface);
+  check(pluginxx::interfaceHas<&PluginxxLogInterface::log, PluginxxLogInterface>(&fullTable),
+        "interfaceHas: 完整表判为有该成员");
 
   // 语义档位判定
-  check(!pluginxx::ifaceHasVersion<PluginxxLogIface>(nullptr, 1),
-        "ifaceHasVersion: 空表判为不满足");
-  check(pluginxx::ifaceHasVersion<PluginxxLogIface>(&fullTable, 1),
-        "ifaceHasVersion: 达到档位");
-  check(!pluginxx::ifaceHasVersion<PluginxxLogIface>(&fullTable, 99),
-        "ifaceHasVersion: 未达到档位");
+  check(!pluginxx::interfaceHasVersion<PluginxxLogInterface>(nullptr, 1),
+        "interfaceHasVersion: 空表判为不满足");
+  check(pluginxx::interfaceHasVersion<PluginxxLogInterface>(&fullTable, 1),
+        "interfaceHasVersion: 达到档位");
+  check(!pluginxx::interfaceHasVersion<PluginxxLogInterface>(&fullTable, 99),
+        "interfaceHasVersion: 未达到档位");
 }
 
 /* ==================== 核心表表头 ==================== */
@@ -223,16 +223,16 @@ void testHostVtableHeader() {
         "核心表: 成员从表头之后开始");
   check(PLUGINXX_HOST_VTABLE_BASELINE_SIZE == sizeof(PluginxxHostVtable),
         "核心表: 基线 = 整表长");
-  check(pluginxx::IfaceMeta<PluginxxHostVtable>::baseline_size ==
+  check(pluginxx::InterfaceMeta<PluginxxHostVtable>::baseline_size ==
             PLUGINXX_HOST_VTABLE_BASELINE_SIZE,
-        "核心表: IfaceMeta 与表头常量一致");
+        "核心表: InterfaceMeta 与表头常量一致");
 
   PluginxxHostVtable shortTable{};
   shortTable.version = PLUGINXX_HOST_VTABLE_VERSION;
   shortTable.struct_size = 8; // 只有表头
   check(!pluginxx_host_vtable_usable(&shortTable),
         "核心表: 表长不足基线判为不可用");
-  check(!pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(&shortTable),
+  check(!pluginxx::interfaceHas<&PluginxxHostVtable::query_interface>(&shortTable),
         "核心表: 短表不覆盖成员");
 
   PluginxxHostVtable oldTable{};
@@ -248,9 +248,9 @@ void testHostVtableHeader() {
   fullTable.free = &fakeVtableFree;
   fullTable.query_interface = &fakeVtableQuery;
   check(pluginxx_host_vtable_usable(&fullTable), "核心表: 完整表头判为可用");
-  check(pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(&fullTable),
+  check(pluginxx::interfaceHas<&PluginxxHostVtable::query_interface>(&fullTable),
         "核心表: 完整表覆盖成员");
-  check(!pluginxx::ifaceHas<&PluginxxHostVtable::query_interface>(
+  check(!pluginxx::interfaceHas<&PluginxxHostVtable::query_interface>(
             static_cast<const PluginxxHostVtable *>(nullptr)),
         "核心表: 空表判为没有成员");
 
@@ -992,7 +992,7 @@ bool cppIdNamespaced(const char *id) {
 /// 一条能力声明的编码自洽（与 tools/capabilities.def.json 的校验规则一致）
 bool cppCapabilityConsistent(const MusicxxCapabilityDecl &decl) {
   const bool openForImpl =
-      (decl.phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPL) != 0;
+      (decl.phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION) != 0;
   // 通道位掩码只用声明的三位
   if ((decl.channels & (MUSICXX_CAPABILITY_CHANNEL_CLI |
                         MUSICXX_CAPABILITY_CHANNEL_MCP |
@@ -1001,11 +1001,11 @@ bool cppCapabilityConsistent(const MusicxxCapabilityDecl &decl) {
   }
   // 不开放实现时只有一个槽位、没有合并策略
   if (!openForImpl &&
-      (decl.impls != MUSICXX_CAPABILITY_IMPLS_ONE || decl.merge != 0)) {
+      (decl.impls != MUSICXX_CAPABILITY_IMPLEMENTATIONS_ONE || decl.merge != 0)) {
     return false;
   }
   // 多实现共存时必须写合并策略
-  if (openForImpl && decl.impls == MUSICXX_CAPABILITY_IMPLS_MANY &&
+  if (openForImpl && decl.impls == MUSICXX_CAPABILITY_IMPLEMENTATIONS_MANY &&
       decl.merge != MUSICXX_CAPABILITY_MERGE_FIRST &&
       decl.merge != MUSICXX_CAPABILITY_MERGE_VETO) {
     return false;
@@ -1076,20 +1076,20 @@ void testCapabilityDeclarations() {
     };
     const CodeRow rows[] = {
         {PLUGINXX_RESULT_OK, "ok", "ok"},
-        {PLUGINXX_RESULT_ERR_ARG, "invalid_argument", "general"},
-        {PLUGINXX_RESULT_ERR_STATE, "invalid_state", "general"},
-        {PLUGINXX_RESULT_ERR_JSON, "invalid_json", "general"},
-        {PLUGINXX_RESULT_ERR_NOT_FOUND, "not_found", "general"},
-        {PLUGINXX_RESULT_ERR_TIMEOUT, "timeout", "general"},
-        {PLUGINXX_RESULT_ERR_PERMISSION, "permission_denied", "general"},
-        {PLUGINXX_RESULT_ERR_BUSY, "busy", "general"},
-        {PLUGINXX_RESULT_ERR_NO_MEMORY, "out_of_memory", "general"},
-        {PLUGINXX_RESULT_ERR_NOT_DECLARED, "not_declared", "broadcast"},
-        {PLUGINXX_RESULT_ERR_NO_VALUE, "no_value", "broadcast"},
-        {PLUGINXX_RESULT_ERR_ENDED, "ended", "broadcast"},
-        {PLUGINXX_RESULT_ERR_NOT_OWNER, "not_owner", "broadcast"},
-        {PLUGINXX_RESULT_ERR_NOT_READY, "not_ready", "lifecycle"},
-        {PLUGINXX_RESULT_ERR_INTERNAL, "internal", "internal"},
+        {PLUGINXX_RESULT_ERROR_ARG, "invalid_argument", "general"},
+        {PLUGINXX_RESULT_ERROR_STATE, "invalid_state", "general"},
+        {PLUGINXX_RESULT_ERROR_JSON, "invalid_json", "general"},
+        {PLUGINXX_RESULT_ERROR_NOT_FOUND, "not_found", "general"},
+        {PLUGINXX_RESULT_ERROR_TIMEOUT, "timeout", "general"},
+        {PLUGINXX_RESULT_ERROR_PERMISSION, "permission_denied", "general"},
+        {PLUGINXX_RESULT_ERROR_BUSY, "busy", "general"},
+        {PLUGINXX_RESULT_ERROR_NO_MEMORY, "out_of_memory", "general"},
+        {PLUGINXX_RESULT_ERROR_NOT_DECLARED, "not_declared", "broadcast"},
+        {PLUGINXX_RESULT_ERROR_NO_VALUE, "no_value", "broadcast"},
+        {PLUGINXX_RESULT_ERROR_ENDED, "ended", "broadcast"},
+        {PLUGINXX_RESULT_ERROR_NOT_OWNER, "not_owner", "broadcast"},
+        {PLUGINXX_RESULT_ERROR_NOT_READY, "not_ready", "lifecycle"},
+        {PLUGINXX_RESULT_ERROR_INTERNAL, "internal", "internal"},
     };
     bool namesOk  = true;
     bool catsOk   = true;
@@ -1128,11 +1128,11 @@ void testCapabilityDeclarations() {
   const MusicxxCapabilityDecl *seek =
       musicxxCapabilityDeclOf("musicxx.player.seek");
   check(seek != nullptr, "查得到 musicxx.player.seek");
-  check(seek && seek->impls == MUSICXX_CAPABILITY_IMPLS_ONE &&
+  check(seek && seek->impls == MUSICXX_CAPABILITY_IMPLEMENTATIONS_ONE &&
             seek->merge == 0 && // 0 = 不适用（固定实现没有实现链可合）
             seek->timeout_ms == 500,
         "seek：实现固定（one、无合并策略）+ 500 ms");
-  check(seek && (seek->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPL) == 0 &&
+  check(seek && (seek->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION) == 0 &&
             (seek->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_BEFORE) != 0 &&
             (seek->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_AFTER) != 0,
         "seek：只开放 before 与 after（impl 注册被拒）");
@@ -1431,7 +1431,7 @@ int main() {
               PLUGINXX_API_VERSION, PLUGINXX_MIN_API_VERSION);
 
   testScopeRef();
-  testIfaceMeta();
+  testInterfaceMeta();
   testHostVtableHeader();
   testCapabilityRegistry();
   testCapabilityChainHelpers();

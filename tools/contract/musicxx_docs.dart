@@ -303,7 +303,7 @@ String generateBroadcastDoc(CapabilityContract contract) {
     ..writeln()
     ..writeln(
       '频道可以表示一段有限的东西（一次任务的结果流、一次会话的通知流）。所有者可以把它**结束**：'
-      '结束之后发布返回 `-5`（`PLUGINXX_RESULT_ERR_ENDED`）、读不到当前值、全部订阅先用 reason JSON '
+      '结束之后发布返回 `-5`（`PLUGINXX_RESULT_ERROR_ENDED`）、读不到当前值、全部订阅先用 reason JSON '
       '回调一次再摘掉；再次声明同一个 id = 开一条新流（清掉结束标记与缓存）。',
     )
     ..writeln()

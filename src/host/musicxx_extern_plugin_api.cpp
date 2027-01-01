@@ -131,7 +131,7 @@ MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
 musicxx_extern_plugin_strdup_n(const MusicxxExternPluginStringView *src,
                                MusicxxExternPluginString *out) {
   if (!src || !out) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   setOut(out, std::string_view{src->data ? src->data : "",
                                static_cast<size_t>(src->size)});
@@ -168,7 +168,7 @@ musicxx_extern_plugin_result_name(int32_t code) {
 MUSICXX_EXTERN_PLUGIN_EXPORT int32_t MUSICXX_EXTERN_PLUGIN_CALL
 musicxx_extern_plugin_version(MusicxxExternPluginString *out) {
   if (!out) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   setOut(out, kHostVersion);
   return PLUGINXX_RESULT_OK;
@@ -212,10 +212,10 @@ musicxx_extern_plugin_host_start(MusicxxExternPluginHost *h,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "host_start: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   return pluginxx::guardCall([log](std::string_view msg) { setErr(log, msg); },
-                             PLUGINXX_RESULT_ERR_INTERNAL,
+                             PLUGINXX_RESULT_ERROR_INTERNAL,
                              [&]() -> int32_t {
                                int64_t requestId = 0;
                                const int32_t acceptRc =
@@ -253,10 +253,10 @@ musicxx_extern_plugin_host_shutdown(MusicxxExternPluginHost *h,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "host_shutdown: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   return pluginxx::guardCall([log](std::string_view msg) { setErr(log, msg); },
-                             PLUGINXX_RESULT_ERR_INTERNAL,
+                             PLUGINXX_RESULT_ERROR_INTERNAL,
                              [&]() -> int32_t {
                                int64_t requestId = 0;
                                const int32_t acceptRc = handle->manager->acceptRequest(
@@ -311,7 +311,7 @@ musicxx_extern_plugin_set_language(MusicxxExternPluginHost *h,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "set_language: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string langText = viewToStd(lang);
   auto mgr = handle->manager;
@@ -332,7 +332,7 @@ musicxx_extern_plugin_set_config(MusicxxExternPluginHost *h,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "set_config: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto mgr = handle->manager;
   std::string text = viewToStd(json);
@@ -359,7 +359,7 @@ musicxx_extern_plugin_set_app_capabilities(
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "set_app_capabilities: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto mgr = handle->manager;
   std::string text = viewToStd(json);
@@ -388,11 +388,11 @@ musicxx_extern_plugin_request_cancel(MusicxxExternPluginHost *h,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager) {
     setErr(log, "request_cancel: invalid handle");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (request_id <= 0) {
     setErr(log, "request_cancel: invalid request id");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   /// 幂等: 请求不存在 / 已经收尾过都算取消成功, 只是不会多推一条结果
   handle->manager->cancelRequest(request_id);
@@ -407,7 +407,7 @@ musicxx_extern_plugin_set_wake_callback(MusicxxExternPluginHost *h,
                                         void *user_data) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   handle->manager->setWake(fn, user_data);
   return PLUGINXX_RESULT_OK;
@@ -420,7 +420,7 @@ musicxx_extern_plugin_poll_events(MusicxxExternPluginHost *h, int32_t max_count,
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_json) {
     setErr(log, "poll_events: invalid argument");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string json;
   const int32_t rc = handle->manager->pollEvents(max_count, json);
@@ -428,7 +428,7 @@ musicxx_extern_plugin_poll_events(MusicxxExternPluginHost *h, int32_t max_count,
     return rc;
   }
   if (json.empty()) {
-    return PLUGINXX_RESULT_ERR_TIMEOUT; ///< 无事件
+    return PLUGINXX_RESULT_ERROR_TIMEOUT; ///< 无事件
   }
   setOut(out_json, json);
   return PLUGINXX_RESULT_OK;
@@ -442,7 +442,7 @@ musicxx_extern_plugin_plugin_scan(MusicxxExternPluginHost *h,
                                   MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto mgr = handle->manager;
   return mgr->submitOnHostThread(
@@ -468,12 +468,12 @@ musicxx_extern_plugin_plugin_inspect(MusicxxExternPluginHost *h,
                                      MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !dir || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string dirText = viewToStd(dir);
   if (dirText.empty()) {
     setErr(log, "plugin_inspect: dir must not be empty");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string osText = viewToStd(os);
   const std::string archText = viewToStd(arch);
@@ -500,7 +500,7 @@ musicxx_extern_plugin_plugin_list(MusicxxExternPluginHost *h,
                                   MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -524,7 +524,7 @@ musicxx_extern_plugin_plugin_load(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc = handle->manager->loadPlugin(
@@ -542,7 +542,7 @@ musicxx_extern_plugin_plugin_enable(MusicxxExternPluginHost *h,
                                     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc =
@@ -560,7 +560,7 @@ musicxx_extern_plugin_plugin_disable(MusicxxExternPluginHost *h,
                                      MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc =
@@ -578,7 +578,7 @@ musicxx_extern_plugin_plugin_unload(MusicxxExternPluginHost *h,
                                     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc =
@@ -596,7 +596,7 @@ musicxx_extern_plugin_plugin_reload(MusicxxExternPluginHost *h,
                                     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc =
@@ -614,7 +614,7 @@ musicxx_extern_plugin_plugin_set_args(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto mgr = handle->manager;
   const std::string idText = viewToStd(id);
@@ -638,7 +638,7 @@ musicxx_extern_plugin_plugin_get_config_path(
     int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -666,7 +666,7 @@ musicxx_extern_plugin_plugin_call(
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
     setErr(log, "plugin_call: invalid argument");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc = handle->manager->pluginCall(
@@ -688,7 +688,7 @@ musicxx_extern_plugin_capability_dispatch(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !capability_id || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc = handle->manager->dispatchCapability(
@@ -705,7 +705,7 @@ musicxx_extern_plugin_capability_stats(MusicxxExternPluginHost *h,
                                        MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -728,7 +728,7 @@ musicxx_extern_plugin_capability_handlers(
     int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !capability_id || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -753,12 +753,12 @@ musicxx_extern_plugin_capability_dispatch_phase(
     int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !capability_id || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
-  if (phase < MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPL ||
+  if (phase < MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_IMPLEMENTATION ||
       phase > MUSICXX_EXTERN_PLUGIN_CAPABILITY_PHASE_AFTER) {
     setErr(log, "capability dispatch: invalid phase");
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string err;
   const int32_t rc = handle->manager->dispatchCapabilityPhase(
@@ -776,7 +776,7 @@ musicxx_extern_plugin_capability_handlers_phase(
     int32_t phase, int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !capability_id || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -803,7 +803,7 @@ musicxx_extern_plugin_capability_app_respond(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -842,7 +842,7 @@ musicxx_extern_plugin_broadcast_publish(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !topic || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -875,7 +875,7 @@ musicxx_extern_plugin_broadcast_read(MusicxxExternPluginHost *h,
                                      MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !id || !id->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -889,11 +889,11 @@ musicxx_extern_plugin_broadcast_read(MusicxxExternPluginHost *h,
           return RequestOutcome::ok(value);
         }
         if (!mgr->broadcasts()->declares(idText)) {
-          return RequestOutcome::fail(PLUGINXX_RESULT_ERR_NOT_FOUND,
+          return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_NOT_FOUND,
                                       "broadcast channel is not declared (" + idText + ")",
                                       "not_declared");
         }
-        return RequestOutcome::fail(PLUGINXX_RESULT_ERR_ARG,
+        return RequestOutcome::fail(PLUGINXX_RESULT_ERROR_ARG,
                                     "broadcast channel has no current value (" + idText + ")",
                                     "no_value");
       },
@@ -907,7 +907,7 @@ musicxx_extern_plugin_broadcast_list(MusicxxExternPluginHost *h,
                                      MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -928,7 +928,7 @@ musicxx_extern_plugin_ui_snapshot(MusicxxExternPluginHost *h,
                                   MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -951,7 +951,7 @@ musicxx_extern_plugin_ui_contents(MusicxxExternPluginHost *h,
                                   MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -974,7 +974,7 @@ musicxx_extern_plugin_ui_slots(MusicxxExternPluginHost *h,
                                MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -999,13 +999,13 @@ musicxx_extern_plugin_ui_request(MusicxxExternPluginHost *h,
                                  MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !id || !id->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string contentId = viewToStd(id);
   const std::string context = viewToStd(context_json);
   const int32_t rc = handle->manager->requestUiContent(contentId, context,
                                                        out_request_id);
-  if (rc == PLUGINXX_RESULT_ERR_NOT_FOUND) {
+  if (rc == PLUGINXX_RESULT_ERROR_NOT_FOUND) {
     setErr(log, "ui_request: no such content (" + contentId + ")");
     return rc;
   }
@@ -1022,7 +1022,7 @@ musicxx_extern_plugin_ui_activate(
     int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1047,7 +1047,7 @@ musicxx_extern_plugin_ui_deactivate(MusicxxExternPluginHost *h,
                                     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1070,7 +1070,7 @@ musicxx_extern_plugin_ui_update_scope(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1097,7 +1097,7 @@ musicxx_extern_plugin_ui_set_selected(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1126,7 +1126,7 @@ musicxx_extern_plugin_ui_set_route(MusicxxExternPluginHost *h,
                                    MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1152,7 +1152,7 @@ musicxx_extern_plugin_ui_registrations(
     int64_t *out_request_id, MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1178,7 +1178,7 @@ musicxx_extern_plugin_ui_request_update(
     MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !slot || !slot->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1205,7 +1205,7 @@ musicxx_extern_plugin_broadcast_watch(MusicxxExternPluginHost *h,
                                       MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !id || !id->data || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1231,7 +1231,7 @@ musicxx_extern_plugin_log(MusicxxExternPluginHost *h, int32_t level,
                           MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1251,7 +1251,7 @@ musicxx_extern_plugin_debug_info(MusicxxExternPluginHost *h,
                                  MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1275,7 +1275,7 @@ musicxx_extern_plugin_stats(MusicxxExternPluginHost *h,
                             MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;
@@ -1301,7 +1301,7 @@ musicxx_extern_plugin_stats_config(MusicxxExternPluginHost *h,
                                    MusicxxExternPluginString *log) {
   auto *handle = asHandle(h);
   if (!handle || !handle->manager || !out_request_id) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   (void)log;
   auto mgr = handle->manager;

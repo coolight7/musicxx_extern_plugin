@@ -202,7 +202,7 @@ my_plugin/
 14. **验证用真机/真实环境**：插件框架不限制内存 / 网络 / 数量，只做自我保护（事件队列上限、能力调用超时）；有问题先看日志。
 15. **接口表只读不造**：`iface.*` 的表由主程序提供，能不能用由 SDK 按「`version >= 最低版本` 且
     `struct_size >= 基线字节数`」判好（拿到 `nullptr` = 这个能力没有）。以后往**表尾追加**的成员要先用
-    `pluginxx::ifaceHas<&表::成员>(t)` 判一下再取值 —— 老主程序给的表比插件期望的短，只判空指针会读到紧邻的另一块内存。
+    `pluginxx::interfaceHas<&表::成员>(t)` 判一下再取值 —— 老主程序给的表比插件期望的短，只判空指针会读到紧邻的另一块内存。
     见 `docs/plugin-native-api.md` §4.1。
 16. **动态库能不能加载由系统决定**：桌面端与 Android 从应用包 / APK 里加载插件框架库，用户装在应用数据目录里的
     动态库插件可能被系统拒绝（Android 7+ 的动态链接器命名空间、iOS 的签名校验：库必须在应用包内、且与主程序
@@ -383,9 +383,9 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
   以及界面描述层子模块生成的头文件 / Dart / JS。它们都能由工具重跑。
 - **接口表的"四件"只在一处**：每张表的 IID + `X_VERSION` + `X_MIN_VERSION` + `X_BASELINE_SIZE` 与表体写在同一处
   —— musicxx 专用表在 `src/sdk/include/musicxx/plugin/api/plugin_api.h`，通用表在子模块
-  `cxx_pluginxx` 的 `pluginxx/api/{tables,kinds,net,ui}.h`；`pluginxx::IfaceMeta` 特化**跟着表走**
-  （通用表在 `pluginxx/api/iface_meta.h`，专用表在 `plugin_kit.h`；漏了会退回"整表必须齐全"的默认判定）。
-  往表尾追加成员时 `X_VERSION` +1、基线不动，调用点改用 `pluginxx::ifaceHas`；重排成员 / 改签名 / 删成员
+  `cxx_pluginxx` 的 `pluginxx/api/{tables,kinds,net,ui}.h`；`pluginxx::InterfaceMeta` 特化**跟着表走**
+  （通用表在 `pluginxx/api/interface_meta.h`，专用表在 `plugin_kit.h`；漏了会退回"整表必须齐全"的默认判定）。
+  往表尾追加成员时 `X_VERSION` +1、基线不动，调用点改用 `pluginxx::interfaceHas`；重排成员 / 改签名 / 删成员
   一律换新 IID（大小不变，门槛挡不住）。核心 vtable（`PluginxxHostVtable`）同一套：表头
   `struct_size` + `version` 在最前，插件侧只经 `pluginxx_host_alloc` / `pluginxx_host_free` /
   `pluginxx_host_query_interface` 访问，不要直接解 `host->vtable->…`。
@@ -419,7 +419,7 @@ pwsh -NoProfile -File tools/build_examples.ps1 -PackOut D:/out              # �
   构建与打包走 `tools/build_examples.ps1`（Linux/macOS：`./tools/build_examples.sh`；插件框架本身默认不构建它们，见下一条）。
 - **插件网络能力**的实现在 `cxx_utilxx`（`utilxx/plugin_net_hub.{h,cpp}`：独立网络线程；服务表 / 连接表 /
   HTTP 待回答表都在网络线程），接口表 `<应用名>.net` 声明在 `pluginxx/api/net.h`，op 常量在
-  `pluginxx/net/ops.h`；本包只在 `src/host/musicxx_host.cpp` 的 `netIfaceForQuery` 里做
+  `pluginxx/net/ops.h`；本包只在 `src/host/musicxx_host.cpp` 的 `netInterfaceForQuery` 里做
   “宿主 + 实例 → 插件 id”然后交给 hub。改网络协议要改 `cxx_utilxx` 那个仓库并重建依赖。
   JS 的网络事件**直接投递到 JS 线程**（`JsEngine::deliverNetEvent`），
   不能改回只走事件总线：插件框架派发“返回 Promise 的能力实现”时会等着它结算，两边一起等就是死锁。

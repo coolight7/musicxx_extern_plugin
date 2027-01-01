@@ -67,7 +67,7 @@ using naming::isTopicOwnedBy;
 
 /// 阶段编号是否合法 (`impl` / `before` / `after`)
 bool isValidPhase(int32_t phase) {
-  return phase >= MUSICXX_CAPABILITY_PHASE_IMPL &&
+  return phase >= MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION &&
          phase <= MUSICXX_CAPABILITY_PHASE_AFTER;
 }
 
@@ -79,7 +79,7 @@ uint32_t phaseMaskOf(int32_t phase) {
 /// 阶段编号 → 对外字符串 (`impl` / `before` / `after`; 非法编号给空串)
 const char *phaseNameOf(int32_t phase) {
   switch (phase) {
-  case MUSICXX_CAPABILITY_PHASE_IMPL:
+  case MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION:
     return "impl";
   case MUSICXX_CAPABILITY_PHASE_BEFORE:
     return "before";
@@ -109,7 +109,7 @@ bool presetMetaOf(std::string_view id, CapabilityMeta *out) {
   const MusicxxBroadcastDecl *broadcast = musicxxBroadcastDeclOf(text.c_str());
   if (broadcast != nullptr) {
     out->notifyOnly = true;
-    out->phases = phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPL);
+    out->phases = phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION);
     return true;
   }
   const MusicxxCapabilityDecl *decl = musicxxCapabilityDeclOf(text.c_str());
@@ -118,7 +118,7 @@ bool presetMetaOf(std::string_view id, CapabilityMeta *out) {
   }
   out->notifyOnly = false;
   out->merge = decl->merge;
-  out->phases = decl->phase_mask == 0 ? phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPL)
+  out->phases = decl->phase_mask == 0 ? phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION)
                                       : decl->phase_mask;
   return true;
 }
@@ -134,7 +134,7 @@ CapabilityMeta metaOf(std::string_view id) {
   }
   meta.notifyOnly = false;
   meta.merge = 0;
-  meta.phases = phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPL) |
+  meta.phases = phaseMaskOf(MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION) |
                 phaseMaskOf(MUSICXX_CAPABILITY_PHASE_BEFORE) |
                 phaseMaskOf(MUSICXX_CAPABILITY_PHASE_AFTER);
   return meta;
@@ -186,31 +186,31 @@ void MusicxxHostManager::dropHandlerSlot(
 int32_t MusicxxHostManager::registerHandler(
     MusicxxHostInstance *inst, const MusicxxPluginCapabilitySpec &spec) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!spec.capability_id.data || spec.capability_id.size == 0) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string capabilityId{spec.capability_id.data,
                                  static_cast<size_t>(spec.capability_id.size)};
   if (!spec.run_start) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const int32_t phase = spec.phase;
   if (!isValidPhase(phase)) {
     XX_LOGW("[musicxx_ext] registration by plugin `{}` of `{}` rejected: invalid phase {}",
             inst->name, capabilityId, phase);
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (inst->unloadRequested || !inst->enabled) {
     XX_LOGW("[musicxx_ext] registration by plugin `{}` of `{}` rejected: instance is unloading or disabled",
             inst->name, capabilityId);
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   std::string reason;
   if (!checkRegistrable(capabilityId, phase, &reason)) {
     XX_LOGW("[musicxx_ext] registration by plugin `{}` rejected: {}", inst->name, reason);
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
 
   const std::string ownerTag =
@@ -252,18 +252,18 @@ int32_t MusicxxHostManager::registerCapabilityHandler(
     PluginxxOperatorCancelFunction cancel, void *ctx, std::string &error) {
   if (!inst || !start) {
     error = "capability: missing instance or handler";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!isValidPhase(phase)) {
     error = "capability: illegal phase";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (inst->unloadRequested || !inst->enabled) {
     error = "capability: instance is closing or disabled";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   if (!checkRegistrable(capabilityId, phase, &error)) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
 
   auto &handlers = handlers_[capabilityId];
@@ -294,11 +294,11 @@ int32_t MusicxxHostManager::unregisterCapabilityHandler(
     MusicxxHostInstance *inst, std::string_view capabilityId,
     std::string_view ownerTag) {
   if (capabilityId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto it = handlers_.find(std::string{capabilityId});
   if (it == handlers_.end()) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   const std::string pluginName = inst ? inst->name : std::string{};
   const std::string tag{ownerTag};
@@ -333,9 +333,9 @@ int MusicxxHostManager::onCapabilityRowAdded(
     if (error) {
       *error = reason;
     }
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
-  int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPL;
+  int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
   switch (spec.phase) {
   case PLUGINXX_CAPABILITY_PHASE_BEFORE:
     phase = MUSICXX_CAPABILITY_PHASE_BEFORE;
@@ -344,7 +344,7 @@ int MusicxxHostManager::onCapabilityRowAdded(
     phase = MUSICXX_CAPABILITY_PHASE_AFTER;
     break;
   default:
-    phase = MUSICXX_CAPABILITY_PHASE_IMPL;
+    phase = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
     break;
   }
   const std::string ownerTag = spec.owner_tag.data
@@ -360,7 +360,7 @@ int MusicxxHostManager::onCapabilityRowAdded(
     *error = reason;
   }
   return rc == PLUGINXX_RESULT_OK ? PLUGINXX_RESULT_OK
-                                       : PLUGINXX_RESULT_ERR_ARG;
+                                       : PLUGINXX_RESULT_ERROR_ARG;
 }
 
 void MusicxxHostManager::onCapabilityRowRemoved(MusicxxHostInstance *inst,
@@ -394,7 +394,7 @@ bool MusicxxHostManager::appCapabilityDecl(std::string_view id,
     return false;
   }
   out->id = text;
-  out->impls = decl->impls == MUSICXX_CAPABILITY_IMPLS_MANY
+  out->impls = decl->impls == MUSICXX_CAPABILITY_IMPLEMENTATIONS_MANY
                    ? pluginxx::CapabilityImpls_e::Many
                    : pluginxx::CapabilityImpls_e::One;
   if (decl->merge == MUSICXX_CAPABILITY_MERGE_FIRST) {
@@ -405,7 +405,7 @@ bool MusicxxHostManager::appCapabilityDecl(std::string_view id,
     out->merge = pluginxx::CapabilityMerge_e::None;
   }
   uint32_t phases = 0;
-  if ((decl->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPL) != 0) {
+  if ((decl->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION) != 0) {
     phases |= pluginxx::kCapabilityPhaseMaskImpl;
   }
   if ((decl->phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_BEFORE) != 0) {
@@ -427,11 +427,11 @@ int32_t MusicxxHostManager::setAppCapabilityDecls(const std::string &json,
     doc = Json::parse(json.empty() ? std::string{"[]"} : json);
   } catch (const std::exception &e) {
     error = std::string{"app capabilities: invalid json: "} + e.what();
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!doc.is_array()) {
     error = "app capabilities: expected a JSON array";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::map<std::string, pluginxx::CapabilityDecl, std::less<>> decls;
   for (const auto &item : doc) {
@@ -505,7 +505,7 @@ void MusicxxHostManager::declareAppCapabilities() {
     }
     pluginxx::CapabilityDecl decl;
     decl.id = entry.id;
-    decl.impls = entry.impls == MUSICXX_CAPABILITY_IMPLS_MANY
+    decl.impls = entry.impls == MUSICXX_CAPABILITY_IMPLEMENTATIONS_MANY
                      ? pluginxx::CapabilityImpls_e::Many
                      : pluginxx::CapabilityImpls_e::One;
     if (entry.merge == MUSICXX_CAPABILITY_MERGE_FIRST) {
@@ -516,7 +516,7 @@ void MusicxxHostManager::declareAppCapabilities() {
       decl.merge = pluginxx::CapabilityMerge_e::None;
     }
     uint32_t phases = 0;
-    if ((entry.phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPL) != 0) {
+    if ((entry.phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION) != 0) {
       phases |= pluginxx::kCapabilityPhaseMaskImpl;
     }
     if ((entry.phase_mask & MUSICXX_CAPABILITY_PHASE_MASK_BEFORE) != 0) {
@@ -582,11 +582,11 @@ int32_t MusicxxHostManager::unimplement(MusicxxHostInstance *inst,
                                            std::string_view capabilityId,
                                            std::string_view ownerTag) {
   if (capabilityId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   auto it = handlers_.find(std::string{capabilityId});
   if (it == handlers_.end()) {
-    return PLUGINXX_RESULT_ERR_NOT_FOUND;
+    return PLUGINXX_RESULT_ERROR_NOT_FOUND;
   }
   const std::string pluginName = inst ? inst->name : std::string{};
   const std::string tag{ownerTag};
@@ -614,7 +614,7 @@ std::string MusicxxHostManager::capabilityChangedPayloadJson(
   const int32_t total =
       (it == handlers_.end()) ? 0 : static_cast<int32_t>(it->second.size());
   Json counts = Json::object();
-  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPL;
+  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
        phase <= MUSICXX_CAPABILITY_PHASE_AFTER; ++phase) {
     counts[phaseNameOf(phase)] = countOnPhase(capabilityId, phase);
   }
@@ -648,7 +648,7 @@ int32_t MusicxxHostManager::countOnPhase(const std::string &capabilityId,
 int32_t MusicxxHostManager::capabilityInfoJson(std::string_view capabilityId,
                                                std::string &outJson) {
   if (capabilityId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const CapabilityMeta meta = metaOf(capabilityId);
   const std::string capabilityText{capabilityId};
@@ -661,7 +661,7 @@ int32_t MusicxxHostManager::capabilityInfoJson(std::string_view capabilityId,
   j["broadcast"] = meta.notifyOnly;
   // 这条 id 声明了哪几个阶段 (注册时只能选这里有的阶段)
   Json phases = Json::array();
-  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPL;
+  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
        phase <= MUSICXX_CAPABILITY_PHASE_AFTER; ++phase) {
     if ((meta.phases & phaseMaskOf(phase)) != 0) {
       phases.push_back(phaseNameOf(phase));
@@ -672,7 +672,7 @@ int32_t MusicxxHostManager::capabilityInfoJson(std::string_view capabilityId,
   j["handlers"] =
       (it == handlers_.end()) ? 0 : static_cast<int32_t>(it->second.size());
   Json counts = Json::object();
-  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPL;
+  for (int32_t phase = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
        phase <= MUSICXX_CAPABILITY_PHASE_AFTER; ++phase) {
     counts[phaseNameOf(phase)] = countOnPhase(capabilityText, phase);
   }
@@ -796,10 +796,10 @@ int32_t MusicxxHostManager::capabilityHandlersJsonPhase(std::string_view capabil
                                                   int32_t phase,
                                                   std::string &outJson) {
   if (capabilityId.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (phase < -1 || !isValidPhase(phase == -1 ? 0 : phase)) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string capabilityText{capabilityId};
   auto it = handlers_.find(capabilityText);
@@ -1281,7 +1281,7 @@ int32_t MusicxxHostManager::dispatchCapability(const std::string &capabilityId,
                                                const std::string &inputJson,
                                                int64_t *outRequestId,
                                                std::string &err) {
-  return dispatchCapabilityPhase(capabilityId, MUSICXX_CAPABILITY_PHASE_IMPL,
+  return dispatchCapabilityPhase(capabilityId, MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION,
                                  inputJson, outRequestId, err);
 }
 
@@ -1290,15 +1290,15 @@ int32_t MusicxxHostManager::dispatchCapabilityPhase(
     int64_t *outRequestId, std::string &err) {
   if (capabilityId.empty()) {
     err = "capability dispatch: empty id";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!isValidPhase(phase)) {
     err = "capability dispatch: invalid phase";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!running_.load(std::memory_order_acquire)) {
     err = "capability dispatch: host not started";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
 
   /// 受理只记账与取声明 (**不碰处理器表** —— 它归框架 IO 线程)
@@ -1335,7 +1335,7 @@ int32_t MusicxxHostManager::dispatchCapabilityPhase(
             const std::string message = e.what();
             asio::post(self->hostExecutor(), [self, requestId, message] {
               self->completeRequest(
-                  requestId, RequestOutcome::fail(PLUGINXX_RESULT_ERR_INTERNAL,
+                  requestId, RequestOutcome::fail(PLUGINXX_RESULT_ERROR_INTERNAL,
                                                   message));
             });
             co_return;
@@ -1343,7 +1343,7 @@ int32_t MusicxxHostManager::dispatchCapabilityPhase(
             asio::post(self->hostExecutor(), [self, requestId] {
               self->completeRequest(requestId,
                                     RequestOutcome::fail(
-                                        PLUGINXX_RESULT_ERR_INTERNAL,
+                                        PLUGINXX_RESULT_ERROR_INTERNAL,
                                         "handler chain ended with an exception"));
             });
             co_return;
@@ -1372,7 +1372,7 @@ int32_t MusicxxHostManager::requestAppCapability(MusicxxHostInstance *inst,
                                           const PluginxxOperatorNotify *notify,
                                           int64_t *outRequestId) {
   if (!inst || action.empty()) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string capabilityName{action};
   const std::string pluginId = pluginIdOf(inst->name);
@@ -1502,7 +1502,7 @@ int32_t MusicxxHostManager::respondAppCapability(int64_t requestId, int32_t stat
       this, [this, requestId, status, resultJson]() -> int32_t {
         auto it = pendingAppCapabilities_.find(requestId);
         if (it == pendingAppCapabilities_.end()) {
-          return PLUGINXX_RESULT_ERR_NOT_FOUND;
+          return PLUGINXX_RESULT_ERROR_NOT_FOUND;
         }
         if (it->second.timer) {
           it->second.timer->cancel(); ///< 已回复: 撤销超时保护
@@ -1546,14 +1546,14 @@ void MusicxxHostManager::cancelAppCapability(int64_t requestId) {
 int32_t MusicxxHostManager::pluginConfigPathFor(MusicxxHostInstance *inst,
                                                 std::string &out) {
   if (!inst) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (!inst->configPath.empty()) {
     out = inst->configPath;
     return PLUGINXX_RESULT_OK;
   }
   out = deriveConfigPath(pluginIdOf(inst->name), {});
-  return out.empty() ? PLUGINXX_RESULT_ERR_NOT_FOUND
+  return out.empty() ? PLUGINXX_RESULT_ERROR_NOT_FOUND
                      : PLUGINXX_RESULT_OK;
 }
 
@@ -1647,9 +1647,9 @@ PluginxxOperatorHandle *PLUGINXX_CALL xx_host_config_path(
       });
 }
 
-const MusicxxPluginHostIface g_ifaceHost = {
-    /* version */ MUSICXX_PLUGIN_IFACE_HOST_VERSION,
-    /* struct_size */ sizeof(MusicxxPluginHostIface),
+const MusicxxPluginHostInterface g_interfaceHost = {
+    /* version */ MUSICXX_PLUGIN_INTERFACE_HOST_VERSION,
+    /* struct_size */ sizeof(MusicxxPluginHostInterface),
     /* get_info */ xx_host_get_info,
     /* get_plugin_config_path */ xx_host_config_path,
 };
@@ -1929,13 +1929,13 @@ PluginxxOperatorHandle *PLUGINXX_CALL xx_read_broadcast(
         if (rc == PLUGINXX_RESULT_OK) {
           return value;
         }
-        if (rc == PLUGINXX_RESULT_ERR_ENDED) {
+        if (rc == PLUGINXX_RESULT_ERROR_ENDED) {
           throw pluginxx::TableOpError("ended");
         }
-        if (rc == PLUGINXX_RESULT_ERR_NO_VALUE) {
+        if (rc == PLUGINXX_RESULT_ERROR_NO_VALUE) {
           throw pluginxx::TableOpError("no_value");
         }
-        if (rc == PLUGINXX_RESULT_ERR_NOT_DECLARED) {
+        if (rc == PLUGINXX_RESULT_ERROR_NOT_DECLARED) {
           throw pluginxx::TableOpError("not_declared");
         }
         throw pluginxx::TableOpError("read_broadcast: failed");
@@ -2028,17 +2028,17 @@ PluginxxOperatorHandle *PLUGINXX_CALL xx_kind_list(
       });
 }
 
-const MusicxxPluginKindIface g_ifaceKind = {
-    /* version */ MUSICXX_PLUGIN_IFACE_KIND_VERSION,
-    /* struct_size */ sizeof(MusicxxPluginKindIface),
+const MusicxxPluginKindInterface g_interfaceKind = {
+    /* version */ MUSICXX_PLUGIN_INTERFACE_KIND_VERSION,
+    /* struct_size */ sizeof(MusicxxPluginKindInterface),
     /* register_kind */ xx_kind_register,
     /* unregister_kind */ xx_kind_unregister,
     /* list_kinds */ xx_kind_list,
 };
 
-const PluginxxBroadcastsIface g_ifaceBroadcasts = {
-    /* version */ PLUGINXX_IFACE_BROADCASTS_VERSION,
-    /* struct_size */ sizeof(PluginxxBroadcastsIface),
+const PluginxxBroadcastsInterface g_interfaceBroadcasts = {
+    /* version */ PLUGINXX_INTERFACE_BROADCASTS_VERSION,
+    /* struct_size */ sizeof(PluginxxBroadcastsInterface),
     /* declare_broadcast */ xx_declare_broadcast,
     /* publish_broadcast */ xx_publish_broadcast,
     /* subscribe_broadcast */ xx_subscribe_broadcast,
@@ -2070,28 +2070,28 @@ const void *PLUGINXX_CALL xx_query_interface(const PluginxxHost *,
   }
   // 广播表用本框架自己的入口 (需要在发布路径上做命名空间归属校验, 见
   // xx_publish_broadcast)
-  if (name == PLUGINXX_IFACE_BROADCASTS) {
-    return &g_ifaceBroadcasts;
+  if (name == PLUGINXX_INTERFACE_BROADCASTS) {
+    return &g_interfaceBroadcasts;
   }
   // 其余通用表
   // (log/json/config/plugins/scheduler/coroutine_runtime/tasks/cancel/
   // capabilities) 由插件框架提供; musicxx 专用表在下面分发
   if (const void *generic =
-          pluginxx::queryGenericPluginIface<MusicxxHostInstance,
-                                            MusicxxHostManager>(name)) {
+          pluginxx::queryGenericPluginInterface<MusicxxHostInstance,
+                                                MusicxxHostManager>(name)) {
     return generic;
   }
-  if (name == MUSICXX_PLUGIN_IFACE_HOST) {
-    return &g_ifaceHost;
+  if (name == MUSICXX_PLUGIN_INTERFACE_HOST) {
+    return &g_interfaceHost;
   }
-  if (name == MUSICXX_PLUGIN_IFACE_UI) {
-    return uiIfaceForQuery();
+  if (name == MUSICXX_PLUGIN_INTERFACE_UI) {
+    return uiInterfaceForQuery();
   }
-  if (name == MUSICXX_PLUGIN_IFACE_KIND) {
-    return &g_ifaceKind;
+  if (name == MUSICXX_PLUGIN_INTERFACE_KIND) {
+    return &g_interfaceKind;
   }
-  if (name == PLUGINXX_IFACE_NET) {
-    return netIfaceForQuery();
+  if (name == PLUGINXX_INTERFACE_NET) {
+    return netInterfaceForQuery();
   }
   // 预留表 (musicxx.player/playlist/songlist/lyric/storage/stats/agent): v1
   // 返回空, 插件据此判空并降级 (IID 已冻结, 后续实现不再改动约定)

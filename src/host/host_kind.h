@@ -60,7 +60,7 @@ private:
     native.interfaceVersion = MUSICXX_EXTERN_PLUGIN_MIN_API_VERSION;
     native.minInterfaceVersion = MUSICXX_EXTERN_PLUGIN_MIN_API_VERSION;
     native.describe =
-        "native plugin: loaded by the framework, uses the generic iface tables";
+        "native plugin: loaded by the framework, uses the generic interface tables";
     builtins.push_back(std::move(native));
 
     pluginxx::PluginxxKindSpec js;
@@ -69,7 +69,7 @@ private:
     js.requiresPluginAbi = false;
     js.interfaceVersion = jsInterfaceVersion;
     js.minInterfaceVersion = jsMinInterfaceVersion;
-    js.describe = "js plugin: interpreted by the built-in JS runtime, no C iface tables";
+    js.describe = "js plugin: interpreted by the built-in JS runtime, no C interface tables";
     builtins.push_back(std::move(js));
 
     return builtins;

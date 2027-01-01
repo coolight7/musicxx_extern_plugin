@@ -70,11 +70,11 @@ using PluginNetHub = utilxx::NetHub;
 
 /// `musicxx.ui` 表的 C ABI 实现 (定义在 musicxx_host_ui.cpp; 供 query_interface
 /// 分发)
-const void *uiIfaceForQuery();
+const void *uiInterfaceForQuery();
 
 /// `musicxx.net` 表的 C ABI 实现 (定义在 musicxx_host.cpp; 供
 /// query_interface 分发)
-const void *netIfaceForQuery();
+const void *netInterfaceForQuery();
 
 /// 应用给一条能力声明的超时上限 (`tools/capabilities.def.json` 的 `timeoutMs`)
 ///
@@ -561,7 +561,7 @@ public:
   /// 提供实现、问“这条能力开放哪些阶段”都以它为准。
   ///
   /// - `json` 是数组，每项 `{id, impls, merge?, phases, timeoutMs}`；
-  /// - 解析失败返回 `PLUGINXX_RESULT_ERR_ARG`，原声明不动；
+  /// - 解析失败返回 `PLUGINXX_RESULT_ERROR_ARG`，原声明不动；
   /// - 已声明的 id 按新内容覆盖（框架对本应用声明总是允许重声明）。
   int32_t setAppCapabilityDecls(const std::string &json, std::string &error);
   int32_t pluginConfigPathFor(MusicxxHostInstance *inst, std::string &out);

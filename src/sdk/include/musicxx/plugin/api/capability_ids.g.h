@@ -12,9 +12,9 @@
 /* ==================== 实现槽位 ==================== */
 
 /// 一个槽位：后登记的覆盖先登记的
-#define MUSICXX_CAPABILITY_IMPLS_ONE  0
+#define MUSICXX_CAPABILITY_IMPLEMENTATIONS_ONE  0
 /// 多个槽位：多实现按 (层, priority, 登记顺序) 共存
-#define MUSICXX_CAPABILITY_IMPLS_MANY 1
+#define MUSICXX_CAPABILITY_IMPLEMENTATIONS_MANY 1
 
 /* ==================== 合并策略 ==================== */
 
@@ -26,14 +26,14 @@
 /* ==================== 阶段位掩码 ==================== */
 
 /* 阶段编号：注册时用它表达参与方式 */
-#define MUSICXX_CAPABILITY_PHASE_IMPL   0
-#define MUSICXX_CAPABILITY_PHASE_BEFORE 1
-#define MUSICXX_CAPABILITY_PHASE_AFTER  2
+#define MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION 0
+#define MUSICXX_CAPABILITY_PHASE_BEFORE         1
+#define MUSICXX_CAPABILITY_PHASE_AFTER          2
 
 /* 阶段位掩码：声明里的 phase_mask 字段用它 (1 << 阶段编号) */
-#define MUSICXX_CAPABILITY_PHASE_MASK_IMPL   (1u << 0)
-#define MUSICXX_CAPABILITY_PHASE_MASK_BEFORE (1u << 1)
-#define MUSICXX_CAPABILITY_PHASE_MASK_AFTER  (1u << 2)
+#define MUSICXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION (1u << 0)
+#define MUSICXX_CAPABILITY_PHASE_MASK_BEFORE         (1u << 1)
+#define MUSICXX_CAPABILITY_PHASE_MASK_AFTER          (1u << 2)
 
 /* ==================== 派发方式 ==================== */
 
@@ -265,7 +265,7 @@
 /// 一条能力的声明（字段编码见上面的宏）
 typedef struct MusicxxCapabilityDecl {
     const char* id;
-    int32_t     impls;       ///< MUSICXX_CAPABILITY_IMPLS_*
+    int32_t     impls;       ///< MUSICXX_CAPABILITY_IMPLEMENTATIONS_*
     int32_t     merge;       ///< MUSICXX_CAPABILITY_MERGE_*（0 = 不适用）
     uint32_t    phase_mask;  ///< MUSICXX_CAPABILITY_PHASE_MASK_*
     int32_t     dispatch;    ///< MUSICXX_CAPABILITY_DISPATCH_*

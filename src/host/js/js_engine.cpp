@@ -11,7 +11,7 @@
 #include "host_json.h"
 #include "musicxx/plugin/api/ui_slots.g.h"
 #include "musicxx/plugin/api/ui_variables.g.h"
-#include "pluginxx/api/iface_meta.h"
+#include "pluginxx/api/interface_meta.h"
 #include "pluginxx/api/tables.h"
 #include "pluginxx/host/abi_util.h"
 #include "pluginxx/host/manifest.h"
@@ -2046,7 +2046,7 @@ JSValue jsPublish(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
   if (rc == 0) {
     return JS_NewString(ctx, "");
   }
-  if (rc == PLUGINXX_RESULT_ERR_PERMISSION) {
+  if (rc == PLUGINXX_RESULT_ERROR_PERMISSION) {
     return JS_NewString(ctx, "event publish rejected (only the owner can publish on this channel)");
   }
   // 广播表把"流已结束"与"频道不存在"归到同一个码上 (见 broadcastPublishFrom):
@@ -2074,11 +2074,11 @@ JSValue jsEndBroadcast(JSContext *ctx, JSValueConst, int argc,
   if (rc == 0) {
     return JS_NewString(ctx, "");
   }
-  if (rc == PLUGINXX_RESULT_ERR_STATE) {
+  if (rc == PLUGINXX_RESULT_ERROR_STATE) {
     return JS_NewString(ctx, "end stream rejected (the plugin registration is not finished yet)");
   }
   return JS_NewString(
-      ctx, rc == PLUGINXX_RESULT_ERR_PERMISSION
+      ctx, rc == PLUGINXX_RESULT_ERROR_PERMISSION
                ? "end stream rejected (the channel is not in this plugin namespace)"
                : "end stream rejected (no such channel, or this plugin does not own it)");
 }
@@ -2241,7 +2241,7 @@ int32_t capabilityPhaseOfName(const std::string &name) {
   if (name == "after") {
     return MUSICXX_CAPABILITY_PHASE_AFTER;
   }
-  return MUSICXX_CAPABILITY_PHASE_IMPL;
+  return MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION;
 }
 
 /// 阶段编号 → JS 侧使用的阶段名
@@ -2829,7 +2829,7 @@ int32_t JsEngine::start(std::string &err) {
   }
   if (!kJsCompiled) {
     err = "this build has no JS runtime (the QuickJS submodule was not built)";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   return startThread(err);
 }
@@ -2850,7 +2850,7 @@ int32_t JsEngine::startThread(std::string &err) {
   } catch (const std::exception &e) {
     running_.store(false, std::memory_order_release);
     err = std::string{"failed to create the JS thread: "} + e.what();
-    return PLUGINXX_RESULT_ERR_INTERNAL;
+    return PLUGINXX_RESULT_ERROR_INTERNAL;
   }
   XX_LOGI("[musicxx_ext] JS thread started (all JS plugin instances share this one thread)");
   return PLUGINXX_RESULT_OK;
@@ -3091,7 +3091,7 @@ int32_t JsEngine::bridgePublish(const std::string &pluginId,
                                 const std::string &topic,
                                 const std::string &payload) {
   if (!mgr_) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 脚本顶层还没有把声明交给框架: 先存着, 注册回放完再按顺序发 (见 pendingPublishes)
   // 否则 `declare` + `publish` 初始值的写法会被判成"频道未声明"。
@@ -3368,9 +3368,9 @@ void PLUGINXX_CALL subscribeCaptureDone(void *ud, int32_t status,
 PluginxxSubscription *subscribeBroadcastOnHostThread(
     const PluginxxHost *host, const std::string &topic,
     const std::string &optionsJson, void *ud) {
-  const PluginxxStringView iidView{PLUGINXX_IFACE_BROADCASTS,
-                                   std::strlen(PLUGINXX_IFACE_BROADCASTS)};
-  const auto *broadcasts = static_cast<const PluginxxBroadcastsIface *>(
+  const PluginxxStringView iidView{PLUGINXX_INTERFACE_BROADCASTS,
+                                   std::strlen(PLUGINXX_INTERFACE_BROADCASTS)};
+  const auto *broadcasts = static_cast<const PluginxxBroadcastsInterface *>(
       host->vtable->query_interface(host, &iidView));
   if (!broadcasts) {
     return nullptr;
@@ -3384,7 +3384,7 @@ PluginxxSubscription *subscribeBroadcastOnHostThread(
       optionsJson.empty() ? nullptr : &optionsView;
   PluginxxString errorOut{};
   const bool hasEnd =
-      pluginxx::ifaceHas<&PluginxxBroadcastsIface::subscribe_broadcast_ex>(
+      pluginxx::interfaceHas<&PluginxxBroadcastsInterface::subscribe_broadcast_ex>(
           broadcasts) &&
       broadcasts->subscribe_broadcast_ex != nullptr;
   PluginxxOperatorHandle *op = nullptr;
@@ -3431,7 +3431,7 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
                         const std::string &name, const std::string &type,
                         const std::string &payloadJson, int32_t order) {
   if (!mgr || !inst) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   const std::string payload = payloadJson.empty() ? "{}" : payloadJson;
   if (kind == "item") {
@@ -3449,17 +3449,17 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
     if (op == "unregister") {
       return mgr->unregisterUiEntry(inst, name);
     }
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (kind == "content") {
     if (op == "register") {
       const Json parsed = parseJsonSafe(payload);
       if (!parsed.is_object()) {
-        return PLUGINXX_RESULT_ERR_ARG;
+        return PLUGINXX_RESULT_ERROR_ARG;
       }
       const Json slot = parsed.contains("slot") ? parsed["slot"] : Json{};
       if (!slot.is_string() || slot.get<std::string>().empty()) {
-        return PLUGINXX_RESULT_ERR_ARG;
+        return PLUGINXX_RESULT_ERROR_ARG;
       }
       // 新名优先，旧名仍能读（`inputs` / `deps`，`subtitle` / `depict`）
       std::string depsJson = "[]";
@@ -3467,7 +3467,7 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
       if (hasInputs || parsed.contains("deps")) {
         const Json &list = hasInputs ? parsed["inputs"] : parsed["deps"];
         if (!list.is_array()) {
-          return PLUGINXX_RESULT_ERR_ARG;
+          return PLUGINXX_RESULT_ERROR_ARG;
         }
         depsJson = list.dump();
       }
@@ -3485,7 +3485,7 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
       std::string routesJson = "[]";
       if (parsed.contains("routes")) {
         if (!parsed["routes"].is_array()) {
-          return PLUGINXX_RESULT_ERR_ARG;
+          return PLUGINXX_RESULT_ERROR_ARG;
         }
         routesJson = parsed["routes"].dump();
       }
@@ -3516,7 +3516,7 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
     if (op == "push") {
       return mgr->pushUiContent(inst, name, payload);
     }
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   if (kind == "slot") {
     if (op == "define") {
@@ -3524,7 +3524,7 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
       const Json kindField =
           parsed.is_object() && parsed.contains("kind") ? parsed["kind"] : Json{};
       if (!kindField.is_string()) {
-        return PLUGINXX_RESULT_ERR_ARG;
+        return PLUGINXX_RESULT_ERROR_ARG;
       }
       const std::string slotKind = kindField.get<std::string>();
       MusicxxPluginUISlotSpec spec{};
@@ -3543,15 +3543,15 @@ int32_t applyUiOpOnHost(MusicxxHostManager *mgr, MusicxxHostInstance *inst,
       std::string idsJson = "[]";
       if (parsed.is_object() && parsed.contains("ids")) {
         if (!parsed["ids"].is_array()) {
-          return PLUGINXX_RESULT_ERR_ARG;
+          return PLUGINXX_RESULT_ERROR_ARG;
         }
         idsJson = parsed["ids"].dump();
       }
       return mgr->updateUiSlot(inst, name, idsJson);
     }
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
-  return PLUGINXX_RESULT_ERR_ARG;
+  return PLUGINXX_RESULT_ERROR_ARG;
 }
 
 } // namespace
@@ -3716,8 +3716,8 @@ void JsEngine::ensureSubscriptionOnHost(const std::shared_ptr<Instance> &inst,
     return;
   }
   // 广播表的 IID 由应用名拼出 (`<应用名>.broadcasts`), 不写字面量
-  const PluginxxStringView iid{PLUGINXX_IFACE_BROADCASTS, sizeof(PLUGINXX_IFACE_BROADCASTS) - 1};
-  const auto *broadcasts = static_cast<const PluginxxBroadcastsIface *>(
+  const PluginxxStringView iid{PLUGINXX_INTERFACE_BROADCASTS, sizeof(PLUGINXX_INTERFACE_BROADCASTS) - 1};
+  const auto *broadcasts = static_cast<const PluginxxBroadcastsInterface *>(
       host->vtable->query_interface(host, &iid));
   if (!broadcasts || !broadcasts->subscribe_broadcast) {
     return;
@@ -3781,7 +3781,7 @@ void JsEngine::bridgeDeclareBroadcast(const std::string &instanceName,
 int32_t JsEngine::applyBroadcastDeclOnHost(const std::shared_ptr<Instance> &inst,
                                            const std::string &declJson) {
   if (!inst || !inst->hostInst || !mgr_) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   std::string error;
   const int32_t rc = mgr_->declareBroadcast(inst->hostInst, declJson, &error);
@@ -3839,12 +3839,12 @@ int32_t JsEngine::bridgeEndBroadcast(const std::string &pluginId,
                                     const std::string &topic,
                                     const std::string &reasonJson) {
   if (!mgr_) {
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   // 脚本顶层还没有把声明交给框架: 现在结束只会得到"频道不存在"
   if (const auto inst = lookupInstance("js:" + pluginId)) {
     if (!inst->registrationsApplied) {
-      return PLUGINXX_RESULT_ERR_STATE;
+      return PLUGINXX_RESULT_ERROR_STATE;
     }
   }
   // 与发布同一套做法: 在调用方线程直接结束 (见 bridgePublish)。
@@ -4077,21 +4077,21 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
   }
   if (targetId.empty() || name.empty()) {
     err = "the plugin id and the capability name must not be empty";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   /// JS 目标: 同一 JS 线程上直接调用 (脚本↔脚本零跨线程跳跃)
   auto target = lookupInstance("js:" + targetId);
   if (target) {
     if (!target->scriptLoaded) {
       err = "the target JS plugin is not enabled: " + targetId;
-      return PLUGINXX_RESULT_ERR_STATE;
+      return PLUGINXX_RESULT_ERROR_STATE;
     }
     std::string shortName = name;
     const std::string prefix = "plugin." + targetId + ".";
     if (shortName.rfind("plugin.", 0) == 0) {
       if (shortName.rfind(prefix, 0) != 0) {
         err = "the capability namespace does not belong to the target plugin";
-        return PLUGINXX_RESULT_ERR_PERMISSION;
+        return PLUGINXX_RESULT_ERROR_PERMISSION;
       }
       shortName = shortName.substr(prefix.size());
     }
@@ -4105,7 +4105,7 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
                           {shortName, argsJson, std::to_string(pendingId)},
                           text)) {
       err = "the target plugin did not declare this capability (register it in the start transaction): " + shortName;
-      return PLUGINXX_RESULT_ERR_NOT_FOUND;
+      return PLUGINXX_RESULT_ERROR_NOT_FOUND;
     }
     if (text == kCapabilityPendingMarker) {
       {
@@ -4125,7 +4125,7 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
       err = (ok && data.contains("error") && data["error"].is_string())
                 ? data["error"].get<std::string>()
                 : std::string{"capability_call_failed"};
-      return PLUGINXX_RESULT_ERR_INTERNAL;
+      return PLUGINXX_RESULT_ERROR_INTERNAL;
     }
     outJson =
         data.contains("result") ? data["result"].dump() : std::string{"null"};
@@ -4136,7 +4136,7 @@ int32_t JsEngine::callCapability(const std::string &callerInstance,
   /// 线程。
   if (!mgr_) {
     err = "the plugin framework is unavailable";
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   const int64_t pendingId = allocateWaitId();
   if (outPendingId) {
@@ -4272,7 +4272,7 @@ int32_t JsEngine::startInstance(const std::shared_ptr<Instance> &inst,
                                 std::string &err) {
   if (!inst) {
     err = "the instance is null";
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   std::string info;
   if (mgr_) {
@@ -4290,7 +4290,7 @@ int32_t JsEngine::startInstance(const std::shared_ptr<Instance> &inst,
 #endif
       });
     }
-    return PLUGINXX_RESULT_ERR_STATE;
+    return PLUGINXX_RESULT_ERROR_STATE;
   }
   applyRegistrations(inst);
   inst->scriptLoaded = true;
@@ -4592,10 +4592,10 @@ void JsEngine::applyRegistrations(const std::shared_ptr<Instance> &inst) {
       const PluginxxStringView nameView{handler->fullName.data(),
                                         handler->fullName.size()};
       spec.id = nameView;
-      spec.impls = PLUGINXX_CAPABILITY_IMPLS_ONE;
+      spec.impls = PLUGINXX_CAPABILITY_IMPLEMENTATIONS_ONE;
       spec.merge = PLUGINXX_CAPABILITY_MERGE_NONE;
-      spec.phases = PLUGINXX_CAPABILITY_PHASE_MASK_IMPL;
-      spec.phase = PLUGINXX_CAPABILITY_PHASE_IMPL;
+      spec.phases = PLUGINXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION;
+      spec.phase = PLUGINXX_CAPABILITY_PHASE_IMPLEMENTATION;
       spec.run_start = &JsEngine::capabilityStart;
       spec.user_data = handler.get();
       std::string registerError;
@@ -4644,8 +4644,8 @@ void JsEngine::applyRegistrations(const std::shared_ptr<Instance> &inst) {
       holder->weakSelf = holder;
       // 广播表的 IID 由应用名拼出 (`<应用名>.broadcasts`), 不写字面量
       const PluginxxStringView iid{
-          PLUGINXX_IFACE_BROADCASTS, sizeof(PLUGINXX_IFACE_BROADCASTS) - 1};
-      const auto *broadcasts = static_cast<const PluginxxBroadcastsIface *>(
+          PLUGINXX_INTERFACE_BROADCASTS, sizeof(PLUGINXX_INTERFACE_BROADCASTS) - 1};
+      const auto *broadcasts = static_cast<const PluginxxBroadcastsInterface *>(
           (host->vtable && host->vtable->query_interface)
               ? host->vtable->query_interface(host, &iid)
               : nullptr);
@@ -4963,7 +4963,7 @@ const PluginxxInfo *PLUGINXX_CALL JsEngine::builtinInfo() {
 
 int32_t PLUGINXX_CALL JsEngine::builtinGetInfo(PluginxxInfo *out) {
   if (!out) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   *out = *builtinInfo();
   return 0;
@@ -4972,7 +4972,7 @@ int32_t PLUGINXX_CALL JsEngine::builtinGetInfo(PluginxxInfo *out) {
 void PLUGINXX_CALL JsEngine::builtinCreate(
     const PluginxxHost *host, void **outCtx,
     const PluginxxOperatorNotify *notify, PluginxxString *errorOut) {
-  int32_t rc = PLUGINXX_RESULT_ERR_ARG;
+  int32_t rc = PLUGINXX_RESULT_ERROR_ARG;
   std::string err{"the JS instance context is invalid"};
   if (outCtx) {
     if (*outCtx == nullptr) {
@@ -4980,14 +4980,14 @@ void PLUGINXX_CALL JsEngine::builtinCreate(
       auto inst = instanceFromHost(host, err);
       if (!inst) {
         XX_LOGE("[musicxx_ext] failed to create the JS plugin instance: {}", err);
-        rc = PLUGINXX_RESULT_ERR_STATE;
+        rc = PLUGINXX_RESULT_ERROR_STATE;
       } else {
         // 建完上下文就跑脚本、回放注册 (半途失败就整个拆掉, 不留半成品)
         const int32_t startRc = inst->engine->startInstance(inst, err);
         if (startRc != PLUGINXX_RESULT_OK) {
           XX_LOGE("[musicxx_ext] the create transaction of JS plugin `{}` failed: {}", inst->name, err);
           inst->engine->destroyInstance(inst);
-          rc = PLUGINXX_RESULT_ERR_STATE;
+          rc = PLUGINXX_RESULT_ERROR_STATE;
         } else {
           *outCtx = inst.get();
           rc = PLUGINXX_RESULT_OK;
@@ -5044,7 +5044,7 @@ int32_t JsEngine::requestAppCapability(MusicxxHostInstance *inst,
                                 const std::string &argsJson, uint32_t timeoutMs,
                                 int64_t *outRequestId) {
   if (!inst || action.empty() || !mgr_) {
-    return PLUGINXX_RESULT_ERR_ARG;
+    return PLUGINXX_RESULT_ERROR_ARG;
   }
   const std::string pluginId = MusicxxHostManager::pluginIdOf(inst->name);
   const int64_t requestId = mgr_->allocateRequestId();

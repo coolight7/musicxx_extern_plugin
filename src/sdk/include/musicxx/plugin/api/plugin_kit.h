@@ -4,7 +4,7 @@
 /// - 插件框架通用部分: `pluginxx/kit/kit.h` (通用表聚合 / 日志 / 任务 / 协程 / 能力注册) —
 ///   直接使用插件框架 `Pluginxx*` 名字, **不引入别名层**;
 /// - musicxx 专用约定: `musicxx/plugin/api/plugin_api.h`;
-/// - musicxx 专用接口聚合 [MusicxxPluginIfaces] 与实例上下文 [PluginBase];
+/// - musicxx 专用接口聚合 [MusicxxPluginInterfaces] 与实例上下文 [PluginBase];
 /// - 便捷注册: `PluginBase::implement` / `observe` / `unimplement` / `capabilityCall` /
 ///   `readBroadcast` / `hostInfoJson`。
 /// - 界面描述层 `pluginxx::ui`（组件模型 / 解析 / 适配 / 文本降级 / 基础 kit）
@@ -18,7 +18,7 @@
 #include "musicxx/plugin/api/capability_ids.g.h"
 #include "musicxx/plugin/api/musicxx_ui_kit.g.h"
 #include "musicxx/plugin/api/plugin_api.h"
-#include "pluginxx/api/iface_meta.h"
+#include "pluginxx/api/interface_meta.h"
 #include "pluginxx/kit/kit.h"
 #include "pluginxx/net/ops.h"
 #include "pluginxx/ui.h"
@@ -37,38 +37,38 @@
 /* ==================== musicxx 专用表的元信息 (表判定的依据) ==================== */
 
 /// 每张 musicxx 专用表一项, 取值来自 `plugin_api.h` 里的
-/// `MUSICXX_PLUGIN_IFACE_*_MIN_VERSION` / `..._BASELINE_SIZE` (每张表"四项"里的两项)。
+/// `MUSICXX_PLUGIN_INTERFACE_*_MIN_VERSION` / `..._BASELINE_SIZE` (每张表"四项"里的两项)。
 ///
-/// 为什么必须补: [pluginxx::queryInterface] 用 `pluginxx::IfaceMeta<Iface>` 判表可用。
-/// 缺了这几项特化时会走 `IfaceMeta` 的默认实现 (最低版本 1、基线 = 整表大小), 于是
+/// 为什么必须补: [pluginxx::queryInterface] 用 `pluginxx::InterfaceMeta<Iface>` 判表可用。
+/// 缺了这几项特化时会走 `InterfaceMeta` 的默认实现 (最低版本 1、基线 = 整表大小), 于是
 /// **以后往表尾追加成员后, 按新布局编译的插件会整张判老主程序给的表不可用** ——
 /// 其实基线段成员老主程序都有。补上特化后判据是
 /// `version >= MIN_VERSION` 且 `struct_size >= BASELINE_SIZE`,
-/// 追加段成员再用 `pluginxx::ifaceHas<&表::成员>(t)` 单独判定。
+/// 追加段成员再用 `pluginxx::interfaceHas<&表::成员>(t)` 单独判定。
 ///
 /// 位置要求: 必须在任何 `queryInterface<MusicxxPlugin*Iface>` 调用之前可见, 所以放在本头
 /// 最前面 (不能挪到文件末尾)。
 namespace pluginxx {
 
 template<>
-struct IfaceMeta<MusicxxPluginHostIface> {
-    static constexpr int32_t  min_version   = MUSICXX_PLUGIN_IFACE_HOST_MIN_VERSION;
-    static constexpr uint32_t baseline_size = MUSICXX_PLUGIN_IFACE_HOST_BASELINE_SIZE;
+struct InterfaceMeta<MusicxxPluginHostInterface> {
+    static constexpr int32_t  min_version   = MUSICXX_PLUGIN_INTERFACE_HOST_MIN_VERSION;
+    static constexpr uint32_t baseline_size = MUSICXX_PLUGIN_INTERFACE_HOST_BASELINE_SIZE;
 };
-static_assert(MUSICXX_PLUGIN_IFACE_HOST_BASELINE_SIZE >= 8u);
-static_assert(MUSICXX_PLUGIN_IFACE_HOST_BASELINE_SIZE <= sizeof(MusicxxPluginHostIface));
+static_assert(MUSICXX_PLUGIN_INTERFACE_HOST_BASELINE_SIZE >= 8u);
+static_assert(MUSICXX_PLUGIN_INTERFACE_HOST_BASELINE_SIZE <= sizeof(MusicxxPluginHostInterface));
 
-// 下面的 UI / KIND / NET 三张表是插件框架的通用表, `IfaceMeta` 特化跟表体一起放在
-// `pluginxx/api/iface_meta.h` (不经本头也会生效), 这里只做静态自检。
-static_assert(MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE >= 8u);
-static_assert(MUSICXX_PLUGIN_IFACE_UI_BASELINE_SIZE <= sizeof(MusicxxPluginUIIface));
+// 下面的 UI / KIND / NET 三张表是插件框架的通用表, `InterfaceMeta` 特化跟表体一起放在
+// `pluginxx/api/interface_meta.h` (不经本头也会生效), 这里只做静态自检。
+static_assert(MUSICXX_PLUGIN_INTERFACE_UI_BASELINE_SIZE >= 8u);
+static_assert(MUSICXX_PLUGIN_INTERFACE_UI_BASELINE_SIZE <= sizeof(MusicxxPluginUIInterface));
 
 // 网络表是插件框架的通用表 (`<应用名>.net`), 元信息定义在插件框架库里, 这里直接用。
-static_assert(PLUGINXX_IFACE_NET_BASELINE_SIZE >= 8u);
-static_assert(PLUGINXX_IFACE_NET_BASELINE_SIZE <= sizeof(PluginxxNetIface));
+static_assert(PLUGINXX_INTERFACE_NET_BASELINE_SIZE >= 8u);
+static_assert(PLUGINXX_INTERFACE_NET_BASELINE_SIZE <= sizeof(PluginxxNetInterface));
 
-static_assert(MUSICXX_PLUGIN_IFACE_KIND_BASELINE_SIZE >= 8u);
-static_assert(MUSICXX_PLUGIN_IFACE_KIND_BASELINE_SIZE <= sizeof(MusicxxPluginKindIface));
+static_assert(MUSICXX_PLUGIN_INTERFACE_KIND_BASELINE_SIZE >= 8u);
+static_assert(MUSICXX_PLUGIN_INTERFACE_KIND_BASELINE_SIZE <= sizeof(MusicxxPluginKindInterface));
 
 } // namespace pluginxx
 
@@ -78,9 +78,9 @@ namespace plugin {
 /// 能力参与方式（与 `MUSICXX_CAPABILITY_PHASE_*` 一致）
 ///
 /// 能力 id 表示**一次调用**，参与方式由阶段表达：
-/// - `Impl`  ：实现链，给结果 / 裁决（不写阶段就是它）；
+/// - `Implementation`：实现链，给结果 / 裁决（不写阶段就是它）；
 /// - `Before`：前链，串行、**正序**，只能改输入或 `cancel`；
-/// - `After` ：后链，串行、**逆序**，只能改输出或 `drop`。
+/// - `After`：后链，串行、**逆序**，只能改输出或 `drop`。
 ///
 /// 后链逆序是刻意的：外置插件**最后**改输出，应用自己的兜底实现不能盖掉插件的改写
 /// （与实现链里"外置优先"同向）。前链 / 后链必须是同步处理器。
@@ -90,9 +90,9 @@ namespace plugin {
 /// **交给插件框架的接口表时要用 ABI 自己的编号** (1/2/4), 两套不同,
 /// 转换见 [pluginxxPhaseOf]。
 enum class CapabilityPhase : int32_t {
-    Impl   = MUSICXX_CAPABILITY_PHASE_IMPL,
-    Before = MUSICXX_CAPABILITY_PHASE_BEFORE,
-    After  = MUSICXX_CAPABILITY_PHASE_AFTER,
+    Implementation = MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION,
+    Before         = MUSICXX_CAPABILITY_PHASE_BEFORE,
+    After          = MUSICXX_CAPABILITY_PHASE_AFTER,
 };
 
 /// 阶段编号 → 对外字符串（日志用）
@@ -102,7 +102,7 @@ inline const char* capabilityPhaseName(CapabilityPhase phase) {
             return "before";
         case CapabilityPhase::After:
             return "after";
-        case CapabilityPhase::Impl:
+        case CapabilityPhase::Implementation:
         default:
             return "impl";
     }
@@ -128,9 +128,9 @@ constexpr int32_t pluginxxPhaseOf(int32_t phase) {
             return PLUGINXX_CAPABILITY_PHASE_BEFORE;
         case MUSICXX_CAPABILITY_PHASE_AFTER:
             return PLUGINXX_CAPABILITY_PHASE_AFTER;
-        case MUSICXX_CAPABILITY_PHASE_IMPL:
+        case MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION:
         default:
-            return PLUGINXX_CAPABILITY_PHASE_IMPL;
+            return PLUGINXX_CAPABILITY_PHASE_IMPLEMENTATION;
     }
 }
 
@@ -249,38 +249,39 @@ int32_t answerFeaturePoint(const std::string& selfId, const std::string& point,
 ///
 /// 作为 `pluginxx::PluginBaseT<IfacesT>` 的模板实参使用 (上下文基类会调用 [query]
 /// 拉取全部接口表; 框架未实现的表为 nullptr)。
-struct MusicxxPluginIfaces : public pluginxx::PluginIfaceCore {
-    const MusicxxPluginHostIface*  host  = nullptr; ///< "musicxx.host"
-    const MusicxxPluginUIIface*    ui    = nullptr; ///< "musicxx.ui"
-    const PluginxxNetIface*        net   = nullptr; ///< "<应用名>.net"
-    const MusicxxPluginKindIface*  kind  = nullptr; ///< "musicxx.kind"（插件形态 / 运行器）
+struct MusicxxPluginInterfaces : public pluginxx::PluginInterfaceCore {
+    const MusicxxPluginHostInterface* host = nullptr; ///< "musicxx.host"
+    const MusicxxPluginUIInterface*   ui   = nullptr; ///< "musicxx.ui"
+    const PluginxxNetInterface*       net  = nullptr; ///< "<应用名>.net"
+    const MusicxxPluginKindInterface* kind = nullptr; ///< "musicxx.kind"（插件形态 / 运行器）
 
     /// 从框架查询全部接口表 (host 为空时返回全 NULL 聚合)
-    static MusicxxPluginIfaces query(const PluginxxHost* host) {
-        MusicxxPluginIfaces ifaces;
-        static_cast<pluginxx::PluginIfaceCore&>(ifaces) = pluginxx::PluginIfaceCore::query(host);
-        ifaces.host = pluginxx::queryInterface<MusicxxPluginHostIface>(
+    static MusicxxPluginInterfaces query(const PluginxxHost* host) {
+        MusicxxPluginInterfaces interfaces;
+        static_cast<pluginxx::PluginInterfaceCore&>(interfaces) =
+            pluginxx::PluginInterfaceCore::query(host);
+        interfaces.host = pluginxx::queryInterface<MusicxxPluginHostInterface>(
             host,
-            MUSICXX_PLUGIN_IFACE_HOST
+            MUSICXX_PLUGIN_INTERFACE_HOST
         );
-        ifaces.ui = pluginxx::queryInterface<MusicxxPluginUIIface>(
+        interfaces.ui = pluginxx::queryInterface<MusicxxPluginUIInterface>(
             host,
-            MUSICXX_PLUGIN_IFACE_UI
+            MUSICXX_PLUGIN_INTERFACE_UI
         );
-        ifaces.net = pluginxx::queryInterface<PluginxxNetIface>(
+        interfaces.net = pluginxx::queryInterface<PluginxxNetInterface>(
             host,
-            PLUGINXX_IFACE_NET
+            PLUGINXX_INTERFACE_NET
         );
-        ifaces.kind = pluginxx::queryInterface<MusicxxPluginKindIface>(
+        interfaces.kind = pluginxx::queryInterface<MusicxxPluginKindInterface>(
             host,
-            MUSICXX_PLUGIN_IFACE_KIND
+            MUSICXX_PLUGIN_INTERFACE_KIND
         );
-        return ifaces;
+        return interfaces;
     }
 };
 
 /// 插件实例上下文基类 (musicxx 专用)
-class PluginBase : public pluginxx::PluginBaseT<MusicxxPluginIfaces> {
+class PluginBase : public pluginxx::PluginBaseT<MusicxxPluginInterfaces> {
 public:
 
     /* ==================== 表调用的公共写法 (协程) ==================== */
@@ -399,7 +400,7 @@ public:
     asio::awaitable<void> implement(const char* capabilityId,
                                               int32_t priority, Fn&& fn) {
         co_await implementOn(capabilityId, "", priority,
-                             MUSICXX_CAPABILITY_PHASE_IMPL,
+                             MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION,
                              std::forward<Fn>(fn));
     }
 
@@ -439,7 +440,7 @@ public:
                                            const char* ownerTag,
                                            int32_t priority, Fn&& fn) {
         co_await implementOn(capabilityId, ownerTag ? ownerTag : "", priority,
-                             MUSICXX_CAPABILITY_PHASE_IMPL, std::forward<Fn>(fn));
+                             MUSICXX_CAPABILITY_PHASE_IMPLEMENTATION, std::forward<Fn>(fn));
     }
     /// 撤掉本插件在某条能力上带 `ownerTag` 的那个实现
     asio::awaitable<void> unimplementWithTag(const char* capabilityId,
@@ -1169,9 +1170,9 @@ protected:
                 spec.owner_tag = pluginxxView(tag);
                 // 自己声明的 id 只保留一条实现 (再注册即覆盖): 合并策略只在
                 // "多个实现共存"时才有意义, 这里不开放 (主程序会拒绝 many + none)
-                spec.impls = PLUGINXX_CAPABILITY_IMPLS_ONE;
+                spec.impls = PLUGINXX_CAPABILITY_IMPLEMENTATIONS_ONE;
                 spec.merge = PLUGINXX_CAPABILITY_MERGE_NONE;
-                spec.phases = PLUGINXX_CAPABILITY_PHASE_MASK_IMPL |
+                spec.phases = PLUGINXX_CAPABILITY_PHASE_MASK_IMPLEMENTATION |
                               PLUGINXX_CAPABILITY_PHASE_MASK_BEFORE |
                               PLUGINXX_CAPABILITY_PHASE_MASK_AFTER;
                 spec.phase = detail::pluginxxPhaseOf(phase);
