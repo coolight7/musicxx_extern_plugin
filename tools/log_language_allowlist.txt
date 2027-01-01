@@ -30,6 +30,7 @@ plugins\example_js_broadcast\plugin.js
 plugins\example_js_font\plugin.js
 plugins\example_js_net\plugin.js
 plugins\example_js_playing_bg\backgrounds.js
+plugins\example_js_playing_bg\icons.js
 plugins\example_js_playing_bg\palette.js
 plugins\example_js_playing_bg\plugin.js
 plugins\example_js_playing_bg\views.js
