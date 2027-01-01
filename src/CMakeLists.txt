@@ -755,12 +755,16 @@ ExternalProject_Add(
 )
 
 # cxx_pluginxx_ui (插件界面描述层: 模型/解析/适配/文本降级/kit)
-# - 只依赖 cxx_utilxx_base (JSON) 与 fmt; 自带单元测试, 这里只构建库
+# - 库本体只依赖 cxx_utilxx_base (JSON) 与 fmt; 自带单元测试, 这里只构建库
+# - 另外要在 cxx_pluginxx 装好之后再 configure: 它的主程序衔接层 (cxx_pluginxx_ui_host)
+#   靠 find_package(cxx_pluginxx) 决定建不建, 而 cxx_pluginxx 每次构建都会重新安装,
+#   不等它就会在它重写期间查找失败, 宿主工程随后报「缺少 cxx_pluginxx_ui_host」
 ExternalProject_Add(
   cxx_pluginxx_ui_repo
   DEPENDS
     cxx_utilxx_base_repo
     fmt_repo
+    cxx_pluginxx_repo
   SOURCE_DIR "${MUSICXX_EXTERN_PLUGIN_THIRD_PARTY_DIR}/cxx_pluginxx_ui/"
   BINARY_DIR "${MUSICXX_EXTERN_PLUGIN_BUILD_ROOT}/pluginxx_ui"
   INSTALL_DIR "${MUSICXX_EXTERN_PLUGIN_INSTALL_DIR}"
