@@ -252,10 +252,12 @@ $env:MUSICXX_EXTERN_PLUGIN_CONFIG = 'Debug'      # 自动构建改用 Debug 插�
 框架构建的常用开关：
 
 ```powershell
-pwsh -NoProfile -File tools/build_native.ps1 -Config Debug       # Debug (独立构建目录)
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug       # Debug (独立构建目录; 默认带 AddressSanitizer)
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -NoAsan        # Debug 关掉 AddressSanitizer
 pwsh -NoProfile -File tools/build_native.ps1 -WithExamples       # 连示例插件一起构建
 pwsh -NoProfile -File tools/build_native.ps1 -WithTests          # 连原生测试一起构建（含对照示例）
 pwsh -NoProfile -File tools/build_native.ps1 -RunTests           # 构建后跑原生测试（隐含示例与测试）
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -RunTests      # Debug 下跑原生测试（带 ASan）
 pwsh -NoProfile -File tools/build_native.ps1 -DepsOnly           # 只构建依赖库 (target cxx_pluginxx_repo)
 pwsh -NoProfile -File tools/build_native.ps1 -ConfigureOnly      # 只做预检/Boost/configure
 pwsh -NoProfile -File tools/build_native.ps1 -Clean              # 先清空构建目录与输出目录
@@ -269,7 +271,9 @@ Linux / macOS 用同一套能力的 shell 版本（选项名不区分大小写�
 
 ```bash
 ./tools/build_native.sh                       # 插件框架（插件框架库 + SDK）
-./tools/build_native.sh --config Debug        # Debug (独立构建目录 .native/build/linux-debug)
+./tools/build_native.sh --config Debug        # Debug (独立构建目录 .native/build/linux-debug; 默认带 ASan)
+./tools/build_native.sh --config Debug --run-tests   # Debug (带 AddressSanitizer) 跑原生测试
+./tools/build_native.sh --config Debug --no-asan     # Debug 关掉 AddressSanitizer
 ./tools/build_native.sh --with-examples       # 连示例插件一起构建（打包用 ./tools/build_examples.sh）
 ./tools/build_native.sh --with-tests          # 连原生测试一起构建
 ./tools/build_native.sh --deps-only           # 只构建依赖库
@@ -308,6 +312,18 @@ ANDROID_NDK_HOME=<ndk> ./tools/build_native.sh --android --abi arm64-v8a      # 
 - **"已是最新"怎么判断**：每次成功构建会在构建目录写下 `.build_stamp_<framework|examples|tests>` 标记
   （`-DepsOnly` / `-ConfigureOnly` 不写），自动模式比较"标记 vs 源码最后一次改动时间"，
   因此 `flutter build` 不必每次重新走一遍 CMake；判定不成立（源码改过、产物被删、配置变了）时才重编。
+- **AddressSanitizer（Debug 默认开，Release 默认关）**：开关是 CMake 选项
+  `MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN`，默认跟 `XX_IS_RELEASE_D` 走 —— 就是构建脚本的 `-Config Debug`：
+  Debug 编译与链接都带 ASan（MSVC `/fsanitize=address`；GCC/Clang `-fsanitize=address -fno-omit-frame-pointer`），
+  依赖库、插件框架库、示例插件、原生测试同一条链路都带上；想关掉用 `-NoAsan` / `--no-asan`
+  （或直接传 `-DMUSICXX_EXTERN_PLUGIN_ENABLE_ASAN=OFF`）。MSVC 下调试配置默认的 `/RTC1` 与 `/INCREMENTAL`
+  跟 ASan 不兼容，打开时会去掉；ASan 运行时是动态库（`clang_rt.asan*_dynamic-<arch>.dll`），插件框架工程会把
+  它从编译器目录复制到测试可执行文件旁边，`-RunTests` 直接能跑；Dart 侧加载这种库时（Windows）会先把
+  同目录的那份运行时载入本进程，`flutter run` / `flutter test` 不用另配 PATH。
+- **Release 的性能选项**：`MUSICXX_EXTERN_PLUGIN_ENABLE_LTO`（默认开）在 Release 下加 LTO 与链接期优化 ——
+  MSVC 编译 `/Gy` `/GL`、链接 `/LTCG /OPT:REF /OPT:ICF`；GCC/Clang 编译 `-ffunction-sections -fdata-sections`
+  加 `-flto=auto`（GCC）/ `-flto=thin`（Clang）、链接按平台加 `-Wl,--gc-sections`（ELF）或
+  `-Wl,-dead_strip`（Mach-O）。`-O2`/`-O3` 是 CMake 的 Release 默认参数，不再重复；Debug 不做 LTO。
 - **示例插件默认不构建**（`-DMUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE=OFF`）：主程序只需要插件框架库，示例插件交给
   `tools/build_examples.ps1`（Linux/macOS 用 `tools/build_examples.sh`，底层是 `build_native.sh --with-examples` + 打包），
   装包/跑测试时再构建。

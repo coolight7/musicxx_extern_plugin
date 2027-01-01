@@ -319,13 +319,17 @@ function Get-MxBuildSignature {
         [string]$AndroidPlatform = '',
         [string]$AndroidStl = '',
         [string]$OpenSslRoot = '',
-        [string]$TlsState = ''
+        [string]$TlsState = '',
+        # AddressSanitizer 状态: 传 '1' 就把它写进签名 (关掉时不写, 与以前的签名一致)
+        [string]$AsanState = ''
     )
     $xxIsRelease = if ($Paths.Config -eq 'Debug') { '0' } else { '1' }
-    return ("config=$($Paths.Config);generator=$Generator;platform=$($Paths.GeneratorPlatform);" +
+    $text = ("config=$($Paths.Config);generator=$Generator;platform=$($Paths.GeneratorPlatform);" +
         "boost=$BoostHeaderRoot;xxRelease=$xxIsRelease;target=$($Paths.Os);abi=$($Paths.Abi);" +
         "ndk=$AndroidToolchain;androidPlatform=$AndroidPlatform;stl=$AndroidStl;" +
         "openssl=$OpenSslRoot;tls=$TlsState")
+    if ($AsanState) { $text += ";asan=$AsanState" }
+    return $text
 }
 
 # ==================== Boost (仅头文件) ====================

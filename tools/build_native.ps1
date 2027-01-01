@@ -18,7 +18,9 @@
 #
 # 用法:
 #   pwsh -NoProfile -File tools/build_native.ps1                    # Release 插件框架库 + SDK
-#   pwsh -NoProfile -File tools/build_native.ps1 -Config Debug      # Debug (独立构建目录, 依赖也重编)
+#   pwsh -NoProfile -File tools/build_native.ps1 -Config Debug      # Debug (独立构建目录, 依赖也重编; 带 ASan)
+#   pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -RunTests   # Debug + AddressSanitizer 跑原生测试
+#   pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -NoAsan     # Debug 关掉 AddressSanitizer
 #   pwsh -NoProfile -File tools/build_native.ps1 -WithExamples      # 连示例插件一起构建
 #   pwsh -NoProfile -File tools/build_native.ps1 -WithTests         # 连原生测试一起构建(含对照示例)
 #   pwsh -NoProfile -File tools/build_native.ps1 -RunTests          # 构建后跑原生测试(隐含示例与测试)
@@ -61,6 +63,9 @@ param(
     [switch]$RunTests,
     [switch]$WithExamples,
     [switch]$WithTests,
+    # AddressSanitizer 在 Debug 构建里默认打开 (查内存错误, 开关在 src/CMakeLists.txt);
+    # -NoAsan 关掉它 (编译/链接更快, 适合只想断点调试或看性能的情况)。
+    [switch]$NoAsan,
     [switch]$Auto,
     [switch]$Force,
     [switch]$SkipIfFresh,
@@ -114,6 +119,11 @@ $buildExamples = [bool]($WithExamples -or $RunTests)
 $buildTests = [bool]($WithTests -or $RunTests)
 if ($DepsOnly -and $RunTests) { throw '-RunTests 不能与 -DepsOnly 同时使用' }
 
+# AddressSanitizer: Debug 构建默认打开 (与 src/CMakeLists.txt 的默认一致: XX_IS_RELEASE_D=0 时开),
+# -NoAsan 关掉。打开后依赖库、插件框架库、示例插件、原生测试都带 ASan 开关,
+# 产物少不得 ASan 运行时库 (MSVC 的 clang_rt.asan*_dynamic-*.dll 由插件框架工程复制到可执行文件旁)。
+$asanOn = (-not $NoAsan) -and ($Config -eq 'Debug')
+
 # 本次构建覆盖的内容对应的构建标记 (framework / examples / tests): 构建成功后写,
 # 自动模式按它们判断"已是最新"。放在这里算: 自动模式与普通构建都要用同一个列表。
 $stampKinds = @('framework')
@@ -136,6 +146,7 @@ else {
     if ($buildTests) { $extra += ' + 原生测试' }
     Write-MxInfo ("配置:       {0}   目标: {1}   内容: 插件框架库 + 插件 SDK{2}" -f $paths.Config,
         $(if ($Android) { "android-$($paths.Abi)" } else { "$($paths.Os)-$($paths.Arch)" }), $extra)
+    if ($asanOn) { Write-MxInfo 'AddressSanitizer: 打开 (Debug 默认; 关掉用 -NoAsan)' }
 }
 
 # ==================== 环境 (复用 .native/env/environment.json 缓存) ====================
@@ -202,7 +213,8 @@ if (-not $Auto) {
 $signature = Get-MxBuildSignature -Paths $paths -Generator $generator -BoostHeaderRoot $boostHeaderRoot `
     -AndroidToolchain $androidToolchain -AndroidPlatform $(if ($Android) { $AndroidPlatform } else { '' }) `
     -AndroidStl $(if ($Android) { $AndroidStl } else { '' }) `
-    -OpenSslRoot $openSslInstallRoot -TlsState $tlsState
+    -OpenSslRoot $openSslInstallRoot -TlsState $tlsState `
+    -AsanState $(if ($asanOn) { '1' } else { '' })
 
 # ==================== 已是最新: 直接返回 ====================
 
@@ -266,6 +278,8 @@ $buildBody = {
         # 示例插件与原生测试: 默认关 (示例插件交给 tools/build_examples.ps1)
         "-DMUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE=$(if ($buildExamples) { '1' } else { '0' })"
         "-DMUSICXX_EXTERN_PLUGIN_BUILD_TESTS=$(if ($buildTests) { '1' } else { '0' })"
+        # AddressSanitizer (Debug 默认开, 查内存错误; 开关在 src/CMakeLists.txt)
+        "-DMUSICXX_EXTERN_PLUGIN_ENABLE_ASAN=$(if ($asanOn) { 'ON' } else { 'OFF' })"
     )
     if ($Android) {
         # 交叉编译参数交给 NDK 工具链 (superbuild 的 src/CMakeLists.txt 会自动补 XX_IS_ANDROID_D=1,

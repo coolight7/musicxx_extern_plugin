@@ -22,6 +22,9 @@ option(MUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE "构建示例插件" ON)
 option(MUSICXX_EXTERN_PLUGIN_BUILD_TESTS   "构建原生测试" ON)
 # JS插件运行时 (QuickJS): 关闭后插件框架只支持动态库插件 (插件框架与 Dart C ABI 不受影响)
 option(MUSICXX_EXTERN_PLUGIN_ENABLE_JS     "构建 JS插件运行时 (QuickJS)" ON)
+# AddressSanitizer: 编译开关由顶层 superbuild 传进来 (它会把开关加进 CMAKE_*_FLAGS);
+# 本工程读这个变量只为一件事 —— 把 ASan 运行时库复制到测试可执行文件旁边 (见文件末尾)。
+option(MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN   "AddressSanitizer (由顶层 superbuild 传入)" OFF)
 
 # ===== 依赖前缀 =====
 # 顶层 superbuild 通过 -DMUSICXX_EXTERN_PLUGIN_DEP_PREFIX / -DXX_INSTALL_DIR 传入;
@@ -374,6 +377,34 @@ if (MUSICXX_EXTERN_PLUGIN_BUILD_TESTS)
 
   # 测试要用的对照示例插件 (example_native_fail / example_native_bad_entry) 与
   # JS 对照示例都在上面的示例插件一节里随本选项一起构建, 并安装到 plugins/<id>/。
+endif ()
+
+# ==================== AddressSanitizer 的运行时库 ====================
+#
+# MSVC 的 ASan 运行时是动态库 (clang_rt.asan*_dynamic-<arch>.dll, 跟着编译器装在它的 bin
+# 目录里): 可执行文件旁边没有这份 DLL, 进程起不来 (0xC0000135 找不到 DLL)。这里把它复制到
+# 测试可执行文件旁边, 安装时也装进 bin/ —— 跑测试不用再手工把编译器目录加进 PATH。
+if (MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN AND MSVC)
+  get_filename_component(_musicxx_ext_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  file(GLOB _musicxx_ext_asan_runtime_dlls
+    "${_musicxx_ext_compiler_dir}/clang_rt.asan*_dynamic-*.dll")
+  if (NOT _musicxx_ext_asan_runtime_dlls)
+    message(FATAL_ERROR
+      "[musicxx_ext] 找不到 ASan 运行时库: ${_musicxx_ext_compiler_dir}/clang_rt.asan*_dynamic-*.dll\n"
+      "  关掉 MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN, 或换一个带 AddressSanitizer 的 MSVC 工具集")
+  endif ()
+  foreach (_musicxx_ext_asan_target musicxx_extern_plugin_test musicxx_pluginxx_test
+           musicxx_extern_plugin)
+    if (TARGET ${_musicxx_ext_asan_target})
+      add_custom_command(TARGET ${_musicxx_ext_asan_target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_musicxx_ext_asan_runtime_dlls}
+                "$<TARGET_FILE_DIR:${_musicxx_ext_asan_target}>"
+        VERBATIM)
+    endif ()
+  endforeach ()
+  install(FILES ${_musicxx_ext_asan_runtime_dlls} DESTINATION bin)
+  message(STATUS "[musicxx_ext] AddressSanitizer 运行时库: ${_musicxx_ext_asan_runtime_dlls}")
+  unset(_musicxx_ext_compiler_dir)
 endif ()
 
 # ==================== 安装 ====================

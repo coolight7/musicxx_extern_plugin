@@ -239,6 +239,11 @@ std::string enclosingEventBody(const std::string &events, size_t pos) {
 ///
 /// 参数 `id` 写内容全名 (`plugin.<插件 id>.<内容 id>`); 返回空串 = 没拿到结果
 /// (没有这份内容 / 生成失败时事件里只有 `error`)。
+///
+/// 生成是投递到插件执行线程上的异步动作: 调试构建带 AddressSanitizer 时一次生成
+/// 实测要 0.3~0.7 秒 (JS 插件的生成函数在 JS 线程上跑), 等结果的上限给到 15 秒。
+/// 内容不存在时 `ui_request` 直接回错误码, 不走这个循环; 生成失败会有 `error` 事件,
+/// 所以只有真出问题才会等到上限。
 std::string requestUiContent(MusicxxExternPluginHost *host, const char *id,
                              const char *contextJson = "{}") {
   MusicxxExternPluginStringView idView{id, std::strlen(id)};
@@ -251,7 +256,9 @@ std::string requestUiContent(MusicxxExternPluginHost *host, const char *id,
   if (rc != PLUGINXX_RESULT_OK) {
     return {};
   }
-  for (int i = 0; i < 20; ++i) {
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  while (std::chrono::steady_clock::now() < deadline) {
     const PolledEvents polled = pollEvents(host, 500);
     const std::string events = polled.json;
     const std::string needle = "\"id\":\"" + std::string{id} + "\"";

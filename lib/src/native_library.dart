@@ -247,6 +247,7 @@ class MusicxxPluginNativeLibrary {
     for (final String candidate in candidates) {
       attempted.add(candidate);
       try {
+        _preloadAsanRuntime(candidate);
         final DynamicLibrary library = DynamicLibrary.open(candidate);
         final MusicxxExternPluginBindings bindings =
             MusicxxExternPluginBindings(library);
@@ -269,6 +270,48 @@ class MusicxxPluginNativeLibrary {
       attempted: attempted,
       causes: causes,
     );
+  }
+
+  /// Windows 的调试版插件框架库带 AddressSanitizer（构建脚本 -Config Debug 默认开）
+  ///
+  /// 它依赖同目录的 `clang_rt.asan_dynamic-<架构>.dll`。系统只在应用目录与 PATH 里找
+  /// 库的依赖，不会去库自己所在目录找，于是直接按路径加载会报“找不到指定的模块”（126）。
+  /// 先把这份运行时按绝对路径载入本进程，之后系统按“已加载的模块”匹配依赖，库就能打开。
+  ///
+  /// 只认非调试版的运行时（`clang_rt.asan_dynamic-*`）：同目录里那份带 `_dbg_` 的
+  /// 不能一起载入（两份 ASan 运行时在一个进程里会相互冲突）。打不开就跳过，让后面的
+  /// 加载给出正常的错误信息。
+  static final List<DynamicLibrary> _preloadedAsanRuntimes = <DynamicLibrary>[];
+  static final Set<String> _preloadedAsanDirs = <String>{};
+
+  static void _preloadAsanRuntime(String libraryPath) {
+    if (!Platform.isWindows) {
+      return;
+    }
+    try {
+      final File file = File(libraryPath);
+      final String dirPath = file.parent.path;
+      if (!_preloadedAsanDirs.add(dirPath)) {
+        return;
+      }
+      if (!file.parent.existsSync()) {
+        return;
+      }
+      for (final FileSystemEntity entity in file.parent.listSync()) {
+        final String name = entity.uri.pathSegments.last.toLowerCase();
+        if (!name.startsWith('clang_rt.asan_dynamic-') ||
+            !name.endsWith('.dll')) {
+          continue;
+        }
+        try {
+          _preloadedAsanRuntimes.add(DynamicLibrary.open(entity.path));
+        } catch (_) {
+          // 这份载入失败就跳过：后面加载插件框架库时的报错会把原因带出来
+        }
+      }
+    } on FileSystemException {
+      // 目录读不了就算了（远程/权限受限的目录），不影响后面的候选顺序
+    }
   }
 
   /// 插件框架能力位图（`musicxx_extern_plugin_feature_bits`）

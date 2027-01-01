@@ -227,11 +227,21 @@ git submodule update --init --recursive       # 首次
 pwsh -NoProfile -File tools/setup_native_env.ps1            # 配置开发编译环境（子模块/Boost/NDK → 缓存，可先跳过）
 pwsh -NoProfile -File tools/build_native.ps1                # 插件框架：Release 插件框架库 + 插件 SDK
 pwsh -NoProfile -File tools/build_examples.ps1              # 示例插件（构建 + 打包成 .zip）
-pwsh -NoProfile -File tools/build_native.ps1 -Config Debug  # 独立构建目录
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug  # 独立构建目录（默认带 AddressSanitizer）
 pwsh -NoProfile -File tools/build_native.ps1 -DepsOnly      # 只构建依赖库（调试依赖链用，不产出 SDK 安装前缀）
 pwsh -NoProfile -File tools/build_native.ps1 -RunTests      # 构建后跑原生测试（隐含示例与测试）
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -RunTests   # Debug 原生测试（带 AddressSanitizer）
+pwsh -NoProfile -File tools/build_native.ps1 -Config Debug -NoAsan     # Debug 关掉 AddressSanitizer
 pwsh -NoProfile -File tools/build_examples.ps1 -RunTests    # 同上，从示例插件那条线走
 ```
+
+- AddressSanitizer 在 Debug 构建里默认开、Release 默认关（CMake 选项 `MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN`，
+  默认跟 `XX_IS_RELEASE_D` 走；`-NoAsan` / `--no-asan` 关掉）：打开后依赖库、插件框架库、示例插件、
+  原生测试整条链路都带 ASan 开关；MSVC 的 ASan 运行时库由插件框架工程复制到测试可执行文件旁边，
+  Dart 侧加载这种库时会先把同目录的运行时载入本进程。
+- Release 默认打开 LTO 与链接期优化（`MUSICXX_EXTERN_PLUGIN_ENABLE_LTO`，默认 ON）：
+  MSVC `/Gy` `/GL` + `/LTCG /OPT:REF /OPT:ICF`；GCC/Clang `-ffunction-sections -fdata-sections` +
+  `-flto=auto`/`-flto=thin` + `-Wl,--gc-sections` / `-Wl,-dead_strip`。Debug 不做 LTO。
 
 Linux / macOS 用 shell 版（同一套流程，示例插件同样是单独一条脚本）：
 
@@ -262,6 +272,7 @@ iOS 只有 macOS 上能构建（Windows 的 `.ps1` 没有 iOS 工具链）：
 
 ```bash
 ./tools/build_native.sh --run-tests                # Linux / macOS（同一套流程）
+./tools/build_native.sh --config Debug --run-tests  # Debug 原生测试（带 AddressSanitizer）
 ./tools/build_examples.sh --run-tests               # 示例插件那条线（构建 + 打包 + 测试）
 ./tools/build_native.sh --android --abi arm64-v8a  # Android 交叉编译（-Android -Abi 同义）
 ./tools/build_native.sh --macos-target 12.0         # macOS 最低版本（默认 12.0，与主程序 MACOSX_DEPLOYMENT_TARGET 一致）

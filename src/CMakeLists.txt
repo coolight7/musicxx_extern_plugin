@@ -107,6 +107,95 @@ else ()
   list(PREPEND CMAKE_FIND_LIBRARY_SUFFIXES .a)
 endif ()
 
+# ===== AddressSanitizer (Debug 默认开, Release 默认关) =====
+# 打开后编译与链接都带上 ASan 开关, 并且这些开关随 _COMMON_CMAKE_ARGS 传进每个嵌套构建
+# (依赖库、插件框架工程、示例插件、原生测试), 整条链路用同一套运行时:
+#   - MSVC: /fsanitize=address (运行时是编译器目录下的 clang_rt.asan*_dynamic-<arch>.dll,
+#     由插件框架工程复制到测试可执行文件旁边, 见 src/host/CMakeLists.txt);
+#     调试配置默认带的 /RTC1 与 /INCREMENTAL 与它不兼容, 打开时一并改掉;
+#   - GCC / Clang: -fsanitize=address -fno-omit-frame-pointer.
+# 默认值跟 XX_IS_RELEASE_D 走 (就是构建脚本的 -Config): 调试构建查内存错误, 发布构建不插桩。
+# 显式传 -DMUSICXX_EXTERN_PLUGIN_ENABLE_ASAN=ON|OFF 可覆盖。
+if (XX_IS_RELEASE_D)
+  set(_musicxx_ext_asan_default OFF)
+else ()
+  set(_musicxx_ext_asan_default ON)
+endif ()
+option(MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN
+  "打开 AddressSanitizer (查内存错误; Debug 默认开, Release 默认关)" ${_musicxx_ext_asan_default})
+unset(_musicxx_ext_asan_default)
+if (MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN)
+  if (MSVC)
+    string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+    string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+    # 增量链接与 ASan 互斥 (链接器只给一条 LNK4300 警告就按非增量链): 直接把调试链接参数换掉
+    foreach (_ld IN ITEMS CMAKE_EXE_LINKER_FLAGS_DEBUG CMAKE_SHARED_LINKER_FLAGS_DEBUG)
+      string(REGEX REPLACE "(^| )/INCREMENTAL(:[A-Za-z0-9:]+)?( |$)" " " ${_ld} "${${_ld}}")
+      string(APPEND ${_ld} " /INCREMENTAL:NO")
+    endforeach ()
+    string(APPEND CMAKE_C_FLAGS " /fsanitize=address")
+    string(APPEND CMAKE_CXX_FLAGS " /fsanitize=address")
+  else ()
+    string(APPEND CMAKE_C_FLAGS " -fsanitize=address -fno-omit-frame-pointer")
+    string(APPEND CMAKE_CXX_FLAGS " -fsanitize=address -fno-omit-frame-pointer")
+    string(APPEND CMAKE_EXE_LINKER_FLAGS " -fsanitize=address")
+    string(APPEND CMAKE_SHARED_LINKER_FLAGS " -fsanitize=address")
+  endif ()
+  message("[musicxx_ext] AddressSanitizer: 打开")
+endif ()
+
+# ===== 发布构建的性能选项 (Release 生效) =====
+# 参考 agentxx 的发行编译参数: 段级裁剪 + LTO + 链接期优化。
+#   - MSVC: 编译 /Gy (函数级链接) + /GL, 链接 /OPT:REF /OPT:ICF + /LTCG;
+#   - GCC / Clang: 编译 -ffunction-sections -fdata-sections + -flto=auto|thin,
+#     链接 -Wl,--gc-sections (ELF) / -Wl,-dead_strip (Mach-O) + 同名 LTO 开关。
+# -O2 / -Ob2 (MSVC) 与 -O3 (GCC/Clang) 已在 CMake 的 Release 默认参数里, 这里不重复。
+# 显式在 Release 打开 ASan 时不加 LTO (两种插桩不同时用)。
+option(MUSICXX_EXTERN_PLUGIN_ENABLE_LTO "Release 打开链接期优化 (LTO)" ON)
+if (XX_IS_RELEASE_D)
+  set(_musicxx_ext_lto "${MUSICXX_EXTERN_PLUGIN_ENABLE_LTO}")
+  if (MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN)
+    set(_musicxx_ext_lto OFF)
+  endif ()
+  if (MSVC)
+    string(APPEND CMAKE_C_FLAGS_RELEASE   " /Gy")
+    string(APPEND CMAKE_CXX_FLAGS_RELEASE " /Gy")
+    if (_musicxx_ext_lto)
+      string(APPEND CMAKE_C_FLAGS_RELEASE   " /GL")
+      string(APPEND CMAKE_CXX_FLAGS_RELEASE " /GL")
+      string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE    " /LTCG")
+      string(APPEND CMAKE_SHARED_LINKER_FLAGS_RELEASE " /LTCG")
+    endif ()
+    string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE    " /OPT:REF /OPT:ICF")
+    string(APPEND CMAKE_SHARED_LINKER_FLAGS_RELEASE " /OPT:REF /OPT:ICF")
+  else ()
+    string(APPEND CMAKE_C_FLAGS_RELEASE   " -ffunction-sections -fdata-sections")
+    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -ffunction-sections -fdata-sections")
+    if (_musicxx_ext_lto)
+      if (XX_IS_GCC_D)
+        # GCC 的 -flto 默认单线程跑代码生成, =auto 让多核一起编译
+        set(_musicxx_ext_lto_flag "-flto=auto")
+      else ()
+        set(_musicxx_ext_lto_flag "-flto=thin")
+      endif ()
+      string(APPEND CMAKE_C_FLAGS_RELEASE   " ${_musicxx_ext_lto_flag}")
+      string(APPEND CMAKE_CXX_FLAGS_RELEASE " ${_musicxx_ext_lto_flag}")
+      string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE    " ${_musicxx_ext_lto_flag}")
+      string(APPEND CMAKE_SHARED_LINKER_FLAGS_RELEASE " ${_musicxx_ext_lto_flag}")
+      unset(_musicxx_ext_lto_flag)
+    endif ()
+    if (APPLE)
+      string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE    " -Wl,-dead_strip")
+      string(APPEND CMAKE_SHARED_LINKER_FLAGS_RELEASE " -Wl,-dead_strip")
+    else ()
+      string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE    " -Wl,--gc-sections")
+      string(APPEND CMAKE_SHARED_LINKER_FLAGS_RELEASE " -Wl,--gc-sections")
+    endif ()
+  endif ()
+  message("[musicxx_ext] Release 优化: LTO=${_musicxx_ext_lto}, 段级裁剪与链接优化已打开")
+  unset(_musicxx_ext_lto)
+endif ()
+
 # ===== Windows/MSVC 嵌套构建输出中文乱码修复 (做法与 agentxx 一致) =====
 # ExternalProject 的步骤跑在 MSBuild 的 CustomBuild 任务里, 该任务未显式指定
 # StdOutEncoding/StdErrEncoding 时按 OEM 代码页 (中文系统 936/GBK) 解码子进程输出,
@@ -509,6 +598,10 @@ set(_COMMON_CMAKE_ARGS
     # 插件框架工程开关
     -DMUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE=${MUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE}
     -DMUSICXX_EXTERN_PLUGIN_BUILD_TESTS=${MUSICXX_EXTERN_PLUGIN_BUILD_TESTS}
+
+    # AddressSanitizer: 依赖库只看编译开关 (上面已经带上), 插件框架工程还要知道它 ——
+    # 它要把 ASan 运行时库复制到测试可执行文件旁边
+    -DMUSICXX_EXTERN_PLUGIN_ENABLE_ASAN=${MUSICXX_EXTERN_PLUGIN_ENABLE_ASAN}
 )
 
 # 只在有值时传递 (空值传下去会覆盖嵌套构建里的默认值, 徒增噪音与歧义)

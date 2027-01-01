@@ -19,7 +19,9 @@
 #   tools/build_native.sh                            # 插件框架: Release 插件框架库 + 插件 SDK
 #   tools/build_native.sh --with-examples            # 连示例插件一起构建 (只构建; 构建 + 打包用 tools/build_examples.sh)
 #   tools/build_native.sh --with-tests               # 连原生测试一起构建 (含对照示例)
-#   tools/build_native.sh --config Debug             # Debug (独立构建目录, 依赖也重编)
+#   tools/build_native.sh --config Debug             # Debug (独立构建目录, 依赖也重编; 带 ASan)
+#   tools/build_native.sh --config Debug --run-tests # Debug + AddressSanitizer 跑原生测试
+#   tools/build_native.sh --config Debug --no-asan   # Debug 关掉 AddressSanitizer
 #   tools/build_native.sh --deps-only                # 只构建依赖库
 #   tools/build_native.sh --configure-only           # 只做预检/Boost/configure
 #   tools/build_native.sh --clean                    # 先清空构建目录
@@ -117,6 +119,9 @@ clean=0
 run_tests=0
 with_examples=0
 with_tests=0
+# AddressSanitizer 在 Debug 构建里默认打开 (查内存错误, 开关在 src/CMakeLists.txt);
+# --no-asan 关掉它 (编译/链接更快, 适合只想断点调试或看性能的情况)。
+no_asan=0
 auto=0
 skip_if_fresh=0
 jobs=0
@@ -202,6 +207,7 @@ while [ $# -gt 0 ]; do
     noexamples) with_examples=0 ;;
     withtests) with_tests=1 ;;
     notests) with_tests=0 ;;
+    noasan) no_asan=1 ;;
     auto) auto=1 ;;
     # 归一化后是 skipiffresh（去掉 `-` 后 "skip" + "if" + "fresh" 连在一起）
     skipiffresh) skip_if_fresh=1 ;;
@@ -380,6 +386,12 @@ case "$config" in
 Debug) xx_is_release=0 ;;
 *) xx_is_release=1 ;;
 esac
+# AddressSanitizer: Debug 构建默认打开 (与 src/CMakeLists.txt 的默认一致: XX_IS_RELEASE_D=0 时开),
+# --no-asan 关掉。打开后依赖库、插件框架库、示例插件、原生测试都带 ASan 开关。
+asan_state=OFF
+if [ "$xx_is_release" = 0 ] && [ "$no_asan" = 0 ]; then
+    asan_state=ON
+fi
 
 printf '=== musicxx_extern_plugin 原生构建 ===\n'
 info "源目录:     ${root}"
@@ -387,6 +399,9 @@ info "构建目录:   ${build_dir}"
 info "安装目录:   ${install_dir}"
 info "输出目录:   ${output_dir}"
 info "配置:       ${config} (XX_IS_RELEASE_D=${xx_is_release})   生成器: ${generator}"
+if [ "$asan_state" = "ON" ]; then
+    info "AddressSanitizer: 打开 (Debug 默认; 关掉用 --no-asan)"
+fi
 if [ "$android" = 1 ]; then
     info "目标:       android-${android_abi} (${android_platform}, ${android_stl})"
     info "工具链:     ${android_toolchain}"
@@ -936,6 +951,10 @@ if [ "$os" = macos ]; then
     macos_tag="macos${macos_target}"
 fi
 signature="config=${config};generator=${generator};arch=${arch};boost=${boost_header_root};xxRelease=${xx_is_release};target=${os};abi=${android_abi_tag};ndk=${android_toolchain};androidPlatform=${android_platform};stl=${android_stl};ios=${ios_tag};macos=${macos_tag};openssl=${openssl_install_root}"
+# 关掉 ASan 时不加这一段 (签名与以前一模一样, 已有的构建目录不会因此被重置)
+if [ "$asan_state" = "ON" ]; then
+    signature="${signature};asan=1"
+fi
 stamp_kinds='framework'
 if [ "$with_examples" = 1 ]; then stamp_kinds="${stamp_kinds} examples"; fi
 if [ "$with_tests" = 1 ]; then stamp_kinds="${stamp_kinds} tests"; fi
@@ -1063,6 +1082,8 @@ configure_args+=(
     # 示例插件与原生测试: 默认关 (示例插件单独构建; Windows 侧见 tools/build_examples.ps1)
     "-DMUSICXX_EXTERN_PLUGIN_BUILD_EXAMPLE=${with_examples}"
     "-DMUSICXX_EXTERN_PLUGIN_BUILD_TESTS=${with_tests}"
+    # AddressSanitizer (Debug 默认开, 查内存错误; 开关在 src/CMakeLists.txt)
+    "-DMUSICXX_EXTERN_PLUGIN_ENABLE_ASAN=${asan_state}"
 )
 if [ -n "$openssl_install_root" ]; then
     configure_args+=("-DMUSICXX_EXTERN_PLUGIN_OPENSSL_ROOT=${openssl_install_root}")

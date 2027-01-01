@@ -812,7 +812,7 @@ namespace {
 
 /// 假调度器: 只记下"到点要做什么", 由用例决定何时执行
 ///
-/// 注册表用单调时钟判断"间隔到没到", 所以时序用例真的等一小会儿 (40~60 ms);
+/// 注册表用单调时钟判断"间隔到没到", 所以时序用例真的等一小会儿 (kIntervalMs);
 /// 调度器只负责把补发任务交回用例执行。
 void testBroadcastRateLimit() {
   std::printf("\n-- 广播订阅限频（intervalMs / delay / drop）\n");
@@ -832,6 +832,10 @@ void testBroadcastRateLimit() {
   auto sleepMs = [](int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
   };
+  // 限频窗口留宽一些: Debug + ASan 下打印与系统调度抖动可能占到几十毫秒,
+  // 窗口太窄会把"窗口内发布"算成已经到点。等补发时多等一点, 保证已经过了窗口。
+  constexpr int64_t kIntervalMs   = 200;
+  constexpr int     kPastWindowMs = 260;
 
   pluginxx::BroadcastDecl tick;
   tick.id = "musicxx.test.tick";
@@ -859,14 +863,14 @@ void testBroadcastRateLimit() {
     const uint64_t t = reg.subscribe(
         "musicxx.test.tick", "plugin_delay",
         [&seen](std::string_view v) { seen.emplace_back(v); },
-        pluginxx::BroadcastSubscribeOptions{40, pluginxx::BroadcastLimitMode_e::Delay});
+        pluginxx::BroadcastSubscribeOptions{kIntervalMs, pluginxx::BroadcastLimitMode_e::Delay});
     check(t != 0, "delay 订阅成功");
     check(reg.publish("musicxx.test.tick", "a", ""), "delay 发布 a");
     check(seen.size() == 1 && seen[0] == "a", "订阅后的第一条通知立即到达");
     check(reg.publish("musicxx.test.tick", "b", ""), "delay 窗口内发布 b");
     check(reg.publish("musicxx.test.tick", "c", ""), "delay 窗口内发布 c");
     check(seen.size() == 1, "delay 窗口内不立即通知");
-    sleepMs(60);
+    sleepMs(kPastWindowMs);
     runArmed();
     check(seen.size() == 2 && seen[1] == "c", "delay 到点补发只发最新一条");
     check(reg.unsubscribe("musicxx.test.tick", t), "delay 订阅退订成功");
@@ -878,13 +882,13 @@ void testBroadcastRateLimit() {
     const uint64_t t = reg.subscribe(
         "musicxx.test.tick", "plugin_drop",
         [&seen](std::string_view v) { seen.emplace_back(v); },
-        pluginxx::BroadcastSubscribeOptions{40, pluginxx::BroadcastLimitMode_e::Drop});
+        pluginxx::BroadcastSubscribeOptions{kIntervalMs, pluginxx::BroadcastLimitMode_e::Drop});
     check(t != 0, "drop 订阅成功");
     check(reg.publish("musicxx.test.tick", "x", ""), "drop 发布 x");
     check(reg.publish("musicxx.test.tick", "y", ""), "drop 窗口内发布 y");
     check(seen.size() == 1 && seen[0] == "x", "drop 窗口内的通知被丢掉");
     check(armed.empty(), "drop 模式不排补发");
-    sleepMs(60);
+    sleepMs(kPastWindowMs);
     check(reg.publish("musicxx.test.tick", "z", ""), "drop 已过间隔再发布 z");
     check(seen.size() == 2 && seen[1] == "z", "drop 过了间隔的通知照常到达");
     check(reg.unsubscribe("musicxx.test.tick", t), "drop 订阅退订成功");
@@ -915,11 +919,11 @@ void testBroadcastRateLimit() {
     const uint64_t t = reg.subscribe(
         "musicxx.test.push", "plugin_push",
         [&seen](std::string_view v) { seen.emplace_back(v); },
-        pluginxx::BroadcastSubscribeOptions{40, pluginxx::BroadcastLimitMode_e::Delay});
+        pluginxx::BroadcastSubscribeOptions{kIntervalMs, pluginxx::BroadcastLimitMode_e::Delay});
     check(seen.size() == 1 && seen[0] == "current", "订阅即推先拿到当前值");
     check(reg.publish("musicxx.test.push", "next", ""), "订阅即推后立刻发布");
     check(seen.size() == 1, "订阅即推算第一条：紧接着的广播进窗口");
-    sleepMs(60);
+    sleepMs(kPastWindowMs);
     runArmed();
     check(seen.size() == 2 && seen[1] == "next", "窗口结束后补发最新值");
     check(reg.unsubscribe("musicxx.test.push", t), "订阅即推订阅退订成功");
@@ -931,12 +935,12 @@ void testBroadcastRateLimit() {
     const uint64_t t = reg.subscribe(
         "musicxx.test.tick", "plugin_cancel",
         [&seen](std::string_view v) { seen.emplace_back(v); },
-        pluginxx::BroadcastSubscribeOptions{40, pluginxx::BroadcastLimitMode_e::Delay});
+        pluginxx::BroadcastSubscribeOptions{kIntervalMs, pluginxx::BroadcastLimitMode_e::Delay});
     check(t != 0, "待取消的订阅成功");
     check(reg.publish("musicxx.test.tick", "first", ""), "发布 first");
     check(reg.publish("musicxx.test.tick", "pending", ""), "发布 pending");
     check(reg.unsubscribe("musicxx.test.tick", t), "带待补发的订阅退订成功");
-    sleepMs(60);
+    sleepMs(kPastWindowMs);
     runArmed();
     check(seen.size() == 1, "退订后不再补发");
     // 订阅方走的渠道与 pushOnSubscribe 不同: 这里再确认一次"按所有者退订"也会丢掉待补发
@@ -944,14 +948,14 @@ void testBroadcastRateLimit() {
     check(reg.subscribe(
               "musicxx.test.tick", "plugin_cancel2",
               [&other](std::string_view v) { other.emplace_back(v); },
-              pluginxx::BroadcastSubscribeOptions{40,
+              pluginxx::BroadcastSubscribeOptions{kIntervalMs,
                                                   pluginxx::BroadcastLimitMode_e::Delay}) !=
               0,
           "第二个待取消的订阅成功");
     check(reg.publish("musicxx.test.tick", "o1", ""), "为第二个订阅发布 o1");
     check(reg.publish("musicxx.test.tick", "o2", ""), "为第二个订阅发布 o2");
     check(reg.removeSubscriber("plugin_cancel2") == 1, "按属主退订成功");
-    sleepMs(60);
+    sleepMs(kPastWindowMs);
     runArmed();
     check(other.size() == 1, "按属主退订后不再补发");
   }
