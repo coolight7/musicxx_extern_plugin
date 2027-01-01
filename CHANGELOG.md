@@ -61,6 +61,11 @@
   已删除（示例『倒影』改用 `ValueScope` + `GestureDetector` 平移：与播放页整页下滑在同一指针上竞争，
   竖向拖动归整页下滑，横向等其它方向归背景；`GestureListener` 原始指针不参加竞争，会和整页下滑同时响应）。
   写法见 `docs/plugin-ui.md` §2.5.3。
+- 界面 kit 模板（`js/pluginxx_ui_kit.js` / `js/musicxx_ui_kit.js` 与 C++ / Dart 的 kit 展开器）：
+  `$map` 节点可以写 `item` 给当前项换名（缺省还是 `item`），嵌套映射因此还能读到外层项；
+  `$` 开头但不是合法变量名的文本（例如 `$100`）按普通文本原样保留；JS 侧补上
+  `kit.expandTemplate`（与 C++ `expandKitTemplate`、Dart `KitRuntime.expandNode` 同一个函数）。
+  已随包分发的 kit 文件要重新复制进插件目录（`tools/sync_ui_kit.ps1`）。
 
 ### 重构
 - 插件框架和接口都大幅重构，大幅简化概念、文档、开发难度，根据`musicxx_extern_plugin/2f701b7` 及之前版本编写的插件都需要重写
